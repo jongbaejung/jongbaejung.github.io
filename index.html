@@ -214,6 +214,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
     try {
       const user = await login(username, password);
       localStorage.setItem(LS_KEY, JSON.stringify(user));
+      localStorage.setItem("golf-scorebook-user", JSON.stringify(user));
       openHub(user);
     } catch (e) {
       showMsg(e && e.message ? e.message : "로그인하지 못했습니다.");
@@ -224,18 +225,26 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
   });
 
   document.getElementById("logoutBtn").addEventListener("click", () => {
-    try { localStorage.removeItem(LS_KEY); } catch (_) {}
+    try {
+      localStorage.removeItem(LS_KEY);
+      localStorage.removeItem("golf-scorebook-user");
+    } catch (_) {}
     lockScreen();
     userEl.value = "jongbaejung";
   });
 
-  // 저장된 로그인 정보가 있어도 자동으로 열지 않는다: 확인 버튼을 눌러야 열린다.
+  // 한 번 로그인한 기기에서는 다음 접속 시 자동으로 허브와 스코어북을 연다(로그아웃 전까지 유지).
   const u = savedUser();
   if (u && u.id) {
-    // 이전에 열었던 기기라면 아이디만 채워 두고, 잠금 화면에서 다시 확인한다.
-    userEl.value = u.username || "jongbaejung";
+    try {
+      if (!localStorage.getItem("golf-scorebook-user")) {
+        localStorage.setItem("golf-scorebook-user", JSON.stringify(u));
+      }
+    } catch (_) {}
+    openHub(u);
+  } else {
+    lockScreen();
   }
-  lockScreen();
 })();
 </script>
 </body>
