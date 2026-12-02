@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>정종배 님의 개인 허브</title>
+<meta name="description" content="정종배 님만 쓰는 개인 허브 — 나만의 스코어북과 자금 관리대장 바로가기">
+<meta name="theme-color" content="#14402a">
+<link rel="icon" href="./favicon.ico">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.json">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f2f4ef; --paper:#ffffff; --ink:#16211a; --muted:#5b6a60;
+  --line:#dbe3d8; --green:#1b5537; --green-ink:#ffffff; --accent:#c8452f;
+  --card-shadow:0 1px 2px rgba(16,32,22,.06),0 8px 24px rgba(16,32,22,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --bg:#0e1511; --paper:#17211b; --ink:#e9efe9; --muted:#a3b1a7;
+    --line:#2a392f; --green:#1d4a33; --green-ink:#eaf3ec; --accent:#ff7a66;
+    --card-shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100dvh;
+  background:var(--bg); color:var(--ink);
+  font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.wrap{max-width:720px;margin:0 auto;padding:20px 18px 48px}
+header.top{
+  background:var(--green); color:var(--green-ink);
+  padding:calc(22px + env(safe-area-inset-top)) 18px 26px;
+  border-bottom:4px solid var(--accent);
+}
+header.top .inner{max-width:720px;margin:0 auto}
+header.top h1{
+  font-size:26px; line-height:1.25; margin:0 0 6px; letter-spacing:-.3px; font-weight:800;
+}
+header.top p{margin:0;font-size:14px;opacity:.85}
+main{margin-top:22px}
+.card{
+  background:var(--paper); border:1px solid var(--line); border-radius:16px;
+  padding:20px; box-shadow:var(--card-shadow);
+}
+h2{font-size:18px;margin:0 0 4px;letter-spacing:-.2px}
+.hint{font-size:14px;color:var(--muted);margin:0 0 18px}
+label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px;letter-spacing:.02em}
+input{
+  width:100%; font:inherit; color:var(--ink); background:var(--bg);
+  border:1px solid var(--line); border-radius:12px; padding:13px 14px;
+}
+input:focus{outline:3px solid rgba(27,85,55,.35); outline-offset:1px; border-color:var(--green)}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  font:inherit; font-weight:700; border-radius:12px; padding:14px 18px;
+  border:1px solid var(--line); background:var(--paper); color:var(--ink);
+  cursor:pointer; text-decoration:none; width:100%;
+}
+.btn.primary{background:var(--green); border-color:var(--green); color:var(--green-ink)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.6; cursor:progress}
+.msg{font-size:14px; margin:14px 0 0; padding:10px 12px; border-radius:10px; display:none}
+.msg.err{display:block; color:#a11c0d; background:rgba(200,69,47,.12); border:1px solid rgba(200,69,47,.35)}
+@media (prefers-color-scheme: dark){ .msg.err{color:#ffb4a8; background:rgba(255,122,102,.12); border-color:rgba(255,122,102,.4)} }
+.hero{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.hero .who{font-size:15px;color:var(--muted)}
+.hero .who b{color:var(--ink);font-size:20px;display:block;margin-top:2px}
+.linkbtn{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:6px 2px}
+.grid{display:grid;gap:16px;margin-top:18px}
+@media (min-width:560px){ .grid{grid-template-columns:1fr 1fr} }
+.tile{
+  display:flex; flex-direction:column; gap:10px; min-height:150px;
+  background:var(--paper); border:1px solid var(--line); border-radius:16px;
+  padding:20px; text-decoration:none; color:var(--ink); box-shadow:var(--card-shadow);
+  transition:border-color .15s, transform .15s;
+}
+.tile:hover,.tile:focus-visible{border-color:var(--green); transform:translateY(-2px)}
+.tile .emoji{font-size:30px; line-height:1}
+.tile .t{font-size:19px;font-weight:800;letter-spacing:-.2px}
+.tile .d{font-size:14px;color:var(--muted);flex:1}
+.tile .go{font-size:14px;font-weight:700;color:var(--green)}
+@media (prefers-color-scheme: dark){ .tile .go{color:#8fd6a9} }
+footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="inner">
+  <h1>🏠 정종배 님의 개인 허브</h1>
+  <p>나 혼자 쓰는 공간 · 스코어북과 자금 관리대장</p>
+</div></header>
+
+<main class="wrap">
+
+  <!-- 잠금 화면 -->
+  <section id="lockView" class="card" aria-labelledby="lockTitle">
+    <h2 id="lockTitle">🔒 잠금 화면</h2>
+    <p class="hint">비밀번호를 넣어야 허브가 열립니다.</p>
+    <form id="loginForm" autocomplete="on">
+      <label for="username">아이디</label>
+      <input id="username" name="username" value="jongbaejung" autocapitalize="off" autocomplete="username" required>
+      <label for="password">비밀번호</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p id="loginMsg" class="msg" role="alert"></p>
+      <div style="margin-top:18px"><button id="loginBtn" class="btn primary" type="submit">열기</button></div>
+    </form>
+  </section>
+
+  <!-- 허브 본문 -->
+  <section id="hubView" hidden>
+    <div class="hero">
+      <div class="who">오늘도 좋은 하루 되세요,<b id="helloName">정종배 님</b></div>
+      <button id="logoutBtn" class="linkbtn" type="button">로그아웃</button>
+    </div>
+
+    <div class="grid">
+      <a class="tile" href="./scorebook.html">
+        <span class="emoji">⛳</span>
+        <span class="t">나만의 스코어북</span>
+        <span class="d">2017년부터 쌓인 라운드 기록·사진·통계·랭킹</span>
+        <span class="go">열기 →</span>
+      </a>
+      <a class="tile" href="https://docs.google.com/spreadsheets/d/1QuKBDVcbmU2A6Ce2RtB-Tum1j1QBVgChgEfC0Fr2GAU/edit" target="_blank" rel="noopener noreferrer">
+        <span class="emoji">🧾</span>
+        <span class="t">자금 관리대장</span>
+        <span class="d">경비 입력 바로가기 (구글 시트 새 탭)</span>
+        <span class="go">바로가기 ↗</span>
+      </a>
+    </div>
+
+    <footer>이 페이지는 정종배 님만 쓰는 개인 허브입니다.</footer>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  const SUPABASE_URL = "https://vozgiidslylrrhopemvv.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY";
+  const LS_KEY = "jung-hub-user";
+
+  const lockView = document.getElementById("lockView");
+  const hubView  = document.getElementById("hubView");
+  const form     = document.getElementById("loginForm");
+  const userEl   = document.getElementById("username");
+  const pwEl     = document.getElementById("password");
+  const msgEl    = document.getElementById("loginMsg");
+  const btn      = document.getElementById("loginBtn");
+  const helloEl  = document.getElementById("helloName");
+
+  function showMsg(text) {
+    msgEl.textContent = text || "";
+    msgEl.className = text ? "msg err" : "msg";
+  }
+
+  function openHub(user) {
+    lockView.hidden = true;
+    hubView.hidden = false;
+    helloEl.textContent = (user && user.name ? user.name : "정종배") + " 님";
+    pwEl.value = "";
+    showMsg("");
+  }
+
+  function lockScreen() {
+    hubView.hidden = true;
+    lockView.hidden = false;
+  }
+
+  function savedUser() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) { return null; }
+  }
+
+  async function login(username, password) {
+    const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/sb_login", {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ p_username: username, p_password: password })
+    });
+    if (!res.ok) throw new Error("로그인 요청에 실패했습니다 (" + res.status + ")");
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) throw new Error("아이디 또는 비밀번호가 맞지 않습니다.");
+    return rows[0];
+  }
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const username = userEl.value.trim();
+    const password = pwEl.value;
+    if (!username || !password) { showMsg("아이디와 비밀번호를 모두 넣어 주세요."); return; }
+
+    btn.disabled = true;
+    btn.textContent = "여는 중…";
+    showMsg("");
+    try {
+      const user = await login(username, password);
+      localStorage.setItem(LS_KEY, JSON.stringify(user));
+      openHub(user);
+    } catch (e) {
+      showMsg(e && e.message ? e.message : "로그인하지 못했습니다.");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "열기";
+    }
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", () => {
+    try { localStorage.removeItem(LS_KEY); } catch (_) {}
+    lockScreen();
+    userEl.value = "jongbaejung";
+  });
+
+  // 저장된 로그인 정보가 있어도 자동으로 열지 않는다: 확인 버튼을 눌러야 열린다.
+  const u = savedUser();
+  if (u && u.id) {
+    // 이전에 열었던 기기라면 아이디만 채워 두고, 잠금 화면에서 다시 확인한다.
+    userEl.value = u.username || "jongbaejung";
+  }
+  lockScreen();
+})();
+</script>
+</body>
+</html>
