@@ -618,10 +618,21 @@ let editScore = null, editDraft = null, editingRoundId = null;
 let sample = { json: geminiVisionJson, limits: async () => ({ images: true }) };
 let photoOk = true, ocr = {busy:false, msg:"", preview:""};
 /* ---------- Gemini 초정밀 비전 AI 엔진 (무료 고속 OCR) ---------- */
-const GEMINI_API_KEY = "AIzaSyC0M6ojB7ysDQ3BHFTEP9sAy8Fv7jLR8MU";
+let cachedGeminiKey = "";
+async function getGeminiApiKey() {
+  if (cachedGeminiKey) return cachedGeminiKey;
+  if (!currentUser || !currentUser.id) throw new Error("로그인 후 AI 판독을 이용할 수 있습니다.");
+  const res = await suRpc("sb_get_gemini_key", { p_user_id: currentUser.id });
+  if (!res.ok) throw new Error("AI 키를 불러오지 못했습니다.");
+  const key = await res.json();
+  if (!key || typeof key !== "string") throw new Error("등록된 AI 키가 없습니다.");
+  cachedGeminiKey = key;
+  return cachedGeminiKey;
+}
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-latest"];
 
 async function geminiVisionJson(prompt, opts = {}) {
+  const apiKey = await getGeminiApiKey();
   let base64 = "";
   let mimeType = "image/jpeg";
   let target = opts.images;
@@ -667,7 +678,7 @@ JSON 스키마:
   let lastErr = null;
   for (const model of GEMINI_MODELS) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
       const parts = [];
       if (prompt) parts.push({ text: prompt });
       if (base64) {
