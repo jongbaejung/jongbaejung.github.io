@@ -80,12 +80,38 @@ input:focus{outline:3px solid rgba(27,85,55,.35); outline-offset:1px; border-col
   padding:20px; text-decoration:none; color:var(--ink); box-shadow:var(--card-shadow);
   transition:border-color .15s, transform .15s;
 }
+.tile-btn{font:inherit; text-align:left; cursor:pointer; width:100%}
 .tile:hover,.tile:focus-visible{border-color:var(--green); transform:translateY(-2px)}
 .tile .emoji{font-size:30px; line-height:1}
 .tile .t{font-size:19px;font-weight:800;letter-spacing:-.2px}
 .tile .d{font-size:14px;color:var(--muted);flex:1}
 .tile .go{font-size:14px;font-weight:700;color:var(--green)}
 @media (prefers-color-scheme: dark){ .tile .go{color:#8fd6a9} }
+.backbtn{
+  display:inline-flex; align-items:center; gap:6px;
+  background:var(--paper); border:1px solid var(--line); border-radius:10px;
+  color:var(--ink); font:inherit; font-size:14px; font-weight:700;
+  padding:8px 14px; cursor:pointer; box-shadow:var(--card-shadow);
+}
+.backbtn:hover,.backbtn:focus-visible{border-color:var(--green)}
+.menu-list{display:flex; flex-direction:column; gap:12px}
+.menu-item{
+  display:flex; align-items:center; gap:14px;
+  background:var(--bg); border:1px solid var(--line); border-radius:14px;
+  padding:15px 16px; text-decoration:none; color:var(--ink);
+  transition:border-color .15s, transform .15s;
+}
+.menu-item:hover,.menu-item:focus-visible{border-color:var(--green); transform:translateY(-1px)}
+.menu-item .num{
+  width:32px; height:32px; border-radius:10px; flex-shrink:0;
+  display:inline-flex; align-items:center; justify-content:center;
+  background:var(--green); color:var(--green-ink); font-weight:800; font-size:15px;
+}
+.menu-item .info{flex:1; min-width:0}
+.menu-item .info b{display:block; font-size:16px; font-weight:800; letter-spacing:-.2px}
+.menu-item .info small{display:block; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.menu-item .go{font-size:14px; font-weight:700; color:var(--green); flex-shrink:0}
+@media (prefers-color-scheme: dark){ .menu-item .go{color:#8fd6a9} }
 footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
 [hidden]{display:none !important}
 </style>
@@ -145,9 +171,36 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
         <span class="d">내 구글 스프레드시트 전체 목록 바로가기</span>
         <span class="go">바로가기 ↗</span>
       </a>
+      <button class="tile tile-btn" id="openInsuranceBtn" type="button">
+        <span class="emoji">🛡️</span>
+        <span class="t">보험 가입설계</span>
+        <span class="d">보험사별 가입설계 메뉴 (1. KDB생명)</span>
+        <span class="go">메뉴 열기 →</span>
+      </button>
     </div>
 
     <footer>이 페이지는 정종배 님만 쓰는 개인 허브입니다.</footer>
+  </section>
+
+  <!-- 보험 가입설계 메뉴 -->
+  <section id="insuranceView" hidden>
+    <div class="hero">
+      <button id="backHubBtn" class="backbtn" type="button">← 허브로 돌아가기</button>
+    </div>
+    <div class="card">
+      <h2>🛡️ 보험 가입설계</h2>
+      <p class="hint">원하는 보험사를 눌러 가입설계 화면으로 이동하세요.</p>
+      <div class="menu-list">
+        <a class="menu-item" href="https://sfa.kdblife.co.kr/sfs/csfa/antyCalc" target="_blank" rel="noopener noreferrer">
+          <span class="num">1</span>
+          <span class="info">
+            <b>KDB생명 가입설계</b>
+            <small>sfa.kdblife.co.kr/sfs/csfa/antyCalc</small>
+          </span>
+          <span class="go">열기 ↗</span>
+        </a>
+      </div>
+    </div>
   </section>
 
 </main>
@@ -158,14 +211,15 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
   const SUPABASE_KEY = "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY";
   const LS_KEY = "jung-hub-user";
 
-  const lockView = document.getElementById("lockView");
-  const hubView  = document.getElementById("hubView");
-  const form     = document.getElementById("loginForm");
-  const userEl   = document.getElementById("username");
-  const pwEl     = document.getElementById("password");
-  const msgEl    = document.getElementById("loginMsg");
-  const btn      = document.getElementById("loginBtn");
-  const helloEl  = document.getElementById("helloName");
+  const lockView      = document.getElementById("lockView");
+  const hubView       = document.getElementById("hubView");
+  const insuranceView = document.getElementById("insuranceView");
+  const form          = document.getElementById("loginForm");
+  const userEl        = document.getElementById("username");
+  const pwEl          = document.getElementById("password");
+  const msgEl         = document.getElementById("loginMsg");
+  const btn           = document.getElementById("loginBtn");
+  const helloEl       = document.getElementById("helloName");
 
   function showMsg(text) {
     msgEl.textContent = text || "";
@@ -174,14 +228,21 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
 
   function openHub(user) {
     lockView.hidden = true;
-    hubView.hidden = false;
-    helloEl.textContent = (user && user.name ? user.name : "정종배") + " 님";
+    if (location.hash === "#insurance") {
+      hubView.hidden = true;
+      insuranceView.hidden = false;
+    } else {
+      insuranceView.hidden = true;
+      hubView.hidden = false;
+    }
+    if (user) helloEl.textContent = (user.name ? user.name : "정종배") + " 님";
     pwEl.value = "";
     showMsg("");
   }
 
   function lockScreen() {
     hubView.hidden = true;
+    insuranceView.hidden = true;
     lockView.hidden = false;
   }
 
@@ -230,11 +291,29 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
     }
   });
 
+  document.getElementById("openInsuranceBtn").addEventListener("click", () => {
+    location.hash = "#insurance";
+  });
+
+  document.getElementById("backHubBtn").addEventListener("click", () => {
+    if (location.hash === "#insurance") {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    const u = savedUser();
+    if (u && u.id) openHub(u);
+  });
+
+  window.addEventListener("hashchange", () => {
+    const u = savedUser();
+    if (u && u.id) openHub(u);
+  });
+
   document.getElementById("logoutBtn").addEventListener("click", () => {
     try {
       localStorage.removeItem(LS_KEY);
       localStorage.removeItem("golf-scorebook-user");
     } catch (_) {}
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     lockScreen();
     userEl.value = "jongbaejung";
   });
