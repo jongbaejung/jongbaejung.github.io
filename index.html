@@ -39,6 +39,15 @@ header.top{
   border-bottom:4px solid var(--accent);
 }
 header.top .inner{max-width:720px;margin:0 auto}
+header.top .top-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+header.top .top-chip{
+  display:inline-flex;align-items:center;gap:4px;flex-shrink:0;
+  background:rgba(255,255,255,.14);color:var(--green-ink);
+  border:1px solid rgba(255,255,255,.28);border-radius:999px;
+  padding:5px 11px;font-size:12px;font-weight:700;text-decoration:none;
+  white-space:nowrap;transition:background .15s;
+}
+header.top .top-chip:hover,header.top .top-chip:focus-visible{background:rgba(255,255,255,.25)}
 header.top h1{
   font-size:26px; line-height:1.25; margin:0 0 6px; letter-spacing:-.3px; font-weight:800;
 }
@@ -118,9 +127,12 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
 </head>
 <body>
 
-<header class="top"><div class="inner">
-  <h1>🏠 정종배 님의 개인 허브</h1>
-  <p>나 혼자 쓰는 공간 · 스코어북 · 자금 관리대장 · 게임방</p>
+<header class="top"><div class="inner top-row">
+  <div>
+    <h1>🏠 정종배 님의 개인 허브</h1>
+    <p>나 혼자 쓰는 공간 · 스코어북 · 자금 관리대장 · 사이트관리</p>
+  </div>
+  <a class="top-chip" href="https://golf-score-1905.web.app/hub" target="_blank" rel="noopener noreferrer">🎮 게임방 ↗</a>
 </div></header>
 
 <main class="wrap">
@@ -159,12 +171,6 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
         <span class="d">경비 입력 바로가기 (구글 시트 새 탭)</span>
         <span class="go">바로가기 ↗</span>
       </a>
-      <a class="tile" href="https://golf-score-1905.web.app/hub" target="_blank" rel="noopener noreferrer">
-        <span class="emoji">🎮</span>
-        <span class="t">해순이네 게임방</span>
-        <span class="d">고스톱·맞고·테트리스·사자성어 등 게임방 바로가기</span>
-        <span class="go">바로가기 ↗</span>
-      </a>
       <a class="tile" href="https://docs.google.com/spreadsheets/" target="_blank" rel="noopener noreferrer">
         <span class="emoji">📊</span>
         <span class="t">구글 시트 전체 목록</span>
@@ -175,6 +181,12 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
         <span class="emoji">🛡️</span>
         <span class="t">보험 가입설계</span>
         <span class="d">보험사별 가입설계 메뉴 (1. KDB생명)</span>
+        <span class="go">메뉴 열기 →</span>
+      </button>
+      <button class="tile tile-btn" id="openSitesBtn" type="button">
+        <span class="emoji">🗂️</span>
+        <span class="t">사이트관리</span>
+        <span class="d">자주 쓰는 사이트 모음 (1. 블랙펄라이프)</span>
         <span class="go">메뉴 열기 →</span>
       </button>
     </div>
@@ -203,6 +215,27 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
     </div>
   </section>
 
+  <!-- 사이트관리 메뉴 -->
+  <section id="sitesView" hidden>
+    <div class="hero">
+      <button id="backHubBtn2" class="backbtn" type="button">← 허브로 돌아가기</button>
+    </div>
+    <div class="card">
+      <h2>🗂️ 사이트관리</h2>
+      <p class="hint">원하는 사이트를 눌러 바로 이동하세요.</p>
+      <div class="menu-list">
+        <a class="menu-item" href="https://bpearl.co.kr/bplc/mobile/index.php" target="_blank" rel="noopener noreferrer">
+          <span class="num">1</span>
+          <span class="info">
+            <b>블랙펄라이프</b>
+            <small>bpearl.co.kr/bplc/mobile/index.php</small>
+          </span>
+          <span class="go">열기 ↗</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <script>
@@ -214,6 +247,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
   const lockView      = document.getElementById("lockView");
   const hubView       = document.getElementById("hubView");
   const insuranceView = document.getElementById("insuranceView");
+  const sitesView     = document.getElementById("sitesView");
   const form          = document.getElementById("loginForm");
   const userEl        = document.getElementById("username");
   const pwEl          = document.getElementById("password");
@@ -230,9 +264,15 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
     lockView.hidden = true;
     if (location.hash === "#insurance") {
       hubView.hidden = true;
+      sitesView.hidden = true;
       insuranceView.hidden = false;
+    } else if (location.hash === "#sites") {
+      hubView.hidden = true;
+      insuranceView.hidden = true;
+      sitesView.hidden = false;
     } else {
       insuranceView.hidden = true;
+      sitesView.hidden = true;
       hubView.hidden = false;
     }
     if (user) helloEl.textContent = (user.name ? user.name : "정종배") + " 님";
@@ -243,6 +283,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
   function lockScreen() {
     hubView.hidden = true;
     insuranceView.hidden = true;
+    sitesView.hidden = true;
     lockView.hidden = false;
   }
 
@@ -295,13 +336,20 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
     location.hash = "#insurance";
   });
 
-  document.getElementById("backHubBtn").addEventListener("click", () => {
-    if (location.hash === "#insurance") {
+  document.getElementById("openSitesBtn").addEventListener("click", () => {
+    location.hash = "#sites";
+  });
+
+  function goBackToHub() {
+    if (location.hash === "#insurance" || location.hash === "#sites") {
       history.replaceState(null, "", location.pathname + location.search);
     }
     const u = savedUser();
     if (u && u.id) openHub(u);
-  });
+  }
+
+  document.getElementById("backHubBtn").addEventListener("click", goBackToHub);
+  document.getElementById("backHubBtn2").addEventListener("click", goBackToHub);
 
   window.addEventListener("hashchange", () => {
     const u = savedUser();
