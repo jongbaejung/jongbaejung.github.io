@@ -4,12 +4,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="나만의 스코어북">
+<meta name="apple-mobile-web-app-title" content="정종배 스코어북">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 
 </head><body>
-<title>나만의 스코어북</title>
+<title>정종배 스코어북</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
@@ -294,6 +294,40 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .empty{text-align:center;padding:28px 16px;color:var(--muted);display:flex;flex-direction:column;gap:10px;align-items:center}
 .empty svg{opacity:.8}
 .confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.grp-banner{background:linear-gradient(135deg,#133b6e 0%,#1a4d8f 100%);color:#fff;border-radius:14px;padding:18px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;box-shadow:0 4px 14px rgba(19,59,110,.18)}
+.grp-banner h2{margin:0 0 6px;font-size:20px;font-weight:800;color:#fff}
+.grp-banner .grp-meta{font-size:13px;color:rgba(255,255,255,.85);line-height:1.5}
+.grp-banner .grp-me{text-align:right;flex-shrink:0}
+.grp-banner .grp-me b{display:block;font-size:30px;line-height:1.1;font-family:var(--num);color:#fff}
+.grp-banner .grp-me span{font-size:13px;color:rgba(255,255,255,.9)}
+.grp-subtabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.grp-modes{display:flex;gap:6px;margin-bottom:10px;background:color-mix(in srgb,var(--sand) 45%,var(--paper));padding:4px;border-radius:10px}
+.grp-mode{flex:1;padding:7px 8px;border:none;border-radius:7px;background:transparent;font:700 13px var(--body);color:var(--muted);cursor:pointer;text-align:center}
+.grp-mode.on{background:#fff;color:#114380;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.grp-np-box{padding:10px 12px;margin-bottom:10px;border-radius:10px;background:color-mix(in srgb,var(--sand) 35%,var(--paper));font-size:12.5px}
+.grp-np-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin:8px 0}
+.grp-np-hole{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:11px;cursor:pointer}
+.grp-np-hole.on{background:#114380;color:#fff;border-color:#114380}
+.grp-subtab{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 16px;font:700 14px var(--body);cursor:pointer}
+.grp-subtab.on{background:#0b74de;border-color:#0b74de;color:#fff}
+.grp-list{display:flex;flex-direction:column}
+.grp-row{display:grid;grid-template-columns:42px 1fr 78px 46px 26px;align-items:center;gap:6px;padding:12px 8px;border-bottom:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums}
+.grp-row:hover{background:color-mix(in srgb,var(--sand) 40%,transparent)}
+.grp-row .rk{font:800 15px var(--num);text-align:center;color:var(--muted)}
+.grp-row .rk.m1{color:#d97706}
+.grp-row .rk.m2{color:#64748b}
+.grp-row .rk.m3{color:#b45309}
+.grp-row .nm{font:700 15px var(--body);color:var(--ink);display:flex;flex-direction:column;gap:2px}
+.grp-row .nm small{font:500 12px var(--body);color:var(--muted)}
+.grp-row .sc{text-align:right;font:800 16px var(--num);color:#0b74de}
+@media (prefers-color-scheme:dark){.grp-row .sc{color:#60a5fa}}
+.grp-row .sc small{display:block;font:500 11px var(--num);color:var(--muted)}
+.grp-row .hl{text-align:center;font:600 13px var(--num);color:var(--muted)}
+.grp-row .ch{text-align:center;color:var(--muted);font-size:13px}
+.grp-detail{background:color-mix(in srgb,var(--sand) 35%,var(--paper));padding:10px 8px;border-bottom:1px solid var(--line);overflow-x:auto}
+.grp-chk-list{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;margin:10px 0;padding:4px}
+.grp-chk-item{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);cursor:pointer}
+.grp-chk-item input{width:18px;height:18px;flex-shrink:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .hub-back{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;color:var(--green-ink);opacity:.9;text-decoration:none;font:700 13px var(--body);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:5px 12px;margin-bottom:2px}header.top .wrap{padding-block:14px 0}
 </style>
@@ -303,7 +337,7 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
     <a class="hub-back" href="./index.html">← 개인 허브</a>
     <div class="brand">
       <svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true"><line x1="9" y1="3" x2="9" y2="36" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M10 4 L29 10 L10 16 Z" fill="#d8412f"/><ellipse cx="13" cy="36" rx="12" ry="3" fill="currentColor" opacity=".35"/></svg>
-      <div><h1>나만의 스코어북</h1><small id="syncState">기록 불러오는 중…</small></div>
+      <div><h1>정종배 스코어북</h1><small id="syncState">기록 불러오는 중…</small></div>
     </div>
   </div>
 </header>
@@ -314,6 +348,7 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
   <button class="tab" role="tab" data-tab="players" aria-selected="false">선수별 통계</button>
   <button class="tab" role="tab" data-tab="vs" aria-selected="false">맞대결</button>
   <button class="tab" role="tab" data-tab="rank" aria-selected="false">랭킹</button>
+  <button class="tab" role="tab" data-tab="group" aria-selected="false">단체전</button>
 </div></div>
 
 <main><div class="wrap" id="view"></div></main>
@@ -333,6 +368,23 @@ let feeRange = {p:"year", from:"", to:""};
 let plRange = {p:"year", from:"", to:""};
 let plSort = {k:"best", dir:1};
 let rkRange = {p:"year", from:"", to:""};
+const urlParams = new URLSearchParams(location.search);
+const shareUid = urlParams.get("u") || "";
+const shareGroup = urlParams.get("g") || "";
+const isGroupViewer = !!(shareUid && shareGroup);
+
+let grpSelectedKey = (isGroupViewer && shareGroup !== "all") ? shareGroup : "";
+let grpSubTab = "board";
+let grpBoardMode = "stroke";
+let grpNpEditOpen = false;
+let grpNpDraftHoles = [];
+let grpHdcpEditOpen = false;
+let grpExpandedPlayer = "";
+let grpModalOpen = false;
+let grpModalName = "";
+let grpModalIds = new Set();
+let grpBulkOpen = false;
+let grpBulkState = { busy: false, done: 0, total: 0, msg: "", log: [] };
 let onlyStar = false;
 let rdSort = "new", rdMe = "";
 let rdRange = {p: "all", from: "", to: ""};
@@ -497,17 +549,45 @@ let pwaModalOpen = false;
 let deferredPwaPrompt = null;
 let authMode = "login"; // "login" | "signup"
 
-try {
-  const savedUser = localStorage.getItem("golf-scorebook-user");
-  if (savedUser) {
-    currentUser = JSON.parse(savedUser);
-  } else {
+if (isGroupViewer) {
+  tab = "group";
+  authModalOpen = false;
+} else {
+  try {
+    const savedUser = localStorage.getItem("golf-scorebook-user");
+    if (savedUser) {
+      currentUser = JSON.parse(savedUser);
+    } else {
+      currentUser = null;
+      authModalOpen = true;
+    }
+  } catch(_) {
     currentUser = null;
     authModalOpen = true;
   }
-} catch(_) {
-  currentUser = null;
-  authModalOpen = true;
+}
+
+async function loadPublicGroupRounds(targetUid) {
+  try {
+    const res = await suRpc("sb_get_rounds", {
+      p_user_id: targetUid,
+      p_include_all: false
+    });
+    if (res.ok) {
+      const rows = await res.json();
+      rounds = rows.map(r => {
+        const item = r.data || {};
+        item.id = r.id;
+        item.greenFee = r.green_fee !== null ? Number(r.green_fee) : item.greenFee;
+        item.course = r.course || item.course;
+        item.date = r.date || item.date;
+        item.by = r.user_id;
+        return item;
+      });
+    }
+  } catch (err) {
+    console.warn("Public group load failed", err);
+  }
 }
 
 async function loadCloudRounds() {
@@ -621,8 +701,16 @@ let photoOk = true, ocr = {busy:false, msg:"", preview:""};
 let cachedGeminiKey = "";
 async function getGeminiApiKey() {
   if (cachedGeminiKey) return cachedGeminiKey;
-  if (!currentUser || !currentUser.id) throw new Error("로그인 후 AI 판독을 이용할 수 있습니다.");
-  const res = await suRpc("sb_get_gemini_key", { p_user_id: currentUser.id });
+  const uid = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? currentUser.id : "efe3ad1a-9779-4c2a-b442-0f4868116460";
+  const res = await fetch("https://vozgiidslylrrhopemvv.supabase.co/rest/v1/rpc/sb_get_gemini_key", {
+    method: "POST",
+    headers: {
+      "apikey": "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY",
+      "Authorization": "Bearer sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ p_user_id: uid })
+  });
   if (!res.ok) throw new Error("AI 키를 불러오지 못했습니다.");
   const key = await res.json();
   if (!key || typeof key !== "string") throw new Error("등록된 AI 키가 없습니다.");
@@ -719,6 +807,8 @@ JSON 스키마:
 
 let assets = null, memBusy = false;
 let bulk = {busy:false, done:0, total:0, log:[]};
+let bulkAsGroup = false;
+let bulkGroupName = "";
 const photoUrl = id => (String(id).startsWith("data:") || String(id).startsWith("http")) ? id : "/_blob/" + id;
 const videoUrl = v => typeof v === "string" ? v : (v && v.url ? v.url : "");
 async function uploadVideoToCloud(file, roundId) {
@@ -840,6 +930,8 @@ function relCell(v, par){
   if(d===-1) return `<span class="mk birdie">${txt}<i class="hearts">♥</i></span>`;
   return `<span class="mk ${d===0?"par":d===1?"bogey":"dbl"}">${txt}</span>`;
 }
+function cls(d){ return d<=-2?"eagle":d===-1?"birdie":d===0?"par":d===1?"bogey":"dbl"; }
+function mark(score, par){ return relCell(score, par); }
 function markClass(score, par){ if(!score||!par) return ""; const d=score-par;
   return d<=-2?"eagle":d===-1?"birdie":d===1?"bogey":d>=2?"dbl":""; }
 function allRounds(){
@@ -878,6 +970,7 @@ async function deleteRound(id){
 /* ---------- 렌더 ---------- */
 function render(){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===tab));
+  const tbEl = document.querySelector(".tabbar"); if (tbEl) tbEl.hidden = isGroupViewer;
   const v = $("#view");
   if(tab==="input") v.innerHTML = viewInput();
   if(tab==="rounds") v.innerHTML = viewToggle() + viewRounds();
@@ -885,10 +978,13 @@ function render(){
   if(tab==="players") v.innerHTML = viewToggle() + viewPlayers();
   if(tab==="vs") v.innerHTML = viewToggle() + viewVs();
   if(tab==="rank") v.innerHTML = viewToggle() + viewRank();
+  if(tab==="group") v.innerHTML = viewToggle() + viewGroup();
   
   const st = $("#syncState");
   if (st) {
-    if (currentUser) {
+    if (isGroupViewer) {
+      st.innerHTML = `👀 <b>단체전 뷰어 모드</b> · 읽기 전용 · 라운드 ${rounds.length}개`;
+    } else if (currentUser) {
       st.innerHTML = `☁️ 클라우드 보관 모드 · <b>${esc(currentUser.name)}</b>님 (<span style="opacity:0.85">${esc(currentUser.username)}</span>) · 라운드 ${rounds.length}개 ` +
         `<button class="btn small" data-act="open-auth" style="margin-left:8px;padding:3px 8px;font-size:12px;background:rgba(255,255,255,0.2);border-color:rgba(255,255,255,0.4);color:inherit">계정 관리</button> ` +
         `<button class="btn small" data-act="sync-cloud" style="margin-left:4px;padding:3px 8px;font-size:12px;background:rgba(255,255,255,0.2);border-color:rgba(255,255,255,0.4);color:inherit">동기화</button> <button class="btn small" id="pwa-header-btn" data-act="open-pwa" style="margin-left:6px;padding:3px 10px;font-size:12px;background:#fde047;border-color:#eab308;color:#1e5330;font-weight:800;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,0.2)">📱 앱 설치</button>`;
@@ -916,6 +1012,14 @@ function render(){
   }
   pm.innerHTML = pwaModalOpen ? renderPwaModal() : "";
 
+  let gm = $("#grp-modal-root");
+  if (!gm) {
+    gm = document.createElement("div");
+    gm.id = "grp-modal-root";
+    document.body.appendChild(gm);
+  }
+  gm.innerHTML = grpModalOpen ? renderGroupModal() : "";
+
 }
 
 
@@ -934,7 +1038,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 
 window.addEventListener('appinstalled', () => {
   pwaModalOpen = false;
-  toast('축하합니다! 나만의 스코어북이 안드로이드 앱으로 설치되었어요! 📱⛳');
+  toast('축하합니다! 정종배 스코어북이 안드로이드 앱으로 설치되었어요! 📱⛳');
   const btn = document.getElementById('pwa-header-btn');
   if (btn) btn.style.display = 'none';
   render();
@@ -950,7 +1054,7 @@ function renderPwaModal() {
         <img src="/icon-192.png" alt="스코어북 앱" style="width:100%;height:100%;object-fit:cover;">
       </div>
       
-      <h3 style="margin:0 0 6px 0;font-size:20px;font-weight:800;color:#1e5330;">📱 나만의 스코어북 앱 설치</h3>
+      <h3 style="margin:0 0 6px 0;font-size:20px;font-weight:800;color:#1e5330;">📱 정종배 스코어북 앱 설치</h3>
       <p style="margin:0 0 18px 0;font-size:13.5px;color:var(--muted);line-height:1.5;">
         스마트폰 홈 화면에 독립 실행형 정식 앱으로 설치되어<br>
         브라우저 주소창 없이 <b>전체화면</b>으로 빠르게 실행됩니다!
@@ -1066,7 +1170,7 @@ function renderAuthModal() {
         </div>
       `) : `
         <h3 style="margin:0 0 6px 0;font-size:18px;">☁️ 간편 회원가입</h3>
-        <p style="font-size:13px;color:#666;margin:0 0 14px 0;">아이디, 이름, 비밀번호만 입력하면 즉시 나만의 스코어북이 생성됩니다.</p>
+        <p style="font-size:13px;color:#666;margin:0 0 14px 0;">아이디, 이름, 비밀번호만 입력하면 즉시 정종배 스코어북이 생성됩니다.</p>
         <div class="field" style="margin-bottom:10px;">
           <label class="label" for="signup-username">아이디</label>
           <input id="signup-username" placeholder="사용할 아이디 (영문/숫자)">
@@ -1212,6 +1316,11 @@ function photoCard(){
     <div class="bulk">
       <b>여러 장 한꺼번에 등록</b>
       <div class="label" style="text-transform:none">스코어카드 사진을 여러 장 고르면 한 장씩 읽어서 라운드로 바로 저장해요. 최대 20장까지 돼요.</div>
+      <label style="display:flex;align-items:center;gap:6px;margin:8px 0 6px;font-size:13px;font-weight:700;cursor:pointer">
+        <input type="checkbox" id="f-bulk-grp" ${bulkAsGroup?"checked":""} style="width:auto;margin:0">
+        <span>🏆 단체전으로 묶어 등록 (날짜·시간 없는 사진도 같은 값으로 자동 채움)</span>
+      </label>
+      ${bulkAsGroup?`<input id="f-bulk-grp-name" value="${esc(bulkGroupName)}" placeholder="단체전 이름 (비우면 날짜·구장으로 자동 묶임)" style="margin-bottom:8px" ${bulk.busy||ocr.busy?"disabled":""}>`:""}
       <label class="label" for="f-bulk">${bulk.busy?`읽는 중… ${bulk.done}/${bulk.total}`:"아래를 눌러 사진 여러 장을 고르세요"}</label>
       <input id="f-bulk" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" aria-label="스코어카드 사진 여러 장 선택" ${bulk.busy||ocr.busy?"disabled":""}>
       ${bulk.busy?`<div class="bars" aria-hidden="true"><i style="width:${bulk.total?bulk.done/bulk.total*100:0}%;background:var(--green)"></i></div>`:""}
@@ -1260,23 +1369,55 @@ async function readScorecard(file){
     render();
   }
 }
-function roundFromOcr(d){
+function roundFromOcr(d, allowMissingMeta){
   const ps=(Array.isArray(d?.players)?d.players:[]).filter(p=>p&&p.name).slice(0,8);
   if(!ps.length) return {err:"이름과 타수를 찾지 못했어요"};
   const course=d.course?String(d.course).trim().slice(0,40):"";
-  if(!course) return {err:"골프장 이름을 읽지 못했어요"};
+  if(!course && !allowMissingMeta) return {err:"골프장 이름을 읽지 못했어요"};
   const date=/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")?d.date:null;
-  if(!date) return {err:`${course} · 날짜를 읽지 못했어요`};
+  if(!date && !allowMissingMeta) return {err:`${course} · 날짜를 읽지 못했어요`};
   const tm=/^(\d{1,2}):(\d{2})$/.exec(String(d.teeTime||"").trim());
   const teeTime=(tm&&+tm[1]<24&&+tm[2]<60)?tm[1].padStart(2,"0")+":"+tm[2]:null;
   const okPar=Array.isArray(d.par)&&d.par.length===18&&d.par.every(v=>v>=3&&v<=6);
-  const full=p=>Array.isArray(p.holes)&&p.holes.length>=18&&p.holes.slice(0,18).every(v=>+v>0&&+v<20);
-  const allHoles=okPar&&ps.every(full);
+  const usePar=okPar?d.par.map(Number):[4,4,5,4,5,3,4,3,4,4,4,5,3,4,5,4,3,4];
+  const parSum=sum(usePar);
+
+  const convHoles=p=>{
+    const rawH=Array.isArray(p.holes)?p.holes.slice(0,18):[];
+    if(rawH.length<18) return null;
+    const validNums=rawH.filter(v=>v!==""&&v!==null&&!isNaN(v)).map(Number);
+    if(!validNums.length) return null;
+    const avg=sum(validNums)/validNums.length;
+    const holesSum=sum(validNums);
+    let isGross=false;
+    if(p.total && +p.total>=45 && +p.total<=180){
+      const diffGross=Math.abs(holesSum-(+p.total));
+      const diffOver=Math.abs((parSum+holesSum)-(+p.total));
+      isGross=(diffGross<=4 && diffGross<diffOver);
+    }else{
+      isGross=avg>=3.2;
+    }
+    const out=[];
+    for(let i=0;i<18;i++){
+      const r=rawH[i];
+      if(r===""||r===null||r===undefined||isNaN(r)){ out.push(0); continue; }
+      const val=Number(r);
+      const gross=isGross?val:((usePar[i]||4)+val);
+      out.push(gross>=1&&gross<20?gross:0);
+    }
+    const validCnt=out.filter(v=>v>0).length;
+    return validCnt>=18?out:null;
+  };
+
+  const convMap=ps.map(p=>convHoles(p));
+  const allHoles=okPar&&convMap.every(h=>Array.isArray(h));
   const names=[], players=[];
-  for(const p of ps){
+  for(let idx=0; idx<ps.length; idx++){
+    const p=ps[idx];
     let n=String(p.name).trim().slice(0,12); while(names.includes(n)) n+="'"; names.push(n);
-    if(allHoles){ const h=p.holes.slice(0,18).map(Number); players.push({name:n,holes:h,total:sum(h)}); }
-    else { const t=+p.total || (full(p)?sum(p.holes.slice(0,18)):0); if(!(t>=40&&t<200)) return {err:`${date} ${course} · ${n}님 타수를 다 읽지 못했어요`}; players.push({name:n,total:t}); }
+    const ch=convMap[idx];
+    if(allHoles && ch){ players.push({name:n,holes:ch,total:sum(ch)}); }
+    else { const t=+p.total || (ch?sum(ch):0); if(!(t>=40&&t<200)) return {err:`${date||""} ${course} · ${n}님 타수를 다 읽지 못했어요`.trim()}; players.push({name:n,total:t}); }
   }
   const courses=Array.isArray(d.courses)?d.courses.filter(Boolean).map(x=>String(x).trim().slice(0,15)).slice(0,3):[];
   return {round:{ id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), date, teeTime, course, courses, photos:[],
@@ -1288,24 +1429,49 @@ function isDup(r){
 }
 async function bulkRegister(files){
   bulk={busy:true, done:0, total:files.length, log:[]}; render();
-  let saved=0;
+  const items=[];
   for(const f of files){
     try{
       const {blob}=await shrink(f);
       const d=await sample.json(OCR_PROMPT,{images:blob,modelTier:"default"});
-      const {round,err,partial}=roundFromOcr(d);
+      const {round,err,partial}=roundFromOcr(d, true);
       if(err) bulk.log.push({ok:false,text:`${f.name||"사진"} — ${err}`});
-      else if(isDup(round)) bulk.log.push({ok:false,text:`${round.date} ${round.course} — 이미 있는 기록이라 건너뛰었어요`});
-      else {
-        const cardData = await fileToDataUrl(f).catch(()=>null);
-        if(cardData) round.photos = [cardData];
-        await saveRound(round); saved++;
-        bulk.log.push({ok:true,text:`${round.date} ${round.course}${round.courses.length?" · "+round.courses.join("/"):""} — 저장${partial?" (홀별 타수가 덜 읽혀 총타수만)":""}`}); }
+      else items.push({f, round, partial});
     }catch(e){
       bulk.log.push({ok:false,text:`${f.name||"사진"} — ${e?.code==="rate_limited"?"요청이 많아 못 읽었어요. 잠시 후 이 사진만 다시 올려 주세요":e?.code==="not_granted"?"사진 읽기를 허용해야 해요":"읽지 못했어요"}`});
       if(e?.code==="not_granted") break;
     }
     bulk.done++; render();
+  }
+  // 날짜가 하나이거나 단체전 묶기 체크 시 같은 날짜·구장·같은 시간대(teeTime)로 통일
+  const validDates = new Set(items.map(x => x.round.date).filter(Boolean));
+  if (items.length && (validDates.size <= 1 || bulkAsGroup)) {
+    const baseDate = items.map(x => x.round.date).find(Boolean) || new Date().toISOString().slice(0,10);
+    const baseCourse = items.map(x => x.round.course).find(Boolean) || (bulkAsGroup ? "단체전" : "라운드");
+    const baseTee = items.map(x => x.round.teeTime).find(Boolean) || "";
+    items.forEach(x => {
+      if (!x.round.date || bulkAsGroup) x.round.date = baseDate;
+      if (!x.round.course || (bulkAsGroup && validDates.size <= 1)) x.round.course = baseCourse;
+      if (baseTee && (!x.round.teeTime || validDates.size <= 1 || bulkAsGroup)) x.round.teeTime = baseTee;
+    });
+  }
+  let saved=0;
+  const gNm = bulkAsGroup ? String(bulkGroupName || "").trim() : "";
+  for(let k=0; k<items.length; k++){
+    const {f, round, partial} = items[k];
+    if(bulkAsGroup){
+      round.groupNo = k + 1;
+      if(gNm) round.groupName = gNm;
+    }
+    if(isDup(round)){ bulk.log.push({ok:false,text:`${round.date} ${round.course} — 이미 있는 기록이라 건너뛰었어요`}); continue; }
+    const cardData = await fileToDataUrl(f).catch(()=>null);
+    if(cardData) round.photos = [cardData];
+    await saveRound(round); saved++;
+    bulk.log.push({ok:true,text:`${bulkAsGroup?(k+1)+"조 · ":""}${round.date}${round.teeTime?" "+round.teeTime:""} ${round.course}${round.courses.length?" · "+round.courses.join("/"):""} — 저장${partial?" (홀별 타수가 덜 읽혀 총타수만)":""}`});
+  }
+  if(bulkAsGroup && saved > 0 && items[0]){
+    const r0 = items[0].round;
+    grpSelectedKey = gNm ? ("custom:" + gNm) : `auto:${r0.date}__${normCourseName(r0.course)}`;
   }
   bulk.busy=false; render();
   toast(`${files.length}장 중 ${saved}개 라운드를 저장했어요`);
@@ -2200,7 +2366,7 @@ ${memo}
 }
 /* 공유용 글 만들기 */
 const dotDate=d=>String(d||"").replace(/-/g,".");
-const SIGN="\n— 나만의 스코어북";
+const SIGN="\n— 정종배 스코어북";
 function roundText(r){
   const pt=parTotal(r);
   const ts=r.players.map(p=>({p,t:playerTotal(p)})).sort((a,b)=>(a.t||999)-(b.t||999));
@@ -2351,7 +2517,7 @@ function renderScorecardToCanvas(r){
   ctx.fillStyle = "#a7f3d0";
   ctx.font = "bold 13px 'Pretendard', -apple-system, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("⛳ 나만의 스코어북", 24, 28);
+  ctx.fillText("⛳ 정종배 스코어북", 24, 28);
   
   // 골프장 이름
   ctx.fillStyle = "#ffffff";
@@ -2573,7 +2739,7 @@ function renderScorecardToCanvas(r){
   ctx.fillStyle = "#94a3b8";
   ctx.font = "500 11px 'Pretendard', -apple-system, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("⛳ 나만의 스코어북 · https://jongbaejung.github.io", W / 2, curY);
+  ctx.fillText("⛳ 정종배 스코어북 · https://jongbaejung.github.io", W / 2, curY);
   
   return canvas;
 }
@@ -3262,6 +3428,591 @@ function vsText(){
   return t;
 }
 
+/* ---------- 단체전 (단체팀 리더보드·조별 스코어·시상내역) ---------- */
+function playerPlayedInfo(r, p) {
+  if (Array.isArray(p.holes) && p.holes.length === 18 && p.holes.some(v => v > 0)) {
+    let played = 0, playedPar = 0, strokes = 0;
+    for (let i = 0; i < 18; i++) {
+      const v = +p.holes[i] || 0;
+      if (v > 0) {
+        played++;
+        playedPar += (r.par && r.par[i]) ? +r.par[i] : 4;
+        strokes += v;
+      }
+    }
+    return { played, playedPar, strokes, over: strokes - playedPar, complete: played === 18 };
+  }
+  const t = +p.total || 0;
+  const parSum = r.par ? sum(r.par) : 72;
+  return { played: t ? 18 : 0, playedPar: parSum, strokes: t, over: t ? t - parSum : 999, complete: !!t };
+}
+
+function extractGroupOrder(r) {
+  if (r.groupNo) {
+    const m = String(r.groupNo).match(/\d+/);
+    if (m) return +m[0];
+  }
+  const mm = String(r.memo || "").match(/(\d+)\s*조/);
+  if (mm) return +mm[1];
+  return 999;
+}
+
+function getTournamentGroups() {
+  const list = allRounds();
+  const byCustom = new Map();
+  const byAuto = new Map();
+  list.forEach(r => {
+    if (r.groupName && String(r.groupName).trim()) {
+      const k = "custom:" + String(r.groupName).trim();
+      if (!byCustom.has(k)) byCustom.set(k, { key: k, name: String(r.groupName).trim(), date: r.date || "", course: r.course || "", rounds: [], isCustom: true });
+      byCustom.get(k).rounds.push(r);
+    } else {
+      const cKey = (typeof normCourse === "function") ? normCourse(r.course || "") : (r.course || "");
+      const ak = `auto:${r.date || ""}__${cKey}`;
+      if (!byAuto.has(ak)) byAuto.set(ak, { key: ak, name: `${r.course || "라운드"} 단체전`, date: r.date || "", course: r.course || "", rounds: [], isCustom: false });
+      byAuto.get(ak).rounds.push(r);
+    }
+  });
+  const out = [];
+  byCustom.forEach(g => out.push(g));
+  byAuto.forEach(g => { if (g.rounds.length >= 2) out.push(g); });
+  out.forEach(g => {
+    g.rounds.sort((a, b) => extractGroupOrder(a) - extractGroupOrder(b) || (a.createdAt || 0) - (b.createdAt || 0));
+  });
+  out.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  return out;
+}
+
+function pickDefaultNewPerioHoles(par) {
+  const p = Array.isArray(par) && par.length === 18 ? par : [4,4,5,4,5,3,4,3,4,4,4,5,3,4,5,4,3,4];
+  const pick6 = (start) => {
+    const idxs = [0,1,2,3,4,5,6,7,8].map(i => start + i);
+    const combos = [];
+    for (let a=0;a<9;a++) for (let b=a+1;b<9;b++) for (let c=b+1;c<9;c++) {
+      const omit = new Set([a,b,c]);
+      const sel = idxs.filter((_, i) => !omit.has(i));
+      const s = sel.reduce((acc, idx) => acc + (p[idx] || 4), 0);
+      combos.push({ sel, diff: Math.abs(s - 24) });
+    }
+    combos.sort((x, y) => x.diff - y.diff);
+    return combos[0].sel;
+  };
+  return [...pick6(0), ...pick6(9)];
+}
+
+function pickRandomNewPerioHoles(par) {
+  const p = Array.isArray(par) && par.length === 18 ? par : [4,4,5,4,5,3,4,3,4,4,4,5,3,4,5,4,3,4];
+  const pick6 = (start) => {
+    const idxs = [0,1,2,3,4,5,6,7,8].map(i => start + i);
+    const target24 = [];
+    const near = [];
+    for (let a=0;a<9;a++) for (let b=a+1;b<9;b++) for (let c=b+1;c<9;c++) {
+      const omit = new Set([a,b,c]);
+      const sel = idxs.filter((_, i) => !omit.has(i));
+      const s = sel.reduce((acc, idx) => acc + (p[idx] || 4), 0);
+      if (s === 24) target24.push(sel);
+      else if (Math.abs(s - 24) <= 1) near.push(sel);
+    }
+    const pool = target24.length ? target24 : (near.length ? near : [idxs.slice(0, 6)]);
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+  return [...pick6(0), ...pick6(9)];
+}
+
+function calcNewPerio(r, p, hiddenIdxArr) {
+  const holes = Array.isArray(p.holes) ? p.holes : [];
+  if (holes.length < 18 || holes.slice(0, 18).some(v => !v || +v <= 0)) {
+    return { valid: false };
+  }
+  const par = Array.isArray(r.par) && r.par.length === 18 ? r.par : [4,4,5,4,5,3,4,3,4,4,4,5,3,4,5,4,3,4];
+  const par18 = par.slice(0, 18).reduce((a, v) => a + (+v || 4), 0);
+  const total = holes.slice(0, 18).reduce((a, v) => a + (+v), 0);
+  const back9 = holes.slice(9, 18).reduce((a, v) => a + (+v), 0);
+  const hiddenSum = hiddenIdxArr.reduce((a, idx) => a + (+holes[idx] || 0), 0);
+  const rawHdcp = (hiddenSum * 1.5 - par18) * 0.8;
+  const hdcp = Math.round(rawHdcp * 10) / 10;
+  const net = Math.round((total - hdcp) * 10) / 10;
+  return { valid: true, hiddenSum, hdcp, net, back9, total };
+}
+
+function renderGroupDetailHoles(r, p) {
+  const par = r.par || [4,4,5,4,5,3,4,3,4,4,4,5,3,4,5,4,3,4];
+  const holes = Array.isArray(p.holes) ? p.holes : [];
+  const fH = holes.slice(0, 9), bH = holes.slice(9, 18);
+  const fSum = fH.reduce((a, v) => a + (+v > 0 ? +v : 0), 0);
+  const bSum = bH.reduce((a, v) => a + (+v > 0 ? +v : 0), 0);
+  const cell = (v, pr) => {
+    if (!v || v <= 0) return `<td>-</td>`;
+    const d = v - pr;
+    return `<td class="${cls(d)}">${mark(v, pr)}</td>`;
+  };
+  return `<div class="grp-detail">
+    <table class="card-tbl" style="width:100%;font-size:12px;text-align:center;border-collapse:collapse">
+      <tr><th>전반</th>${[1,2,3,4,5,6,7,8,9].map(h=>`<th>${h}</th>`).join("")}<th>합</th></tr>
+      <tr><td style="color:var(--muted)">PAR</td>${par.slice(0,9).map(v=>`<td style="color:var(--muted)">${v}</td>`).join("")}<td style="color:var(--muted)">${sum(par.slice(0,9))}</td></tr>
+      <tr><td><b>${esc(p.name)}</b></td>${par.slice(0,9).map((pr,i)=>cell(fH[i],pr)).join("")}<td><b>${fSum||"-"}</b></td></tr>
+      <tr><th>후반</th>${[1,2,3,4,5,6,7,8,9].map(h=>`<th>${h}</th>`).join("")}<th>합</th></tr>
+      <tr><td style="color:var(--muted)">PAR</td>${par.slice(9,18).map(v=>`<td style="color:var(--muted)">${v}</td>`).join("")}<td style="color:var(--muted)">${sum(par.slice(9,18))}</td></tr>
+      <tr><td><b>${esc(p.name)}</b></td>${par.slice(9,18).map((pr,i)=>cell(bH[i],pr)).join("")}<td><b>${bSum||"-"}</b></td></tr>
+    </table>
+    <div style="font-size:11px;color:var(--muted);margin-top:6px;text-align:right">♥ 버디 · ♥♥ 이글 · 파랑 보기/더블+</div>
+  </div>`;
+}
+
+async function grpBulkRegister(files, customName) {
+  if (!currentUser) { authModalOpen = true; toast("로그인이 필요합니다."); render(); return; }
+  if (!files || !files.length) return;
+  grpBulkState = { busy: true, done: 0, total: files.length, msg: `사진 ${files.length}장 판독 시작...`, log: [] };
+  render();
+
+  const items = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    grpBulkState.msg = `${i + 1}/${files.length}번째 사진 판독 중...`;
+    render();
+    try {
+      const { blob } = await shrink(f);
+      const d = await sample.json(OCR_PROMPT, { images: blob, modelTier: "default" });
+      const { round, err, partial } = roundFromOcr(d, true);
+      if (err) {
+        grpBulkState.log.push({ ok: false, text: `${i + 1}번(${f.name || "사진"}) — ${err}` });
+      } else {
+        items.push({ idx: i + 1, f, round, partial });
+      }
+    } catch (e) {
+      grpBulkState.log.push({ ok: false, text: `${i + 1}번(${f.name || "사진"}) — 판독 실패` });
+    }
+    grpBulkState.done++;
+    render();
+  }
+
+  if (items.length) {
+    const validDates = new Set(items.map(x => x.round.date).filter(Boolean));
+    // 날짜가 하나일 경우 같은 날짜·구장·같은 시간대(teeTime)로 통일
+    if (validDates.size <= 1) {
+      const baseDate = items.map(x => x.round.date).find(Boolean) || new Date().toISOString().slice(0, 10);
+      const baseCourse = items.map(x => x.round.course).find(Boolean) || "단체전";
+      const baseTee = items.map(x => x.round.teeTime).find(Boolean) || "";
+      items.forEach(x => {
+        x.round.date = baseDate;
+        if (baseCourse) x.round.course = baseCourse;
+        if (baseTee) x.round.teeTime = baseTee;
+      });
+    } else {
+      // 여러 날짜가 섞여 있어도 날짜별 대표 시간대 통일
+      const byD = new Map();
+      items.forEach(x => {
+        const d = x.round.date || "";
+        if (!byD.has(d)) byD.set(d, { tee: x.round.teeTime || "", course: x.round.course || "" });
+        else {
+          const cur = byD.get(d);
+          if (!cur.tee && x.round.teeTime) cur.tee = x.round.teeTime;
+          if (!cur.course && x.round.course) cur.course = x.round.course;
+        }
+      });
+      items.forEach(x => {
+        const cur = byD.get(x.round.date || "");
+        if (cur) {
+          if (cur.tee) x.round.teeTime = cur.tee;
+          if (cur.course && !x.round.course) x.round.course = cur.course;
+        }
+      });
+    }
+
+    const gNameTrim = String(customName || "").trim();
+    let saved = 0;
+    let firstKey = "";
+    for (let k = 0; k < items.length; k++) {
+      const { f, round, partial } = items[k];
+      round.groupNo = k + 1;
+      if (gNameTrim) round.groupName = gNameTrim;
+      if (isDup(round)) {
+        grpBulkState.log.push({ ok: false, text: `${k + 1}조(${round.date} ${round.course}) — 이미 있는 기록이라 건너뛰었어요` });
+        continue;
+      }
+      const cardData = await fileToDataUrl(f).catch(() => null);
+      if (cardData) round.photos = [cardData];
+      await saveRound(round);
+      saved++;
+      if (!firstKey) {
+        firstKey = gNameTrim ? ("custom:" + gNameTrim) : `auto:${round.date}__${normCourseName(round.course)}`;
+      }
+      grpBulkState.log.push({ ok: true, text: `${k + 1}조 · ${round.date}${round.teeTime ? " " + round.teeTime : ""} · ${round.course} (${(round.players || []).length}명) 저장${partial ? " [총타수]" : ""}` });
+    }
+    if (firstKey) grpSelectedKey = firstKey;
+    toast(`단체전 ${saved}개 조를 한 번에 저장했어요!`);
+  }
+  grpBulkState.busy = false;
+  grpBulkState.msg = "완료";
+  render();
+}
+
+function viewGroup() {
+  const groups = getTournamentGroups();
+  const bulkPanel = (!isGroupViewer && grpBulkOpen) ? `<div class="card" style="border:2px solid var(--green)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h2 style="margin:0">📸 단체전 스코어 사진 한꺼번에 올리기</h2>
+      <button class="btn small" data-act="toggle-grp-bulk">닫기</button>
+    </div>
+    <div class="label" style="text-transform:none;margin-bottom:8px">여러 조 스코어카드를 한 번에 올리면 1조·2조… 순서대로 저장돼요. 날짜가 하나면 <b>같은 구장·같은 시간대</b>로 자동 통일됩니다.</div>
+    <label class="label">단체전 이름 (비우면 날짜·구장으로 자동 묶임)</label>
+    <input id="grp-bulk-name" placeholder="예: 12월 GSFM 월례회" style="margin-bottom:10px" ${grpBulkState.busy?"disabled":""}>
+    <input type="file" id="grp-bulk-files" multiple accept="image/*" style="display:none">
+    <button class="btn primary" style="width:100%" data-act="pick-grp-bulk" ${grpBulkState.busy?"disabled":""}>${grpBulkState.busy ? `⏳ ${esc(grpBulkState.msg)}` : "📷 스코어카드 사진 여러 장 고르기"}</button>
+    ${grpBulkState.log.length ? `<div style="margin-top:10px;font-size:12.5px;display:flex;flex-direction:column;gap:4px">
+      ${grpBulkState.log.map(l => `<div style="color:${l.ok?"var(--green)":"#b91c1c"}">${l.ok?"✅":"⚠️"} ${esc(l.text)}</div>`).join("")}
+    </div>` : ""}
+  </div>` : "";
+  const topBar = isGroupViewer ? "" : `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div><h2 style="margin:0">🏆 단체전 · 모임 스코어</h2><div class="label" style="text-transform:none;margin-top:4px">같은 날짜·구장 라운드나 묶은 조를 한 리더보드로 관리해요.</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn primary small" data-act="toggle-grp-bulk">📸 단체전 사진 일괄 입력</button>
+      <button class="btn small" data-act="open-grp-modal">+ 기존 기록 묶기</button>
+    </div>
+  </div>` + bulkPanel;
+
+  if (!groups.length) {
+    return demoBanner() + topBar + `<div class="card empty">
+      <div>아직 묶인 단체전이 없어요.</div>
+      <div class="label" style="text-transform:none">여러 조의 스코어를 올린 뒤 '+ 단체전 묶기 / 등록'으로 하나로 묶어 보세요.</div>
+    </div>`;
+  }
+
+  let active = groups.find(g => g.key === grpSelectedKey);
+  if (!active && groups.length === 1) active = groups[0];
+
+  if (!active) {
+    return demoBanner() + topBar + groups.map(g => {
+      const entries = [];
+      g.rounds.forEach((r, idx) => {
+        const gNo = extractGroupOrder(r) !== 999 ? `${extractGroupOrder(r)}조` : `${idx+1}조`;
+        (r.players || []).forEach(p => {
+          const info = playerPlayedInfo(r, p);
+          if (info.played > 0) entries.push({ name: p.name, group: gNo, ...info });
+        });
+      });
+      entries.sort((a, b) => a.over - b.over || a.strokes - b.strokes);
+      const leader = entries[0];
+      return `<div class="card" style="cursor:pointer" data-act="select-grp" data-key="${esc(g.key)}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <h2 style="margin:0 0 4px">${esc(g.name)}</h2>
+            <div class="label" style="text-transform:none">${esc(dotDate(g.date))} · ${esc(g.course)} · ${g.rounds.length}팀 · ${entries.length}명</div>
+          </div>
+          <div style="text-align:right">
+            ${leader ? `<div style="font:800 15px var(--body);color:var(--green)">1위 ${esc(leader.name)}</div><div class="label" style="text-transform:none">${leader.over >= 0 ? "+" + leader.over : leader.over} (${leader.strokes}타)</div>` : ""}
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  const entries = [];
+  active.rounds.forEach((r, idx) => {
+    const gNo = extractGroupOrder(r) !== 999 ? `${extractGroupOrder(r)}조` : `${idx+1}조`;
+    (r.players || []).forEach((p, pIdx) => {
+      const info = playerPlayedInfo(r, p);
+      if (info.played > 0) entries.push({ pid: `${r.id}_${pIdx}`, r, p, name: p.name, group: gNo, ...info });
+    });
+  });
+  entries.sort((a, b) => a.over - b.over || b.played - a.played || a.strokes - b.strokes);
+  let prevOver = null, prevRank = 0;
+  entries.forEach((e, i) => {
+    if (e.over !== prevOver) { prevRank = i + 1; prevOver = e.over; }
+    e.rank = prevRank;
+  });
+
+  const meName = (currentUser && currentUser.name) || "정종배";
+  const me = entries.find(e => e.name === meName) || entries[0];
+  const cnText = active.rounds[0] && Array.isArray(active.rounds[0].courses) && active.rounds[0].courses.length ? active.rounds[0].courses.join(" - ") : "";
+  const teeText = active.rounds[0] && active.rounds[0].teeTime ? ` · ${active.rounds[0].teeTime}` : "";
+
+  const backBtn = (!isGroupViewer && groups.length > 1)
+    ? `<button class="btn small" data-act="back-grp-list" style="margin-bottom:10px">← 단체전 목록 (${groups.length})</button>`
+    : "";
+
+  const banner = `<div class="grp-banner">
+    <div>
+      <h2>${esc(active.name)}</h2>
+      <div class="grp-meta">${esc(dotDate(active.date))}${esc(teeText)}${cnText ? ` · ${esc(cnText)}` : ""}<br>총 ${active.rounds.length}팀 · ${entries.length}명 참가</div>
+    </div>
+    ${me ? `<div class="grp-me"><b>${me.strokes}</b><span>${esc(me.name)} (${me.rank}위 · ${me.over>=0?"+"+me.over:me.over})</span></div>` : ""}
+  </div>`;
+
+  const subTabs = `<div class="grp-subtabs">
+    <button class="grp-subtab ${grpSubTab==="board"?"on":""}" data-act="grp-sub" data-sub="board">리더보드 (${entries.length})</button>
+    <button class="grp-subtab ${grpSubTab==="teams"?"on":""}" data-act="grp-sub" data-sub="teams">조별 스코어 (${active.rounds.length}팀)</button>
+    <button class="grp-subtab ${grpSubTab==="awards"?"on":""}" data-act="grp-sub" data-sub="awards">시상내역</button>
+    ${isGroupViewer ? "" : `<button class="btn small" data-act="copy-grp-share" data-key="${esc(active.key)}" style="margin-left:auto">🔗 공유 링크 복사</button><button class="btn small" data-act="open-grp-modal">✏️ 팀 편집/추가</button>`}
+  </div>`;
+
+  let bodyHtml = "";
+  if (grpSubTab === "board") {
+    const modeBar = `<div class="grp-modes">
+      <button class="grp-mode ${grpBoardMode==="stroke"?"on":""}" data-act="grp-mode" data-mode="stroke">스트로크</button>
+      <button class="grp-mode ${grpBoardMode==="newperio"?"on":""}" data-act="grp-mode" data-mode="newperio">신페리오</button>
+      <button class="grp-mode ${grpBoardMode==="handicap"?"on":""}" data-act="grp-mode" data-mode="handicap">핸디 순위</button>
+    </div>`;
+
+    const baseRound = active.rounds[0];
+    const basePar = (baseRound && Array.isArray(baseRound.par) && baseRound.par.length === 18) ? baseRound.par : [4,4,5,4,5,3,4,3,4,4,4,5,3,4,5,4,3,4];
+
+    if (grpBoardMode === "stroke") {
+      bodyHtml = modeBar + `<div class="card" style="padding:12px 10px">
+        <div style="display:grid;grid-template-columns:42px 1fr 78px 46px 26px;gap:6px;padding:0 8px 8px;border-bottom:2px solid var(--line);font-size:11px;font-weight:700;color:var(--muted)">
+          <div style="text-align:center">RANK</div><div>PLAYER</div><div style="text-align:right">SCORE</div><div style="text-align:center">HOLE</div><div></div>
+        </div>
+        <div class="grp-list">
+          ${entries.map(e => {
+            const rkCls = e.rank === 1 ? "m1" : e.rank === 2 ? "m2" : e.rank === 3 ? "m3" : "";
+            const rkBadge = e.rank === 1 ? "🥇" : e.rank === 2 ? "🥈" : e.rank === 3 ? "🥉" : e.rank;
+            const isOpen = grpExpandedPlayer === e.pid;
+            const overTxt = e.over === 0 ? "E" : (e.over > 0 ? `+${e.over}` : `${e.over}`);
+            return `<div class="grp-row" data-act="grp-toggle-p" data-pid="${esc(e.pid)}">
+              <div class="rk ${rkCls}">${rkBadge}</div>
+              <div class="nm"><span>${esc(e.name)}</span><small>${esc(e.group)}</small></div>
+              <div class="sc">${overTxt}<small>${e.strokes}타</small></div>
+              <div class="hl">${e.played}</div>
+              <div class="ch">${isOpen ? "▴" : "▾"}</div>
+            </div>${isOpen ? renderGroupDetailHoles(e.r, e.p) : ""}`;
+          }).join("")}
+        </div>
+      </div>`;
+    } else if (grpBoardMode === "newperio") {
+      const savedNp = (baseRound && Array.isArray(baseRound.groupNewPerioHoles) && baseRound.groupNewPerioHoles.length === 12)
+        ? baseRound.groupNewPerioHoles : pickDefaultNewPerioHoles(basePar);
+      const activeHoles = (grpNpEditOpen && grpNpDraftHoles.length) ? grpNpDraftHoles : savedNp;
+      const activeSet = new Set(activeHoles);
+      const hiddenPar = activeHoles.reduce((a, idx) => a + (basePar[idx] || 4), 0);
+      const hiddenLabel = activeHoles.slice().sort((a, b) => a - b).map(i => i + 1).join(", ");
+
+      const npRows = entries.map(e => ({ ...e, np: calcNewPerio(e.r, e.p, activeHoles) }));
+      const npValid = npRows.filter(x => x.np.valid).sort((a, b) => a.np.net - b.np.net || a.np.hdcp - b.np.hdcp || a.np.back9 - b.np.back9);
+      const npInvalid = npRows.filter(x => !x.np.valid);
+      let prevNet = null, prevNpRank = 0;
+      npValid.forEach((x, i) => {
+        if (x.np.net !== prevNet) { prevNpRank = i + 1; prevNet = x.np.net; }
+        x.npRank = prevNpRank;
+      });
+      const npAll = [...npValid, ...npInvalid];
+
+      const npEditPanel = (!isGroupViewer && grpNpEditOpen) ? `<div style="margin-top:10px;border-top:1px dashed var(--line);padding-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span><b>숨긴 12홀 선택</b> (${activeHoles.length}/12홀 · 파 합계 ${hiddenPar})</span>
+          <button class="btn small" data-act="random-np-holes">🎲 랜덤 12홀(파48)</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">전반 1~9홀</div>
+        <div class="grp-np-grid">${[0,1,2,3,4,5,6,7,8].map(i => `<button type="button" class="grp-np-hole ${activeSet.has(i)?"on":""}" data-act="toggle-np-hole" data-idx="${i}"><b>${i+1}H</b><span>P${basePar[i]}</span></button>`).join("")}</div>
+        <div style="font-size:11px;color:var(--muted)">후반 10~18홀</div>
+        <div class="grp-np-grid">${[9,10,11,12,13,14,15,16,17].map(i => `<button type="button" class="grp-np-hole ${activeSet.has(i)?"on":""}" data-act="toggle-np-hole" data-idx="${i}"><b>${i+1}H</b><span>P${basePar[i]}</span></button>`).join("")}</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+          <button class="btn small" data-act="toggle-np-edit">닫기</button>
+          <button class="btn primary small" data-act="save-np-holes" data-rid="${esc(baseRound.id)}">💾 숨긴 홀 저장</button>
+        </div>
+      </div>` : "";
+
+      const npInfoBar = `<div class="grp-np-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div><b>🎯 숨긴 12홀</b> (파 ${hiddenPar}) · <span style="color:var(--muted)">${hiddenLabel}</span></div>
+          ${isGroupViewer ? "" : `<button class="btn small" data-act="toggle-np-edit">${grpNpEditOpen ? "설정 닫기" : "🎯 숨긴 홀 설정"}</button>`}
+        </div>
+        ${npEditPanel}
+      </div>`;
+
+      bodyHtml = modeBar + npInfoBar + `<div class="card" style="padding:12px 10px">
+        <div style="display:grid;grid-template-columns:42px 1fr 94px 46px 26px;gap:6px;padding:0 8px 8px;border-bottom:2px solid var(--line);font-size:11px;font-weight:700;color:var(--muted)">
+          <div style="text-align:center">RANK</div><div>PLAYER</div><div style="text-align:right">NET (타수·핸디)</div><div style="text-align:center">HOLE</div><div></div>
+        </div>
+        <div class="grp-list">
+          ${npAll.map(e => {
+            const rk = e.np.valid ? e.npRank : "-";
+            const rkCls = rk === 1 ? "m1" : rk === 2 ? "m2" : rk === 3 ? "m3" : "";
+            const rkBadge = rk === 1 ? "🥇" : rk === 2 ? "🥈" : rk === 3 ? "🥉" : rk;
+            const isOpen = grpExpandedPlayer === e.pid;
+            const scoreCell = e.np.valid
+              ? `${e.np.net.toFixed(1)}<small>총${e.strokes} · H${e.np.hdcp.toFixed(1)}</small>`
+              : `-<small>총${e.strokes} (미완주)</small>`;
+            return `<div class="grp-row" style="grid-template-columns:42px 1fr 94px 46px 26px" data-act="grp-toggle-p" data-pid="${esc(e.pid)}">
+              <div class="rk ${rkCls}">${rkBadge}</div>
+              <div class="nm"><span>${esc(e.name)}</span><small>${esc(e.group)}</small></div>
+              <div class="sc">${scoreCell}</div>
+              <div class="hl">${e.played}</div>
+              <div class="ch">${isOpen ? "▴" : "▾"}</div>
+            </div>${isOpen ? renderGroupDetailHoles(e.r, e.p) : ""}`;
+          }).join("")}
+        </div>
+      </div>`;
+    } else {
+      const savedHdcps = (baseRound && baseRound.groupHandicaps) || {};
+      const hdcpInfoBar = `<div class="grp-np-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div><b>🏅 개인 핸디캡 기준</b> <span style="color:var(--muted)">(네트 = 총타수 - 개인핸디)</span></div>
+        ${isGroupViewer ? "" : `<div style="display:flex;gap:6px">
+          ${grpHdcpEditOpen ? `<button class="btn primary small" data-act="save-grp-hdcp" data-rid="${esc(baseRound.id)}">💾 핸디 저장</button>` : ""}
+          <button class="btn small" data-act="toggle-hdcp-edit">${grpHdcpEditOpen ? "취소" : "✏️ 개인 핸디 입력"}</button>
+        </div>`}
+      </div>`;
+
+      if (!isGroupViewer && grpHdcpEditOpen) {
+        bodyHtml = modeBar + hdcpInfoBar + `<div class="card" style="padding:12px 10px">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            ${entries.map(e => {
+              const curVal = savedHdcps[e.name] !== undefined ? savedHdcps[e.name] : "";
+              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px dashed var(--line)">
+                <div><b>${esc(e.name)}</b> <span style="font-size:12px;color:var(--muted)">(${esc(e.group)} · ${e.strokes}타)</span></div>
+                <input type="number" step="0.5" class="grp-hdcp-inp" data-name="${esc(e.name)}" value="${esc(String(curVal))}" placeholder="핸디" style="width:86px;text-align:right;padding:6px 8px;margin:0">
+              </div>`;
+            }).join("")}
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:12px">
+            <button class="btn primary small" data-act="save-grp-hdcp" data-rid="${esc(baseRound.id)}">💾 핸디 저장</button>
+          </div>
+        </div>`;
+      } else {
+        const hdRows = entries.map(e => {
+          const raw = savedHdcps[e.name];
+          const hasH = raw !== undefined && raw !== "" && raw !== null && !isNaN(Number(raw));
+          const hVal = hasH ? Number(raw) : null;
+          const net = hasH ? Math.round((e.strokes - hVal) * 10) / 10 : null;
+          return { ...e, hasH, hVal, net };
+        });
+        const hdValid = hdRows.filter(x => x.hasH && x.complete).sort((a, b) => a.net - b.net || a.hVal - b.hVal || a.strokes - b.strokes);
+        const hdRest = hdRows.filter(x => !(x.hasH && x.complete));
+        let prevHdNet = null, prevHdRank = 0;
+        hdValid.forEach((x, i) => {
+          if (x.net !== prevHdNet) { prevHdRank = i + 1; prevHdNet = x.net; }
+          x.hdRank = prevHdRank;
+        });
+        const hdAll = [...hdValid, ...hdRest];
+
+        bodyHtml = modeBar + hdcpInfoBar + `<div class="card" style="padding:12px 10px">
+          <div style="display:grid;grid-template-columns:42px 1fr 94px 46px 26px;gap:6px;padding:0 8px 8px;border-bottom:2px solid var(--line);font-size:11px;font-weight:700;color:var(--muted)">
+            <div style="text-align:center">RANK</div><div>PLAYER</div><div style="text-align:right">NET (타수·핸디)</div><div style="text-align:center">HOLE</div><div></div>
+          </div>
+          <div class="grp-list">
+            ${hdAll.map(e => {
+              const rk = (e.hasH && e.complete) ? e.hdRank : "-";
+              const rkCls = rk === 1 ? "m1" : rk === 2 ? "m2" : rk === 3 ? "m3" : "";
+              const rkBadge = rk === 1 ? "🥇" : rk === 2 ? "🥈" : rk === 3 ? "🥉" : rk;
+              const isOpen = grpExpandedPlayer === e.pid;
+              const scoreCell = e.hasH
+                ? (e.complete ? `${Number.isInteger(e.net)?e.net:e.net.toFixed(1)}<small>총${e.strokes} - H${e.hVal}</small>` : `-<small>총${e.strokes} (미완주 · H${e.hVal})</small>`)
+                : `-<small>총${e.strokes} · 핸디 미입력</small>`;
+              return `<div class="grp-row" style="grid-template-columns:42px 1fr 94px 46px 26px" data-act="grp-toggle-p" data-pid="${esc(e.pid)}">
+                <div class="rk ${rkCls}">${rkBadge}</div>
+                <div class="nm"><span>${esc(e.name)}</span><small>${esc(e.group)}</small></div>
+                <div class="sc">${scoreCell}</div>
+                <div class="hl">${e.played}</div>
+                <div class="ch">${isOpen ? "▴" : "▾"}</div>
+              </div>${isOpen ? renderGroupDetailHoles(e.r, e.p) : ""}`;
+            }).join("")}
+          </div>
+        </div>`;
+      }
+    }
+  } else if (grpSubTab === "teams") {
+    bodyHtml = active.rounds.map((r, idx) => {
+      const gNo = extractGroupOrder(r) !== 999 ? `${extractGroupOrder(r)}조` : `${idx+1}조`;
+      const ps = (r.players || []).map(p => {
+        const info = playerPlayedInfo(r, p);
+        let bd = 0, eg = 0;
+        if (r.par && Array.isArray(p.holes)) {
+          p.holes.forEach((v, i) => {
+            if (v > 0) { const d = v - (r.par[i] || 4); if (d <= -2) eg++; else if (d === -1) bd++; }
+          });
+        }
+        const bBadge = `${eg ? `<span style="color:var(--eagle);font-weight:700;margin-left:5px">♥♥${eg}</span>` : ""}${bd ? `<span style="color:var(--birdie);font-weight:700;margin-left:5px">♥${bd}</span>` : ""}`;
+        return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)">
+          <span><b>${esc(p.name)}</b>${bBadge}</span>
+          <span style="font-family:var(--num)"><b>${info.strokes}타</b> (${info.over>=0?"+"+info.over:info.over}${info.played<18?` · ${info.played}홀`:""})</span>
+        </div>`;
+      }).join("");
+      const cn = Array.isArray(r.courses) && r.courses.length ? r.courses.join(" / ") : "";
+      const phs = Array.isArray(r.photos) ? r.photos : [];
+      const phHtml = phs.length ? `<div class="gallery" style="margin-top:10px">${phs.map(pid=>`<div class="ph"><button class="open" data-act="view-photo" data-pid="${esc(pid)}"><img src="${photoUrl(esc(pid))}" alt="스코어카드"></button></div>`).join("")}</div>` : "";
+      return `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h2 style="margin:0">${esc(gNo)} <span style="font-size:13px;font-weight:500;color:var(--muted)">${esc(cn)}</span></h2>
+          ${isGroupViewer ? "" : `<button class="btn small" data-act="go-round-detail" data-id="${esc(r.id)}">상세 / 사진 →</button>`}
+        </div>
+        ${ps}${phHtml}
+      </div>`;
+    }).join("");
+  } else {
+    const completeEntries = entries.filter(e => e.complete);
+    const medalist = completeEntries[0];
+    let maxBirdie = { n: "-", c: 0 }, maxPar = { n: "-", c: 0 };
+    entries.forEach(e => {
+      if (!e.r.par || !Array.isArray(e.p.holes)) return;
+      let bd = 0, pr = 0;
+      e.p.holes.forEach((v, i) => {
+        if (v > 0) {
+          const d = v - (e.r.par[i] || 4);
+          if (d <= -1) bd++;
+          if (d === 0) pr++;
+        }
+      });
+      if (bd > maxBirdie.c) maxBirdie = { n: e.name, c: bd };
+      else if (bd > 0 && bd === maxBirdie.c) maxBirdie.n += ", " + e.name;
+      if (pr > maxPar.c) maxPar = { n: e.name, c: pr };
+      else if (pr > 0 && pr === maxPar.c) maxPar.n += ", " + e.name;
+    });
+    const savedAwards = (active.rounds[0] && active.rounds[0].groupAwards) || "";
+    bodyHtml = `<div class="card">
+      <h2>🏅 자동 집계 시상 후보</h2>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+        <div style="display:flex;justify-content:space-between;padding:8px 10px;background:color-mix(in srgb,var(--sand) 40%,var(--paper));border-radius:8px">
+          <span>🏆 메달리스트 (18홀 최저타)</span><b>${medalist ? `${esc(medalist.name)} (${medalist.strokes}타)` : "-"}</b>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 10px;background:color-mix(in srgb,var(--sand) 40%,var(--paper));border-radius:8px">
+          <span>🐦 다버디상</span><b>${maxBirdie.c > 0 ? `${esc(maxBirdie.n)} (${maxBirdie.c}개)` : "-"}</b>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 10px;background:color-mix(in srgb,var(--sand) 40%,var(--paper));border-radius:8px">
+          <span>⛳ 다파상</span><b>${maxPar.c > 0 ? `${esc(maxPar.n)} (${maxPar.c}개)` : "-"}</b>
+        </div>
+      </div>
+      <h2 style="margin-top:18px">📝 시상 메모 (롱기·니어·행운상 등)</h2>
+      ${isGroupViewer
+        ? `<div style="margin-top:8px;white-space:pre-wrap;font-size:14px;color:var(--ink)">${savedAwards ? esc(savedAwards) : `<span style="color:var(--muted)">등록된 시상 메모가 없어요.</span>`}</div>`
+        : `<textarea id="grp-awards-memo" rows="4" placeholder="예: 롱기스트 홍길동 260m&#10;니어리스트 김철수 1.2m&#10;행운상 박영희" style="margin-top:8px">${esc(savedAwards)}</textarea>
+      <div style="margin-top:10px;display:flex;justify-content:flex-end">
+        <button class="btn primary small" data-act="save-grp-awards" data-rid="${esc(active.rounds[0].id)}">시상 메모 저장</button>
+      </div>`}
+    </div>`;
+  }
+
+  return demoBanner() + topBar + backBtn + banner + subTabs + bodyHtml;
+}
+
+function renderGroupModal() {
+  const list = allRounds().slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  return `<div class="shr" style="z-index:115">
+    <div class="shr-box">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">🏆 단체전 묶기 / 등록</h2>
+        <button class="btn small" data-act="close-grp-modal">✕</button>
+      </div>
+      <label class="label" style="margin-top:4px">단체전 / 모임 이름</label>
+      <input id="grp-modal-name" value="${esc(grpModalName)}" placeholder="예: 11월 월례회 몽베르">
+      <div class="label" style="text-transform:none;margin-top:6px">하나로 묶을 조(라운드)를 선택해 주세요:</div>
+      <div class="grp-chk-list">
+        ${list.map(r => {
+          const chk = grpModalIds.has(r.id) ? "checked" : "";
+          const pNames = (r.players || []).map(p => p.name).join(", ");
+          const gNo = extractGroupOrder(r) !== 999 ? ` (${extractGroupOrder(r)}조)` : "";
+          return `<label class="grp-chk-item">
+            <input type="checkbox" class="grp-chk" value="${esc(r.id)}" ${chk}>
+            <div><b>${esc(dotDate(r.date))} ${esc(r.course)}${esc(gNo)}</b><div style="font-size:12px;color:var(--muted)">${esc(pNames)}</div></div>
+          </label>`;
+        }).join("")}
+      </div>
+      <div class="row" style="gap:8px">
+        <button class="btn small" data-act="close-grp-modal">취소</button>
+        <button class="btn primary small" data-act="save-grp-modal">단체전으로 저장</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 /* 랭킹 */
 function viewRank(){
   if(!allRounds().length) return emptyState("라운드를 저장하면 친구들 순위가 나와요.");
@@ -3306,6 +4057,112 @@ function addPlayer(name){
 }
 document.addEventListener("click", async e=>{
   const t=e.target.closest("[data-tab],[data-act]"); if(!t) return;
+  if(t.dataset.act==="select-grp"){ grpSelectedKey=t.dataset.key; grpSubTab="board"; grpExpandedPlayer=""; render(); window.scrollTo(0,0); return; }
+  if(t.dataset.act==="back-grp-list"){ grpSelectedKey=""; grpExpandedPlayer=""; render(); window.scrollTo(0,0); return; }
+  if(t.dataset.act==="grp-sub"){ grpSubTab=t.dataset.sub; grpExpandedPlayer=""; render(); return; }
+  if(t.dataset.act==="grp-mode"){ grpBoardMode=t.dataset.mode; grpExpandedPlayer=""; grpNpEditOpen=false; grpHdcpEditOpen=false; render(); return; }
+  if(t.dataset.act==="toggle-np-edit"){
+    grpNpEditOpen = !grpNpEditOpen;
+    if (grpNpEditOpen) {
+      const groups = getTournamentGroups();
+      const cur = groups.find(g => g.key === grpSelectedKey) || (groups.length === 1 ? groups[0] : null);
+      const br = cur && cur.rounds[0];
+      const bp = (br && Array.isArray(br.par) && br.par.length === 18) ? br.par : [4,4,5,4,5,3,4,3,4,4,4,5,3,4,5,4,3,4];
+      grpNpDraftHoles = (br && Array.isArray(br.groupNewPerioHoles) && br.groupNewPerioHoles.length === 12) ? br.groupNewPerioHoles.slice() : pickDefaultNewPerioHoles(bp);
+    }
+    render(); return;
+  }
+  if(t.dataset.act==="toggle-np-hole"){
+    const idx = Number(t.dataset.idx);
+    const pos = grpNpDraftHoles.indexOf(idx);
+    if (pos >= 0) grpNpDraftHoles.splice(pos, 1);
+    else if (grpNpDraftHoles.length < 12) grpNpDraftHoles.push(idx);
+    else toast("숨긴 홀은 12개까지만 선택할 수 있어요");
+    render(); return;
+  }
+  if(t.dataset.act==="random-np-holes"){
+    const groups = getTournamentGroups();
+    const cur = groups.find(g => g.key === grpSelectedKey) || (groups.length === 1 ? groups[0] : null);
+    const br = cur && cur.rounds[0];
+    const bp = (br && Array.isArray(br.par) && br.par.length === 18) ? br.par : [4,4,5,4,5,3,4,3,4,4,4,5,3,4,5,4,3,4];
+    grpNpDraftHoles = pickRandomNewPerioHoles(bp);
+    render(); return;
+  }
+  if(t.dataset.act==="save-np-holes"){
+    if (grpNpDraftHoles.length !== 12) { toast(`12홀을 선택해 주세요 (현재 ${grpNpDraftHoles.length}홀)`); return; }
+    const r = allRounds().find(x => x.id === t.dataset.rid);
+    if (r) { r.groupNewPerioHoles = grpNpDraftHoles.slice().sort((a,b)=>a-b); await saveRound(r); grpNpEditOpen = false; toast("신페리오 숨긴 12홀을 저장했어요"); render(); }
+    return;
+  }
+  if(t.dataset.act==="toggle-hdcp-edit"){ grpHdcpEditOpen = !grpHdcpEditOpen; render(); return; }
+  if(t.dataset.act==="save-grp-hdcp"){
+    const r = allRounds().find(x => x.id === t.dataset.rid);
+    if (r) {
+      const map = {};
+      document.querySelectorAll(".grp-hdcp-inp").forEach(el => {
+        const nm = el.dataset.name;
+        const v = String(el.value || "").trim();
+        if (nm && v !== "" && !isNaN(Number(v))) map[nm] = Number(v);
+      });
+      r.groupHandicaps = map;
+      await saveRound(r);
+      grpHdcpEditOpen = false;
+      toast("개인 핸디캡을 저장했어요");
+      render();
+    }
+    return;
+  }
+  if(t.dataset.act==="grp-toggle-p"){ grpExpandedPlayer=(grpExpandedPlayer===t.dataset.pid?"":t.dataset.pid); render(); return; }
+  if(t.dataset.act==="go-round-detail"){ tab="rounds"; render(); return; }
+  if(t.dataset.act==="save-grp-awards"){
+    const r = allRounds().find(x => x.id === t.dataset.rid);
+    const val = String($("#grp-awards-memo")?.value || "");
+    if (r) { r.groupAwards = val; await saveRound(r); toast("시상 메모를 저장했어요"); }
+    return;
+  }
+  if(t.dataset.act==="copy-grp-share"){
+    const uidVal = (currentUser && currentUser.id) || shareUid || "efe3ad1a-9779-4c2a-b442-0f4868116460";
+    const shareUrl = `${location.origin}${location.pathname}?u=${encodeURIComponent(uidVal)}&g=${encodeURIComponent(t.dataset.key)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast("공유 링크를 복사했어요! 로그인 없이 누구나 볼 수 있어요");
+    } catch(_) {
+      prompt("아래 링크를 복사해서 공유해 주세요 (로그인 없이 보기 가능):", shareUrl);
+    }
+    return;
+  }
+  if(t.dataset.act==="toggle-grp-bulk"){ grpBulkOpen = !grpBulkOpen; render(); return; }
+  if(t.dataset.act==="pick-grp-bulk"){ const el = $("#grp-bulk-files"); if(el) el.click(); return; }
+  if(t.dataset.act==="open-grp-modal"){
+    const groups = getTournamentGroups();
+    const cur = groups.find(g => g.key === grpSelectedKey) || (groups.length === 1 ? groups[0] : null);
+    grpModalName = cur ? cur.name : "";
+    grpModalIds = new Set(cur ? cur.rounds.map(r => r.id) : []);
+    grpModalOpen = true;
+    render();
+    return;
+  }
+  if(t.dataset.act==="close-grp-modal"){ grpModalOpen = false; render(); return; }
+  if(t.dataset.act==="save-grp-modal"){
+    const name = String($("#grp-modal-name")?.value || "").trim();
+    if (!name) { toast("단체전 이름을 입력해 주세요"); return; }
+    const checked = new Set(Array.from(document.querySelectorAll(".grp-chk:checked")).map(el => el.value));
+    if (!checked.size) { toast("최소 1개 이상의 조를 선택해 주세요"); return; }
+    t.disabled = true;
+    try {
+      for (const r of allRounds()) {
+        if (checked.has(r.id) && r.groupName !== name) {
+          r.groupName = name;
+          await saveRound(r);
+        }
+      }
+      grpSelectedKey = "custom:" + name;
+      grpModalOpen = false;
+      toast("단체전을 저장했어요");
+      render();
+    } finally { t.disabled = false; }
+    return;
+  }
   if(t.dataset.tab){
     tab=t.dataset.tab;
     pendingDelete=null;
@@ -3721,6 +4578,13 @@ document.addEventListener("keydown", e=>{
   }
 });
 document.addEventListener("change", async e=>{
+  if(e.target.id==="grp-bulk-files" && e.target.files?.length){
+    const fs = [...e.target.files].slice(0, 20);
+    const nm = String($("#grp-bulk-name")?.value || "").trim();
+    e.target.value = "";
+    await grpBulkRegister(fs, nm);
+    return;
+  }
   if((e.target.dataset.quickVideo || e.target.dataset.actVideoInput) && e.target.files?.length){
     const rid = e.target.dataset.quickVideo || e.target.dataset.actVideoInput;
     const r = rounds.find(x => x.id === rid) || (typeof allAdminRounds !== "undefined" ? allAdminRounds.find(x => x.id === rid) : null);
@@ -3842,6 +4706,8 @@ document.addEventListener("change", async e=>{
     ["out","in","tot"].forEach(k=>{ const c=document.querySelector(`[data-sub="${CSS.escape(old+"-"+k)}"]`); if(c) c.dataset.sub=n+"-"+k; });
     document.querySelectorAll(`[data-nm="${i}"]`).forEach(x=>x.textContent=n);
     return; }
+  if(e.target.id==="f-bulk-grp"){ bulkAsGroup = !!e.target.checked; render(); return; }
+  if(e.target.id==="f-bulk-grp-name"){ bulkGroupName = e.target.value; return; }
   if(e.target.id==="f-bulk" && e.target.files?.length){
     if(!currentUser){
       e.target.value="";
@@ -3850,6 +4716,7 @@ document.addEventListener("change", async e=>{
       render();
       return;
     }
+    bulkGroupName = String($("#f-bulk-grp-name")?.value || bulkGroupName || "").trim();
     const fs=[...e.target.files].slice(0,20); e.target.value=""; bulkRegister(fs);
   }
   if(e.target.id==="f-mem-video" && e.target.files?.length){ const fs=[...e.target.files].slice(0,5); e.target.value="";
@@ -3989,7 +4856,10 @@ render();
   } catch(e) {}
   try {
     photoOk = true;
-    if (currentUser) {
+    if (isGroupViewer) {
+      render();
+      await loadPublicGroupRounds(shareUid);
+    } else if (currentUser) {
       localLoad();
       render();
       await loadCloudRounds();
