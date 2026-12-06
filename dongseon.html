@@ -371,8 +371,9 @@ function tlPoint(v){
     return m?[+m[1],+m[2]]:null;
   }
   if(typeof v!=='object')return null;
-  if(typeof v.latLng==='string')return tlPoint(v.latLng);
-  if(typeof v.LatLng==='string')return tlPoint(v.LatLng);
+  if(v.latLng!=null)return tlPoint(v.latLng);
+  if(v.LatLng!=null)return tlPoint(v.LatLng);
+  if(v.point!=null)return tlPoint(v.point);
   if(v.latitudeE7!=null&&v.longitudeE7!=null)return [+v.latitudeE7/1e7,+v.longitudeE7/1e7];
   if(v.latE7!=null&&v.lngE7!=null)return [+v.latE7/1e7,+v.lngE7/1e7];
   if(v.latitude!=null&&v.longitude!=null)return [+v.latitude,+v.longitude];
@@ -475,10 +476,11 @@ function mergeTimeline(points){
   keys.forEach(k=>{
     const old=load(k),seen=new Set();
     old.forEach(p=>{if(Array.isArray(p))seen.add(p[0])});
-    const fresh=[];
+    const fresh=[],inFile=new Set();
     byDay[k].sort((a,b)=>a[0]-b[0]).forEach(p=>{
-      if(seen.has(p[0])){dup++;return}
-      seen.add(p[0]);fresh.push(p);
+      if(seen.has(p[0])){dup++;return}   // 이미 저장돼 있던 시각
+      if(inFile.has(p[0]))return;        // 같은 파일 안 중복
+      inFile.add(p[0]);fresh.push(p);
     });
     if(!fresh.length)return;
     const merged=old.concat(fresh).sort((a,b)=>a[0]-b[0]);
