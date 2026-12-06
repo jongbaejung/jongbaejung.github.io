@@ -124,7 +124,21 @@ box-shadow:0 2px 8px #0003;-webkit-tap-highlight-color:transparent;white-space:n
 .mb{display:block;width:58px;height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin-left:auto}
 .mb i{display:block;height:100%;background:var(--deep);border-radius:4px}
 @media(max-width:380px){.tbl{font-size:12.5px}.tbl th,.tbl td{padding:7px 3px}.mb{width:42px}}
-</style>
+/* Google 타임라인 불러오기 */
+.impBtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border-radius:14px;
+background:var(--deep);color:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;padding:0 14px;
+-webkit-tap-highlight-color:transparent}
+.impBtn:active{opacity:.82}
+.impBtn.busy{opacity:.55;pointer-events:none}
+.impGuide{margin:10px 0 0;font-size:13.5px;line-height:1.6;color:var(--sub);word-break:keep-all}
+.impGuide b{color:var(--ink);font-weight:700}
+.impRes{display:none;margin:10px 0 0;font-size:14px;font-weight:700;line-height:1.5;word-break:keep-all}
+.impRes.info{display:block;color:var(--sub);font-weight:500}
+.impRes.ok{display:block;color:#0b7a4b}
+.impRes.warn{display:block;color:#a85f00}
+.impRes.err{display:block;color:var(--rec)}
+.vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+</style>], 
 <div class="wrap">
   <section class="card"><h2>시간대별 동선</h2><ul class="tl" id="tl"></ul></section>
   <section class="card"><h2>최근 7일 이동거리</h2><div class="week" id="week"></div></section>
@@ -164,6 +178,14 @@ box-shadow:0 2px 8px #0003;-webkit-tap-highlight-color:transparent;white-space:n
     <h2>시간대별 활동</h2>
     <div class="tblwrap"><table class="tbl" id="todTbl"></table></div>
     <p class="note">막대는 이동거리 비중이에요. 체류시간은 그 시간대에 머문 시간의 합이에요.</p>
+  </section>
+
+  <section class="card">
+    <h2>🗺️ Google 타임라인 불러오기</h2>
+    <label class="impBtn" id="tlBtn" for="tlFile">🗺️ Google 타임라인 불러오기</label>
+    <input class="vh" type="file" id="tlFile" accept=".json,application/json" aria-label="Google 타임라인 JSON 파일 선택">
+    <p class="impGuide">Google 지도 앱 → 프로필 → <b>내 타임라인</b> → 위치 및 개인정보 보호<br>→ <b>타임라인 데이터 내보내기(JSON)</b>로 받은 파일을 골라 주세요</p>
+    <p class="impRes" id="tlRes" role="status" aria-live="polite"></p>
   </section>
 
   <p class="note">기록 중엔 화면이 꺼지지 않게 잡아 둡니다. 휴대폰 브라우저는 화면이 꺼지거나 다른 앱으로 가면 위치를 받지 못해, 그 사이 구간은 직선으로 이어집니다. 기록은 이 휴대폰 브라우저에만 저장돼요.</p>
@@ -209,6 +231,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const fmtDate=ds=>{const p=String(ds).split('-');return (+p[1])+'/'+(+p[2])};
 const load=k=>{try{return JSON.parse(localStorage.getItem('dongseon:'+k))||[]}catch(e){return []}};
 const save=(k,a)=>{try{localStorage.setItem('dongseon:'+k,JSON.stringify(a))}catch(e){}};
+const saveOk=(k,a)=>{try{localStorage.setItem('dongseon:'+k,JSON.stringify(a));return true}catch(e){return false}};
 function dist(a,b){const R=6371000,r=Math.PI/180,dl=(b[1]-a[1])*r,dn=(b[2]-a[2])*r;
   const x=Math.sin(dl/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 
@@ -322,6 +345,191 @@ function clusterStays(stays){
   cs.forEach(c=>{c.total=c.items.reduce((a,s)=>a+s.dur,0);c.last=c.items.reduce((a,s)=>s.date>a?s.date:a,'')});
   return cs;
 }
+
+/* ---------- Google 타임라인 불러오기 ---------- */
+/* 지원 포맷
+   1) 최신 안드로이드 내보내기(Timeline.json): semanticSegments[] + rawSignals[]
+   2) 구글 Takeout Records.json: locations[] (latitudeE7/longitudeE7, timestamp/timestampMs)
+   3) 월별 Semantic Location History: timelineObjects[] (placeVisit / activitySegment) */
+const TLC0=946684800000,TLC1=4102444800000; // 2000-01-01 ~ 2100-01-01 (ms)
+function tlTime(v){
+  if(v==null)return null;
+  if(typeof v==='number'||/^\s*\d{9,17}\s*$/.test(String(v))){
+    let n=Number(v);
+    if(n>=1e15)n=n/1000;        // 마이크로초
+    else if(n<1e11)n=n*1000;    // 초 단위
+    n=Math.round(n);
+    return n>=TLC0&&n<=TLC1?n:null;
+  }
+  const t=Date.parse(String(v));
+  return isFinite(t)&&t>=TLC0&&t<=TLC1?t:null;
+}
+function tlPoint(v){
+  if(v==null)return null;
+  if(typeof v==='string'){
+    const m=String(v).match(/(-?\d+(?:\.\d+)?)\s*\u00b0?\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
+    return m?[+m[1],+m[2]]:null;
+  }
+  if(typeof v!=='object')return null;
+  if(typeof v.latLng==='string')return tlPoint(v.latLng);
+  if(typeof v.LatLng==='string')return tlPoint(v.LatLng);
+  if(v.latitudeE7!=null&&v.longitudeE7!=null)return [+v.latitudeE7/1e7,+v.longitudeE7/1e7];
+  if(v.latE7!=null&&v.lngE7!=null)return [+v.latE7/1e7,+v.lngE7/1e7];
+  if(v.latitude!=null&&v.longitude!=null)return [+v.latitude,+v.longitude];
+  if(v.lat!=null&&v.lng!=null)return [+v.lat,+v.lng];
+  if(v.centerLatE7!=null&&v.centerLngE7!=null)return [+v.centerLatE7/1e7,+v.centerLngE7/1e7];
+  return null;
+}
+function collectTimeline(json){
+  const raw=[];let bad=0;const fmts=[];
+  const add=(t,p)=>{
+    const tt=tlTime(t),c=tlPoint(p);
+    if(tt==null||!c||!isFinite(c[0])||!isFinite(c[1])||Math.abs(c[0])>90||Math.abs(c[1])>180||
+       (Math.abs(c[0])<0.0001&&Math.abs(c[1])<0.0001)){bad++;return}
+    raw.push([tt,+c[0].toFixed(6),+c[1].toFixed(6)]);
+  };
+  const obj=(json&&typeof json==='object'&&!Array.isArray(json))?json:{};
+
+  /* 1) semanticSegments */
+  if(Array.isArray(obj.semanticSegments)&&obj.semanticSegments.length){
+    fmts.push('semanticSegments');
+    obj.semanticSegments.forEach(s=>{
+      if(!s||typeof s!=='object')return;
+      const st=s.startTime,en=s.endTime;
+      if(Array.isArray(s.timelinePath))s.timelinePath.forEach(q=>{if(q)add(q.time||st,q.point||q.latLng||q)});
+      const v=s.visit;
+      if(v){
+        const cand=v.topCandidate||{};
+        const loc=cand.placeLocation||cand.placeLocationLatLng||v.placeLocation||v.location||v.center;
+        if(loc){if(st)add(st,loc);if(en)add(en,loc)}
+      }
+      const a=s.activity;
+      if(a){
+        if(a.start)add(a.start.timestamp||a.start.time||st,a.start.latLng||a.start);
+        if(a.end)add(a.end.timestamp||a.end.time||en,a.end.latLng||a.end);
+      }
+    });
+  }
+
+  /* 2) Records.json / locations[] */
+  const recs=Array.isArray(json)?json:(Array.isArray(obj.locations)?obj.locations:null);
+  if(recs&&recs.length){
+    const first=recs.find(r=>r&&typeof r==='object')||{};
+    if(first.latitudeE7!=null||first.latitude!=null||first.latLng!=null||first.latE7!=null){
+      fmts.push('locations');
+      recs.forEach(r=>{
+        if(!r||typeof r!=='object')return;
+        add(r.timestamp!=null?r.timestamp:(r.timestampMs!=null?r.timestampMs:r.time),r);
+      });
+    }
+  }
+
+  /* 3) timelineObjects (월별 Semantic Location History) */
+  if(Array.isArray(obj.timelineObjects)&&obj.timelineObjects.length){
+    fmts.push('timelineObjects');
+    obj.timelineObjects.forEach(o=>{
+      if(!o||typeof o!=='object')return;
+      const pv=o.placeVisit;
+      if(pv){
+        const loc=pv.location||pv.center||(pv.centerLatE7!=null?{latitudeE7:pv.centerLatE7,longitudeE7:pv.centerLngE7}:null);
+        if(loc){
+          const d=pv.duration||{};
+          const st=d.startTimestamp||d.startTime,en=d.endTimestamp||d.endTime;
+          if(st)add(st,loc);if(en)add(en,loc);
+        }
+      }
+      const asg=o.activitySegment;
+      if(asg){
+        const d=asg.duration||{};
+        const st=d.startTimestamp||d.startTime,en=d.endTimestamp||d.endTime;
+        if(asg.startLocation)add(st,asg.startLocation);
+        if(asg.endLocation)add(en,asg.endLocation);
+        const wp=asg.waypointPath&&asg.waypointPath.waypoints;
+        if(Array.isArray(wp))wp.forEach(w=>{if(w)add(w.timestamp||w.time||st,w)});
+        const rp=asg.simplifiedRawPath&&asg.simplifiedRawPath.points;
+        if(Array.isArray(rp))rp.forEach(w=>{if(w)add(w.timestamp||w.time||st,w)});
+      }
+    });
+  }
+
+  /* 1-b) rawSignals: 위치 신호(최신 Timeline.json에 함께 들어 있음) */
+  if(Array.isArray(obj.rawSignals)&&obj.rawSignals.length){
+    let n=0;
+    obj.rawSignals.forEach(r=>{
+      const p=r&&(r.position||r.positionRecord);
+      if(!p)return;
+      const before=raw.length,beforeBad=bad;
+      add(p.timestamp||p.time,p);
+      if(raw.length>before&&bad===beforeBad)n++;
+    });
+    if(n)fmts.push('rawSignals');
+  }
+
+  return {points:raw,bad,formats:fmts};
+}
+function mergeTimeline(points){
+  const byDay={};
+  points.forEach(p=>{const k=dkey(new Date(p[0]));(byDay[k]=byDay[k]||[]).push(p)});
+  const keys=Object.keys(byDay).sort();
+  let added=0,dup=0,failed=0,savedDays=0;
+  keys.forEach(k=>{
+    const old=load(k),seen=new Set();
+    old.forEach(p=>{if(Array.isArray(p))seen.add(p[0])});
+    const fresh=[];
+    byDay[k].sort((a,b)=>a[0]-b[0]).forEach(p=>{
+      if(seen.has(p[0])){dup++;return}
+      seen.add(p[0]);fresh.push(p);
+    });
+    if(!fresh.length)return;
+    const merged=old.concat(fresh).sort((a,b)=>a[0]-b[0]);
+    if(saveOk(k,merged)){added+=fresh.length;savedDays++;delete dayCache[k]}
+    else failed++;
+  });
+  return {daysInFile:keys.length,days:savedDays,added,dup,failed,last:keys.length?keys[keys.length-1]:null};
+}
+function tlResult(msg,cls){
+  const el=$('tlRes');if(!el)return;
+  el.className='impRes'+(cls?' '+cls:'');el.textContent=msg;
+}
+function doImport(json){
+  const r=collectTimeline(json);
+  if(!r.points.length){
+    tlResult('❌ 이 파일에서는 위치 기록을 찾지 못했어요. Google 지도 → 내 타임라인 → 타임라인 데이터 내보내기로 받은 JSON 파일인지 확인해 주세요.','err');
+    return;
+  }
+  const m=mergeTimeline(r.points);
+  let msg;
+  if(!m.added&&!m.failed)msg='ℹ️ '+m.daysInFile+'일치 · '+r.points.length+'개 지점이 이미 다 들어 있어요.';
+  else msg='✅ '+m.daysInFile+'일치 · '+m.added+'개 지점을 불러왔어요!'+(m.dup?' (이미 있던 '+m.dup+'개는 건너뜀)':'');
+  if(m.failed)msg+=' · 저장 공간이 부족해 '+m.failed+'일치는 넣지 못했어요';
+  else if(r.bad)msg+=' · 잘못된 항목 '+r.bad+'개는 건너뜀';
+  tlResult(msg,m.failed?'warn':(m.added?'ok':'warn'));
+  if(m.last){
+    const p=m.last.split('-');
+    view=new Date(+p[0],+p[1]-1,+p[2]);
+    render(true);renderStats();
+    setTimeout(()=>{try{$('map').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}},80);
+  }
+}
+$('tlFile').onchange=e=>{
+  const f=e.target.files&&e.target.files[0];
+  if(!f)return;
+  const btn=$('tlBtn');if(btn)btn.classList.add('busy');
+  tlResult('📖 '+f.name+' 불러오는 중…','info');
+  const reset=()=>{e.target.value='';if(btn)btn.classList.remove('busy')};
+  const read=f.text?f.text():new Promise((res,rej)=>{
+    const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsText(f);
+  });
+  setTimeout(()=>{
+    read.then(txt=>{
+      let json;
+      try{json=JSON.parse(txt)}
+      catch(err){tlResult('❌ JSON 파일을 읽지 못했어요. Google 타임라인에서 받은 파일이 맞는지 확인해 주세요.','err');reset();return}
+      try{doImport(json)}catch(err){tlResult('❌ 불러오는 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.','err')}
+      reset();
+    }).catch(()=>{tlResult('❌ 파일을 열지 못했어요. 다시 골라 주세요.','err');reset()});
+  },40);
+};
 
 /* ---------- 지도 ---------- */
 let view=new Date(),map=null,layer=null,spotLayer=null,tracking=false,watchId=null,lock=null,last=null,meDot=null;
