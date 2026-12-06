@@ -264,7 +264,8 @@ function shortA(a){return String(a||'').split(',').map(x=>x.trim()).filter(Boole
 const geoQ=[];let geoBusy=false,geoNext=0;
 function queueGeo(c){
   const k=gkey(c.lat,c.lng);
-  if(geoC[k]||geoQ.some(q=>q.k===k))return;
+  if(geoC[k]&&!(geoC[k].f&&Date.now()-geoC[k].t>86400000))return;
+  if(geoQ.some(q=>q.k===k))return;
   geoQ.push({k,lat:+c.lat.toFixed(5),lng:+c.lng.toFixed(5)});
   pumpGeo();
 }
@@ -288,14 +289,13 @@ function nameParts(c){
   const coord=(+c.lat).toFixed(4)+', '+(+c.lng).toFixed(4);
   const geoSub=g&&g.a?shortA(g.a):(g&&g.n?g.n:coord);
   if(al)return{n:al.name,s:geoSub||coord,key};
-  if(g&&g.n)return{n:g.n,s:geoSub,key};
-  if(g&&g.f&&Date.now()-g.t<86400000)return{n:'근처 장소',s:coord,key};
+  if(g)return{n:g.n||'근처 장소',s:geoSub||coord,key};
   return{n:'위치 확인 중…',s:coord,key,need:true};
 }
 function updPlaceCells(k){
-  const g=geoC[k];if(!g||!g.n)return;
-  document.querySelectorAll('.pname[data-k="'+k+'"]').forEach(el=>{el.textContent=g.n});
-  document.querySelectorAll('.paddr[data-k="'+k+'"]').forEach(el=>{el.textContent=shortA(g.a)||g.n});
+  const g=geoC[k];if(!g)return;
+  document.querySelectorAll('.pname[data-k="'+k+'"]').forEach(el=>{el.textContent=g.n||'근처 장소'});
+  if(g.n)document.querySelectorAll('.paddr[data-k="'+k+'"]').forEach(el=>{el.textContent=shortA(g.a)||g.n});
 }
 function clusterStays(stays){
   const R=140,cs=[];
