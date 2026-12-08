@@ -159,6 +159,9 @@ textarea.inp{min-height:74px;resize:vertical}
   let galleryIdx = 0;
   let galleryAuto = false;
   let galleryTimer = null;
+  let cachedGeminiKey = "";
+  let aiBusy = false;
+  let aiSuggestion = null;
 
   const esc = s => String(s == null ? "" : s)
     .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -534,7 +537,22 @@ textarea.inp{min-height:74px;resize:vertical}
           <label for="tr-host-file" class="btn small" style="cursor:pointer">🖼️ 앨범</label>
           <label for="tr-host-vid-cam" class="btn small" style="cursor:pointer;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700">🎥 동영상 찍기</label>
           <label for="tr-host-vid-file" class="btn small" style="cursor:pointer">🎬 동영상 올리기</label>
+          ${(sp.photos?.length) ? `<button class="btn small" data-act="ai-suggest" style="background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:800">✨ AI 추천</button>` : ""}
         </div>
+        ${aiSuggestion ? `
+          <div style="margin-bottom:10px;padding:10px;border-radius:10px;background:#fefce8;border:1px solid #fde047;font-size:12.5px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+              <b style="color:#854d0e">✨ AI 추천 결과</b>
+              <button class="btn small" data-act="ai-dismiss" style="padding:2px 7px;min-height:24px;font-size:11px">닫기</button>
+            </div>
+            <div><b>전체 제목:</b> ${esc(aiSuggestion.tripTitle || "-")} / <b>지역:</b> ${esc(aiSuggestion.tripPlace || "-")}</div>
+            <div><b>장면 제목:</b> ${esc(aiSuggestion.spotTitle || "-")} / <b>장소:</b> ${esc(aiSuggestion.spotPlace || "-")}</div>
+            <div style="margin-top:2px;color:#475569"><b>메모:</b> ${esc(aiSuggestion.spotNote || "-")}</div>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+              <button class="btn small primary" data-act="ai-apply-all">전체 덮어쓰기</button>
+              <button class="btn small" data-act="ai-apply-spot">이 장면만 적용</button>
+            </div>
+          </div>` : ""}
         <div id="tr-host-upload-status" style="display:${(hostUploadMsg||hostUploadErr)?"block":"none"};margin-bottom:8px;padding:7px 10px;border-radius:8px;border:1px solid ${hostUploadErr?"#fecaca":"#bfdbfe"};background:${hostUploadErr?"#fef2f2":"#eff6ff"};color:${hostUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(hostUploadErr || hostUploadMsg)}</div>
 
         <div class="row2">
@@ -741,6 +759,148 @@ textarea.inp{min-height:74px;resize:vertical}
     clearTimeout(galleryTimer);
     galleryTimer = null;
   }
+  async function getGeminiApiKey() {
+    if (cachedGeminiKey) return cachedGeminiKey;
+    const uid = currentUser?.id || liveUid || "efe3ad1a-9779-4c2a-b442-0f4868116460";
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/sb_get_gemini_key`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_user_id: uid })
+    });
+    if (!res.ok) throw new Error("AI 키 조회 실패");
+    const key = await res.json();
+    if (!key || typeof key !== "string") throw new Error("AI 키 없음");
+    cachedGeminiKey = key;
+    return key;
+  }
+
+  async function extractExifGps(file) {
+    try {
+      const buf = await file.slice(0, 131072).arrayBuffer();
+      const v = new DataView(buf);
+      if (v.byteLength < 12 || v.getUint16(0, false) !== 0xFFD8) return null;
+      let off = 2;
+      while (off + 4 < v.byteLength) {
+        const marker = v.getUint16(off, false);
+        off += 2;
+        if (marker === 0xFFE1) {
+          if (v.getUint32(off + 2, false) !== 0x45786966) break;
+          const tiff = off + 8;
+          const le = v.getUint16(tiff, false) === 0x4949;
+          const u16 = p => v.getUint16(p, le);
+          const u32 = p => v.getUint32(p, le);
+          const rat = p => { const n = u32(p), d = u32(p + 4); return d ? n / d : 0; };
+          const ifd0 = tiff + u32(tiff + 4);
+          const cnt0 = u16(ifd0);
+          let gpsIfd = 0;
+          for (let i = 0; i < cnt0; i++) {
+            const ent = ifd0 + 2 + i * 12;
+            if (u16(ent) === 0x8825) { gpsIfd = tiff + u32(ent + 8); break; }
+          }
+          if (!gpsIfd) return null;
+          const gCnt = u16(gpsIfd);
+          let latRef = "N", lonRef = "E", lat = null, lon = null;
+          const readDms = p => rat(p) + rat(p + 8) / 60 + rat(p + 16) / 3600;
+          for (let i = 0; i < gCnt; i++) {
+            const ent = gpsIfd + 2 + i * 12;
+            const tag = u16(ent);
+            if (tag === 1) latRef = String.fromCharCode(v.getUint8(ent + 8));
+            else if (tag === 2) lat = readDms(tiff + u32(ent + 8));
+            else if (tag === 3) lonRef = String.fromCharCode(v.getUint8(ent + 8));
+            else if (tag === 4) lon = readDms(tiff + u32(ent + 8));
+          }
+          if (lat !== null && lon !== null && (lat !== 0 || lon !== 0)) {
+            return { lat: latRef === "S" ? -lat : lat, lon: lonRef === "W" ? -lon : lon };
+          }
+          return null;
+        }
+        if ((marker & 0xFF00) !== 0xFF00) break;
+        off += v.getUint16(off, false);
+      }
+    } catch(_) {}
+    return null;
+  }
+
+  async function reverseGeocode(lat, lon) {
+    try {
+      const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ko`);
+      if (!r.ok) return "";
+      const d = await r.json();
+      const parts = [d.countryName, d.principalSubdivision, d.city, d.locality].filter(Boolean);
+      return [...new Set(parts)].join(" ").trim();
+    } catch(_) { return ""; }
+  }
+
+  async function suggestFromSpotPhotos(sp, geoHint, isAuto) {
+    const photos = (sp?.photos || []).slice(0, 4);
+    if (!photos.length || aiBusy) return;
+    aiBusy = true;
+    setStatusBox("tr-host-upload-status", "✨ 사진과 지역을 보고 제목·내용 추천 생성 중...", false, true);
+    try {
+      const apiKey = await getGeminiApiKey();
+      const parts = [{
+        text: [
+          "당신은 사용자의 여행·일상 사진들을 보고 한국어로 자연스럽고 간결하게 기록 제목·장소·메모를 추천하는 비서입니다.",
+          "반드시 유효한 JSON만 출력하세요(마크다운 코드블록 금지).",
+          `현재 입력된 참고 정보: 카테고리=${liveDraft?.category || ""}, 날짜=${liveDraft?.startDate || ""}, 기존 여행제목=${liveDraft?.title || ""}, 기존 여행장소=${liveDraft?.place || ""}, 사진 GPS 지역힌트=${geoHint || sp?._geoHint || "없음"}`,
+          "규칙:",
+          "1. tripTitle과 spotTitle은 반드시 지역명과 장소/상황을 기본으로 지으세요(예: '태국 화삼롱 골프투어', '화삼롱 아침 라운딩 출발').",
+          "2. GPS 지역힌트나 사진 속 간판/풍경으로 지역·장소를 추론하세요. 확실하지 않은 상호는 지어내지 말고 보이는 분위기/상황 중심으로 자연스럽게 적으세요.",
+          "3. spotNote는 사진 속 상황·분위기를 1~2문장으로 담백하게 정리하세요.",
+          `JSON 형식: {"tripTitle":"","tripPlace":"","spotTitle":"","spotPlace":"","spotNote":""}`
+        ].join("\n")
+      }];
+      photos.forEach(p => {
+        if (typeof p === "string" && p.startsWith("data:")) {
+          const comma = p.indexOf(",");
+          const mime = p.slice(5, p.indexOf(";")) || "image/jpeg";
+          parts.push({ inline_data: { mime_type: mime, data: p.slice(comma + 1) } });
+        }
+      });
+      const models = ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
+      let parsed = null;
+      for (const m of models) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { temperature: 0.4, responseMimeType: "application/json" }
+            })
+          });
+          if (!res.ok) continue;
+          const j = await res.json();
+          const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const clean = txt.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+          parsed = JSON.parse(clean);
+          if (parsed && typeof parsed === "object") break;
+        } catch(_) {}
+      }
+      if (!parsed) throw new Error("추천 생성에 실패했어요.");
+      aiSuggestion = parsed;
+      let autoApplied = false;
+      if (liveDraft) {
+        if (!String(liveDraft.title || "").trim() && parsed.tripTitle) { liveDraft.title = parsed.tripTitle; autoApplied = true; }
+        if (!String(liveDraft.place || "").trim() && parsed.tripPlace) { liveDraft.place = parsed.tripPlace; autoApplied = true; }
+        const curTitle = String(sp.title || "").trim();
+        if ((!curTitle || curTitle === "첫 번째 장면" || /^장면\s*\d+$/.test(curTitle)) && parsed.spotTitle) {
+          sp.title = parsed.spotTitle; autoApplied = true;
+        }
+        if (!String(sp.place || "").trim() && parsed.spotPlace) { sp.place = parsed.spotPlace; autoApplied = true; }
+        if (!String(sp.note || "").trim() && parsed.spotNote) { sp.note = parsed.spotNote; autoApplied = true; }
+        if (autoApplied) { saveLiveDraft(); scheduleLivePush(); }
+      }
+      setStatusBox("tr-host-upload-status", "", false, true);
+      render();
+      toast(autoApplied ? "✨ 사진·지역에 맞춰 제목과 내용을 채웠어요!" : "✨ AI 추천이 준비됐어요!");
+    } catch(err) {
+      setStatusBox("tr-host-upload-status", err.message || "AI 추천 실패", true, true);
+    } finally {
+      aiBusy = false;
+    }
+  }
+
   function closeMediaModal() {
     stopGalleryAuto();
     const box = document.getElementById("modal-box");
@@ -880,6 +1040,32 @@ textarea.inp{min-height:74px;resize:vertical}
       liveDraft.spots.splice(liveDraft.spotIdx || 0, 1);
       liveDraft.spotIdx = Math.max(0, (liveDraft.spotIdx||0) - 1);
       saveLiveDraft(); scheduleLivePush(); render(); return;
+    }
+    if (a === "ai-suggest" && liveDraft) {
+      const sp = liveDraft.spots?.[liveDraft.spotIdx || 0];
+      if (sp) suggestFromSpotPhotos(sp, sp._geoHint || "", false);
+      return;
+    }
+    if (a === "ai-dismiss") { aiSuggestion = null; render(); return; }
+    if (a === "ai-apply-all" && liveDraft && aiSuggestion) {
+      const sp = liveDraft.spots?.[liveDraft.spotIdx || 0];
+      if (aiSuggestion.tripTitle) liveDraft.title = aiSuggestion.tripTitle;
+      if (aiSuggestion.tripPlace) liveDraft.place = aiSuggestion.tripPlace;
+      if (sp) {
+        if (aiSuggestion.spotTitle) sp.title = aiSuggestion.spotTitle;
+        if (aiSuggestion.spotPlace) sp.place = aiSuggestion.spotPlace;
+        if (aiSuggestion.spotNote) sp.note = aiSuggestion.spotNote;
+      }
+      saveLiveDraft(); scheduleLivePush(); aiSuggestion = null; render(); toast("전체 추천을 적용했어요!"); return;
+    }
+    if (a === "ai-apply-spot" && liveDraft && aiSuggestion) {
+      const sp = liveDraft.spots?.[liveDraft.spotIdx || 0];
+      if (sp) {
+        if (aiSuggestion.spotTitle) sp.title = aiSuggestion.spotTitle;
+        if (aiSuggestion.spotPlace) sp.place = aiSuggestion.spotPlace;
+        if (aiSuggestion.spotNote) sp.note = aiSuggestion.spotNote;
+      }
+      saveLiveDraft(); scheduleLivePush(); aiSuggestion = null; render(); toast("장면 추천을 적용했어요!"); return;
     }
     if (a === "host-del-photo" && liveDraft) {
       if (!confirm("이 사진을 삭제할까요?")) return;
@@ -1049,14 +1235,22 @@ textarea.inp{min-height:74px;resize:vertical}
       try {
         sp.photos = sp.photos || [];
         let added = 0;
+        let geoHint = sp._geoHint || "";
         for (const f of fs) {
+          if (!geoHint) {
+            const gps = await extractExifGps(f);
+            if (gps) { geoHint = await reverseGeocode(gps.lat, gps.lon); if (geoHint) sp._geoHint = geoHint; }
+          }
           const d = await fileToDataUrl(f, 1280, 0.78);
           if (d) { sp.photos.push(d); added++; }
         }
         saveLiveDraft(); scheduleLivePush();
         setStatusBox("tr-host-upload-status", "", false, true);
         render();
-        if (added) toast(`사진 ${added}장을 올렸어요! 📷`);
+        if (added) {
+          toast(`사진 ${added}장을 올렸어요! 📷`);
+          suggestFromSpotPhotos(sp, geoHint, true);
+        }
       } catch(err) {
         setStatusBox("tr-host-upload-status", err.message || "사진 업로드 실패", true, true);
       }
