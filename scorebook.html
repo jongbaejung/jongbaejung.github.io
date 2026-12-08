@@ -3053,29 +3053,46 @@ function renderScorecardToCanvas(r){
         const v = pHoles[i];
         const pVal = (r.par && r.par[i]) || 4;
         const diff = v ? (v - pVal) : 0;
-        drawScoreCell(ctx, x + colHoleW / 2, curY + 18, v, diff);
+        drawScoreCell(ctx, x + colHoleW / 2, curY + 18, v ? diff : "-", diff);
         x += colHoleW;
       }
-      ctx.fillStyle = "#0f172a";
+      const outSum = sum(pHoles.slice(0, 9));
+      const outPar = sum((r.par || []).slice(0, 9)) || 36;
+      const outDiff = outSum - outPar;
+      ctx.fillStyle = outDiff < 0 ? "#e11d48" : "#0f172a";
       ctx.font = "bold 12px 'Pretendard', -apple-system, sans-serif";
-      ctx.fillText(String(sum(pHoles.slice(0, 9)) || "-"), x + colSubW / 2, curY + 22);
+      ctx.fillText(outSum ? (outDiff > 0 ? `+${outDiff}` : String(outDiff)) : "-", x + colSubW / 2, curY + 22);
       x += colSubW;
       
       for (let i = 9; i < 18; i++) {
         const v = pHoles[i];
         const pVal = (r.par && r.par[i]) || 4;
         const diff = v ? (v - pVal) : 0;
-        drawScoreCell(ctx, x + colHoleW / 2, curY + 18, v, diff);
+        drawScoreCell(ctx, x + colHoleW / 2, curY + 18, v ? diff : "-", diff);
         x += colHoleW;
       }
-      ctx.fillStyle = "#0f172a";
+      const inSum = sum(pHoles.slice(9));
+      const inPar = sum((r.par || []).slice(9)) || 36;
+      const inDiff = inSum - inPar;
+      ctx.fillStyle = inDiff < 0 ? "#e11d48" : "#0f172a";
       ctx.font = "bold 12px 'Pretendard', -apple-system, sans-serif";
-      ctx.fillText(String(sum(pHoles.slice(9)) || "-"), x + colSubW / 2, curY + 22);
+      ctx.fillText(inSum ? (inDiff > 0 ? `+${inDiff}` : String(inDiff)) : "-", x + colSubW / 2, curY + 22);
       x += colSubW;
       
-      ctx.fillStyle = isWinner ? "#b45309" : "#1e293b";
-      ctx.font = "bold 14px 'Pretendard', -apple-system, sans-serif";
-      ctx.fillText(String(plTotal || "-"), x + colTotW / 2, curY + 22);
+      if (plTotal) {
+        const totDiff = plTotal - pt;
+        const totDiffStr = totDiff > 0 ? `+${totDiff}` : String(totDiff);
+        ctx.fillStyle = isWinner ? "#b45309" : (totDiff < 0 ? "#e11d48" : "#1e293b");
+        ctx.font = "bold 13px 'Pretendard', -apple-system, sans-serif";
+        ctx.fillText(totDiffStr, x + colTotW / 2, curY + 16);
+        ctx.fillStyle = "#64748b";
+        ctx.font = "500 10px 'Pretendard', -apple-system, sans-serif";
+        ctx.fillText(`(${plTotal})`, x + colTotW / 2, curY + 29);
+      } else {
+        ctx.fillStyle = "#1e293b";
+        ctx.font = "bold 14px 'Pretendard', -apple-system, sans-serif";
+        ctx.fillText("-", x + colTotW / 2, curY + 22);
+      }
       
       curY += 36;
     });
