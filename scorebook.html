@@ -3321,13 +3321,13 @@ function renderScorecardToCanvas(r){
   }).filter(x => x.t > 0).sort((a,b) => (a.t - a.playedPar) - (b.t - b.playedPar));
   
   // 동적 높이 계산
-  let H = 88; // 헤더 + 상단 여백
+  let H = 84; // 헤더 + 상단 여백
+  if (sortedPlayers.length) H += 48; // 맨 위 토탈 점수 1줄 요약 바
   if (hasHoles) {
     H += (40 + 38 + hp.length * 48) * 2 + 12; // 전반 + 후반 2단
   } else {
     H += 34 + hp.length * 36;
   }
-  if (sortedPlayers.length) H += 50; // 랭킹 바
   if (r.memo && r.memo.trim()) H += 66; // 메모 박스
   H += 44; // 푸터
   
@@ -3373,9 +3373,29 @@ function renderScorecardToCanvas(r){
   ctx.fillText(dateStr, W - 20, 54);
   ctx.textAlign = "left";
   
-  let curY = 88;
+  let curY = 84;
   const startX = 16;
   const tableW = W - 32; // 728
+
+  // 맨 위 토탈 점수 1줄 요약 바
+  if (sortedPlayers.length) {
+    ctx.fillStyle = "#f0fdf4";
+    ctx.fillRect(startX, curY, tableW, 38);
+    ctx.strokeStyle = "#86efac";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(startX, curY, tableW, 38);
+
+    ctx.fillStyle = "#14532d";
+    ctx.font = "800 14px 'Pretendard', -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    const rankTxt = sortedPlayers.map((p, idx) => {
+      const m = idx === 0 ? "🏆" : `${idx + 1}위`;
+      const rel = relStr(p.t - (p.playedPar || pt));
+      return `${m} ${p.n} ${p.t}(${rel})`;
+    }).join("  ·  ");
+    ctx.fillText(rankTxt, startX + 12, curY + 24, tableW - 24);
+    curY += 48;
+  }
   
   if (hasHoles) {
     const colNameW = 104;
@@ -3386,11 +3406,9 @@ function renderScorecardToCanvas(r){
     const parH = 38;
     const plH = 48;
 
-    const drawHalfTable = (isFront) => { const colNameW = isFront ? 104 : 94; const colHoleW = isFront ? 52 : 47; const colTW = isFront ? 70 : 59; const colTotW = isFront ? 86 : 74; const colGrandW = isFront ? 0 : 78;
+    const drawHalfTable = (isFront) => {
       const holeStart = isFront ? 0 : 9;
-      const parGrand = sum(r.par || []) || 72;
       const parSumHalf = sum((r.par || []).slice(holeStart, holeStart + 9)) || 36;
-      const parEndVal = isFront ? parSumHalf : (sum(r.par || []) || 72);
 
       // 1) 어두운 헤더 행 (상세표와 동일)
       ctx.fillStyle = "#3b4048";
@@ -3407,7 +3425,7 @@ function renderScorecardToCanvas(r){
       }
       ctx.fillText("T", x + colTW / 2, curY + 25);
       x += colTW;
-      ctx.fillText("타수", x + colTotW / 2, curY + 25); x += colTotW; if (!isFront) ctx.fillText("총합계", x + colGrandW / 2, curY + 25);
+      ctx.fillText("타수", x + colTotW / 2, curY + 25);
       curY += hdrH;
 
       // 2) Par 행
@@ -3432,7 +3450,7 @@ function renderScorecardToCanvas(r){
       ctx.font = "bold 16px 'Pretendard', -apple-system, sans-serif";
       ctx.fillText(String(parSumHalf), x + colTW / 2, curY + 25);
       x += colTW;
-      ctx.fillText(String(parSumHalf), x + colTotW / 2, curY + 25); x += colTotW; if (!isFront) ctx.fillText(String(parGrand), x + colGrandW / 2, curY + 25);
+      ctx.fillText(String(parSumHalf), x + colTotW / 2, curY + 25);
       curY += parH;
 
       // 3) 플레이어 행
@@ -3447,8 +3465,6 @@ function renderScorecardToCanvas(r){
           }
         }
         const halfDiff = halfPlayedCount ? (halfSum - halfPlayedPar) : 0;
-        const plTotal = playerTotal(pl);
-        const endScore = isFront ? halfSum : plTotal;
 
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(startX, curY, tableW, plH);
@@ -3478,10 +3494,10 @@ function renderScorecardToCanvas(r){
         ctx.fillText(halfPlayedCount ? String(halfDiff) : "-", x + colTW / 2, curY + 31);
         x += colTW;
 
-        // 타수 / 합계
+        // 반라운드 타수
         ctx.fillStyle = "#111827";
         ctx.font = "800 20px 'Pretendard', -apple-system, sans-serif";
-        ctx.fillText(halfSum ? String(halfSum) : "-", x + colTotW / 2, curY + 31); x += colTotW; if (!isFront) { ctx.fillStyle = "#14532d"; ctx.font = "800 20px 'Pretendard', -apple-system, sans-serif"; ctx.fillText(plTotal ? String(plTotal) : "-", x + colGrandW / 2, curY + 31); }
+        ctx.fillText(halfSum ? String(halfSum) : "-", x + colTotW / 2, curY + 31);
 
         curY += plH;
       });
@@ -3527,25 +3543,7 @@ function renderScorecardToCanvas(r){
     });
   }
   
-  // 랭킹 바 요약
-  curY += 12;
-  if (sortedPlayers.length) {
-    ctx.fillStyle = "#f8fafc";
-    ctx.fillRect(startX, curY, tableW, 38);
-    ctx.strokeStyle = "#e2e8f0";
-    ctx.strokeRect(startX, curY, tableW, 38);
-    
-    ctx.fillStyle = "#334155";
-    ctx.font = "700 14.5px 'Pretendard', -apple-system, sans-serif";
-    ctx.textAlign = "left";
-    const rankTxt = sortedPlayers.map((p, idx) => {
-      const m = idx === 0 ? "🏆 1위" : `${idx + 1}위`;
-      const rel = relStr(p.t - (p.playedPar || pt));
-      return `${m} ${p.n} (${p.t} / ${rel})`;
-    }).join("   ·   ");
-    ctx.fillText(rankTxt.slice(0, 65), startX + 14, curY + 25);
-    curY += 38;
-  }
+  // (토탈 점수 요약 바는 맨 위에 표시됨)
   
   // 그날의 기록 메모 박스
   if (r.memo && r.memo.trim()) {
@@ -3778,15 +3776,18 @@ function scorecardView(r,open){
     if(d<0) return `<td>${heartMark(d)}</td>`;
     if(d===0) return `<td>0</td>`;
     return `<td><span class="bx${d>=2?" dbl":""}">${d}</span></td>`; };
+  const pt = sum(r.par || []) || 72;
+  const totalSummary = ps.map(p => ({ n: p.name, t: sum(p.holes) })).sort((a,b) => a.t - b.t)
+    .map((x, idx) => `${idx===0?"🏆":`${idx+1}위`} ${x.n} <b>${x.t}</b>(${relStr(x.t - pt)})`).join(" · ");
   const half=off=>{
     const idx=H.slice(off,off+9), last=off===9;
-    return `<div class="sx-scroll"><table class="sx" style="min-width:${last?480:440}px"><colgroup><col class="l">${idx.map(()=>"<col>").join("")}<col class="t"><col class="g">${last?'<col class="g">':""}</colgroup>
-      <tr><th class="l">${esc(halfName(r,last?1:0,"HOLE"))}</th>${idx.map(i=>`<th>${i+1}</th>`).join("")}<th class="t">T</th><th class="g">타수</th>${last?'<th class="g">총합계</th>':""}</tr>
-      <tr class="par"><td class="l">Par</td>${idx.map(i=>`<td>${r.par[i]}</td>`).join("")}<td class="t">${sum(r.par.slice(off,off+9))}</td><td class="g">${sum(r.par.slice(off,off+9))}</td>${last?`<td class="g">${sum(r.par)}</td>`:""}</tr>
-      ${ps.map(p=>`<tr class="sc"><td class="l">${esc(p.name)}</td>${idx.map(i=>cell(p.holes[i],r.par[i])).join("")}<td class="t">${sum(p.holes.slice(off,off+9))-sum(r.par.slice(off,off+9))}</td><td class="g">${sum(p.holes.slice(off,off+9))}</td>${last?`<td class="g"><b>${sum(p.holes)}</b></td>`:""}</tr>`).join("")}
+    return `<div class="sx-scroll"><table class="sx" style="min-width:440px"><colgroup><col class="l">${idx.map(()=>"<col>").join("")}<col class="t"><col class="g"></colgroup>
+      <tr><th class="l">${esc(halfName(r,last?1:0,"HOLE"))}</th>${idx.map(i=>`<th>${i+1}</th>`).join("")}<th class="t">T</th><th class="g">타수</th></tr>
+      <tr class="par"><td class="l">Par</td>${idx.map(i=>`<td>${r.par[i]}</td>`).join("")}<td class="t">${sum(r.par.slice(off,off+9))}</td><td class="g">${sum(r.par.slice(off,off+9))}</td></tr>
+      ${ps.map(p=>`<tr class="sc"><td class="l">${esc(p.name)}</td>${idx.map(i=>cell(p.holes[i],r.par[i])).join("")}<td class="t">${sum(p.holes.slice(off,off+9))-sum(r.par.slice(off,off+9))}</td><td class="g">${sum(p.holes.slice(off,off+9))}</td></tr>`).join("")}
     </table></div>`;
   };
-  const body=`<div class="sx-list">${half(0)}${half(9)}</div>`;
+  const body=`<div style="padding:8px 10px;border-radius:8px;background:#f0fdf4;border:1px solid #86efac;color:#14532d;font-size:13px;font-weight:700;margin-bottom:8px">${totalSummary}</div><div class="sx-list">${half(0)}${half(9)}</div>`;
   if(open) return body;
   return `<details><summary class="label" style="cursor:pointer">홀별 스코어카드 보기</summary><div style="margin-top:8px">${body}</div></details>`;
 }
