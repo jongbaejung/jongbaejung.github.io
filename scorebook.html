@@ -433,6 +433,8 @@ const liveId = urlParams.get("live_id") || "";
 const isLiveViewer = !!(liveUid && liveId);
 let liveViewerRound = null;
 let liveViewerTimer = null;
+let liveViewerBusy = false;
+let liveViewerLastSig = "";
 let liveViewerLastAt = 0;
 
 let grpSelectedKey = (isGroupViewer && shareGroup !== "all") ? shareGroup : "";
@@ -1151,7 +1153,7 @@ function render(){
   const st = $("#syncState");
   if (st) {
     if (isLiveViewer) {
-      st.innerHTML = `🔴 <b>실시간 스코어 관전 중</b> · 5초 자동 갱신`;
+      st.innerHTML = `🔴 <b>실시간 스코어 관전 중</b> · 1.5초 자동 갱신`;
     } else if (isGroupViewer) {
       st.innerHTML = `👀 <b>단체전 뷰어 모드</b> · 읽기 전용 · 라운드 ${rounds.length}개`;
     } else if (currentUser) {
@@ -1438,7 +1440,7 @@ async function pushLiveShareNow() {
 function scheduleLiveShareSync() {
   if (!liveDraft || !liveDraft.active || !liveDraft.liveShareEnabled) return;
   clearTimeout(liveShareSyncTimer);
-  liveShareSyncTimer = setTimeout(() => { pushLiveShareNow(); }, 450);
+  liveShareSyncTimer = setTimeout(() => { pushLiveShareNow(); }, 150);
 }
 
 async function deleteLiveShareFromCloud(sid) {
@@ -1448,8 +1450,9 @@ async function deleteLiveShareFromCloud(sid) {
   } catch(_) {}
 }
 
-async function loadLiveViewerRound() {
-  if (!isLiveViewer) return;
+async function loadLiveViewerRound(force) {
+  if (!isLiveViewer || liveViewerBusy) return;
+  liveViewerBusy = true;
   try {
     const res = await suRpc("sb_get_rounds", {
       p_user_id: liveUid,
@@ -1458,6 +1461,7 @@ async function loadLiveViewerRound() {
     if (res.ok) {
       const rows = await res.json();
       const found = rows.find(r => r.id === liveId);
+      const sig = found ? JSON.stringify(found.data || {}) + "|" + (found.course || "") + "|" + (found.date || "") : "NONE";
       if (found) {
         const item = found.data || {};
         item.id = found.id;
@@ -1469,9 +1473,21 @@ async function loadLiveViewerRound() {
       } else {
         liveViewerRound = null;
       }
-      render();
+      if (force || sig !== liveViewerLastSig) {
+        liveViewerLastSig = sig;
+        render();
+      } else {
+        const updEl = document.getElementById("live-viewer-upd");
+        if (updEl && liveViewerLastAt) {
+          const updStr = new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          updEl.textContent = "1.5초마다 자동 업데이트 · 최근 확인 " + updStr;
+        }
+      }
     }
-  } catch(_) {}
+  } catch(_) {
+  } finally {
+    liveViewerBusy = false;
+  }
 }
 
 function updateLiveViewerPreview() {
@@ -1493,7 +1509,7 @@ function viewLiveViewer() {
       <h2 style="margin:0 0 8px 0">실시간 스코어카드 대기 중</h2>
       <p style="color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 18px 0">
         아직 라운드가 시작되지 않았거나 이미 저장·종료되었습니다.<br>
-        5초마다 자동으로 확인하고 있어요.
+        1.5초마다 자동으로 확인하고 있어요.
       </p>
       <button class="btn primary" data-act="live-viewer-refresh" style="min-height:44px;padding:0 20px">🔄 지금 새로고침</button>
     </div>`;
@@ -1505,7 +1521,7 @@ function viewLiveViewer() {
           <span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">🔴 LIVE</span>
           <b style="font-size:17px">${esc(liveViewerRound.course || "실시간 라운드")}</b>
         </div>
-        <div style="font-size:12px;color:var(--muted);margin-top:3px">5초마다 자동 업데이트 · 최근 갱신 ${esc(updStr)}</div>
+        <div id="live-viewer-upd" style="font-size:12px;color:var(--muted);margin-top:3px">1.5초마다 자동 업데이트 · 최근 확인 ${esc(updStr)}</div>
       </div>
       <button class="btn small" data-act="live-viewer-refresh">🔄 새로고침</button>
     </div>
@@ -5305,7 +5321,7 @@ document.addEventListener("click", async e=>{
     return;
   }
   if(a==="live-viewer-refresh"){
-    loadLiveViewerRound();
+    loadLiveViewerRound(true);
     toast("새로고침했어요");
     return;
   }
@@ -5691,8 +5707,8 @@ render();
     photoOk = true;
     if (isLiveViewer) {
       render();
-      await loadLiveViewerRound();
-      if (!liveViewerTimer) liveViewerTimer = setInterval(loadLiveViewerRound, 5000);
+      await loadLiveViewerRound(true);
+      if (!liveViewerTimer) liveViewerTimer = setInterval(loadLiveViewerRound, 1500);
     } else if (isGroupViewer) {
       render();
       await loadPublicGroupRounds(shareUid);
