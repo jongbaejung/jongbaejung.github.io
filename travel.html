@@ -142,8 +142,9 @@ textarea.inp{min-height:74px;resize:vertical}
   let openedTripId = "";
   let liveDraft = null;
   let liveViewerTrip = null;
-  let liveGuestMedia = { spots: {} };
+  let liveGuestMedia = { spots: {}, addedSpots: [] };
   let liveViewerUnlocked = false;
+  let liveViewerAddOpen = false;
   let liveViewerSpotIdx = 0;
   let liveViewerBusy = false;
   let liveViewerLastSig = "";
@@ -349,9 +350,26 @@ textarea.inp{min-height:74px;resize:vertical}
   }
 
   function mergeGuestIntoTrip(trip, gm) {
-    if (!trip || !gm || !gm.spots) return;
+    if (!trip || !gm) return;
+    trip.spots = Array.isArray(trip.spots) ? trip.spots : [];
+    if (Array.isArray(gm.addedSpots) && gm.addedSpots.length) {
+      gm.addedSpots.forEach(gs => {
+        if (gs && gs.id && !trip.spots.some(x => x.id === gs.id)) {
+          trip.spots.push({
+            id: gs.id,
+            title: gs.title || "동반자 장면",
+            time: gs.time || "",
+            place: gs.place || "",
+            note: gs.note || "",
+            photos: Array.isArray(gs.photos) ? gs.photos.slice() : [],
+            videos: Array.isArray(gs.videos) ? gs.videos.slice() : [],
+            _byGuest: true
+          });
+        }
+      });
+    }
     const gSpots = gm.spots || {};
-    (trip.spots || []).forEach((sp, idx) => {
+    trip.spots.forEach((sp, idx) => {
       const g = gSpots[idx] || gSpots[sp.id];
       if (!g) return;
       if (Array.isArray(g.photos) && g.photos.length) {
@@ -399,7 +417,9 @@ textarea.inp{min-height:74px;resize:vertical}
         fetchJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}.json`),
         fetchJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`)
       ]);
-      liveGuestMedia = (gmData && typeof gmData === "object") ? { spots: gmData.spots || {} } : { spots: {} };
+      liveGuestMedia = (gmData && typeof gmData === "object")
+        ? { spots: gmData.spots || {}, addedSpots: Array.isArray(gmData.addedSpots) ? gmData.addedSpots : [] }
+        : { spots: {}, addedSpots: [] };
       if (tData) {
         mergeGuestIntoTrip(tData, liveGuestMedia);
         const pin = String(tData.livePin || "").trim();
@@ -603,12 +623,24 @@ textarea.inp{min-height:74px;resize:vertical}
         : `<div style="margin-top:10px;padding:12px;border-radius:10px;background:#f0fdf4;border:1.5px solid #86efac">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap">
               <b style="font-size:13px;color:#166534">🔓 동반자 사진·동영상 올리기</b>
-              <div style="display:flex;align-items:center;gap:4px">
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
                 <button class="btn small" data-act="lv-spot-prev">◀</button>
                 <select id="lv-spot-sel" class="inp" style="width:auto;padding:4px 8px;font-size:12.5px;font-weight:700">${spotOpts}</select>
                 <button class="btn small" data-act="lv-spot-next">▶</button>
+                <button class="btn small primary" data-act="lv-toggle-add-spot">+ 장면 추가</button>
               </div>
             </div>
+            ${liveViewerAddOpen ? `
+              <div style="margin-bottom:10px;padding:10px;border-radius:8px;background:#fff;border:1px solid #cbd5e1">
+                <div style="font-size:12.5px;font-weight:800;margin-bottom:6px">📍 새 장면 추가</div>
+                <input id="lv-new-sp-title" class="inp" placeholder="장면 제목 (예: 야시장 저녁)" style="margin-bottom:6px">
+                <input id="lv-new-sp-place" class="inp" placeholder="세부 장소 (선택)" style="margin-bottom:6px">
+                <input id="lv-new-sp-note" class="inp" placeholder="한 줄 메모 (선택)" style="margin-bottom:8px">
+                <div style="display:flex;gap:6px;justify-content:flex-end">
+                  <button class="btn small" data-act="lv-toggle-add-spot">닫기</button>
+                  <button class="btn small primary" data-act="lv-add-spot-submit">장면 추가하기</button>
+                </div>
+              </div>` : ""}
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <label for="tr-guest-cam" class="btn small" style="cursor:pointer;background:#fef2f2;border-color:#fca5a5;color:#b91c1c;font-weight:700">📷 사진 찍기</label>
               <label for="tr-guest-file" class="btn small" style="cursor:pointer">🖼️ 앨범</label>
@@ -839,6 +871,30 @@ textarea.inp{min-height:74px;resize:vertical}
     }
     if (a === "lv-spot-prev") { liveViewerSpotIdx = Math.max(0, liveViewerSpotIdx - 1); render(); return; }
     if (a === "lv-spot-next") { liveViewerSpotIdx = Math.min((liveViewerTrip?.spots?.length||1)-1, liveViewerSpotIdx + 1); render(); return; }
+    if (a === "lv-toggle-add-spot" && isLiveViewer && liveViewerUnlocked) {
+      liveViewerAddOpen = !liveViewerAddOpen; render(); return;
+    }
+    if (a === "lv-add-spot-submit" && isLiveViewer && liveViewerUnlocked) {
+      const title = String(document.getElementById("lv-new-sp-title")?.value || "").trim() || `동반자 장면 ${(liveViewerTrip?.spots?.length||0) + 1}`;
+      const place = String(document.getElementById("lv-new-sp-place")?.value || "").trim();
+      const note = String(document.getElementById("lv-new-sp-note")?.value || "").trim();
+      const newSp = { id: newId("gsp"), title, time: nowTimeStr(), place, note, photos: [], videos: [], _byGuest: true };
+      if (!Array.isArray(liveGuestMedia.addedSpots)) liveGuestMedia.addedSpots = [];
+      liveGuestMedia.addedSpots.push(newSp);
+      liveGuestUploading = true;
+      try {
+        const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+        if (!ok) { toast("장면 추가에 실패했어요."); return; }
+        mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
+        liveViewerSpotIdx = (liveViewerTrip?.spots?.length || 1) - 1;
+        liveViewerAddOpen = false;
+        render();
+        toast(`'${title}' 장면을 추가했어요! 📍`);
+      } finally {
+        liveGuestUploading = false;
+      }
+      return;
+    }
     if (a === "guest-del-photo" && isLiveViewer && liveViewerUnlocked) {
       if (!confirm("이 사진을 삭제할까요?")) return;
       const s = Number(t.dataset.s), i = Number(t.dataset.i);
