@@ -1618,14 +1618,17 @@ function viewLiveViewer() {
             <label for="lv-guest-vid-file" class="btn small" style="cursor:pointer">🎬 동영상 올리기</label><input id="lv-guest-vid-file" class="cam-input" type="file" accept="video/*" multiple>
           </div>
         </div>`);
+  const isSavedRound = !!(liveViewerRound && liveViewerRound._savedRound);
   return `<div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <div>
         <div style="display:flex;align-items:center;gap:6px">
-          <span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">🔴 LIVE</span>
+          ${isSavedRound
+            ? `<span style="background:#166534;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">⛳ 완료</span>`
+            : `<span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">🔴 LIVE</span>`}
           <b style="font-size:17px">${esc(liveViewerRound.course || "실시간 라운드")}</b>
         </div>
-        <div id="live-viewer-upd" style="font-size:12px;color:var(--muted);margin-top:3px">1.5초마다 자동 업데이트 · 최근 확인 ${esc(updStr)}</div>
+        <div id="live-viewer-upd" style="font-size:12px;color:var(--muted);margin-top:3px">${isSavedRound ? "저장된 스코어카드 · 사진·동영상 공유" : "1.5초마다 자동 업데이트"} · 최근 확인 ${esc(updStr)}</div>
       </div>
       <button class="btn small" data-act="live-viewer-refresh">🔄 새로고침</button>
     </div>
@@ -2920,7 +2923,7 @@ function roundDetail(r,hasHoles){
 }
 /* 저장한 스코어 수정 */
 function scoreEditBtn(r){
-  return r.demo ? "" : `<div style="margin:10px 0"><button class="btn small" style="background:#f0f5f1;border:1px solid #b2d6b7;color:#1e5429;font-weight:600;padding:8px 14px" data-act="score-edit" data-id="${r.id}">⛳ 홀별 스코어 / 파 수정하기</button></div>`;
+  return r.demo ? "" : `<div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" style="background:#f0f5f1;border:1px solid #b2d6b7;color:#1e5429;font-weight:600;padding:8px 14px" data-act="score-edit" data-id="${r.id}">⛳ 홀별 스코어 / 파 수정하기</button><button class="btn small" style="background:#fff5f5;border:1px solid #fca5a5;color:#b91c1c;font-weight:700;padding:8px 14px" data-act="share-saved-round" data-id="${r.id}">🔗 동반자 보기 링크 공유</button></div>`;
 }
 function scoreEditor(r){
   const d=editDraft; if(!d) return "";
@@ -5532,6 +5535,28 @@ document.addEventListener("click", async e=>{
     }
     return;
   }
+  if(a==="share-saved-round"){
+    if(!currentUser){ authModalOpen=true; toast("로그인해야 공유 링크를 만들 수 있어요."); render(); return; }
+    const r = rounds.find(x => x.id === t.dataset.id);
+    if(!r) return;
+    const uid = currentUser.id;
+    const shareUrl = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(uid)}&live_id=${encodeURIComponent(r.id)}`;
+    try { await navigator.clipboard.writeText(shareUrl); } catch(_) {}
+    if(navigator.share){
+      try { navigator.share({ title: `${r.course || "골프"} 스코어카드`, text: "정종배 스코어북 라운드 스코어카드 & 사진·동영상", url: shareUrl }); } catch(_) {}
+    }
+    toast("🔗 공유 링크를 복사했어요! 업로드 중...");
+    try {
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${encodeURIComponent(uid)}/${encodeURIComponent(r.id)}.json`, {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+        body: JSON.stringify({ ...r, _savedRound: true })
+      });
+      if(res && res.ok) toast("🔗 동반자 보기 링크 준비 완료! 복사된 링크를 보내세요.");
+      else toast("링크 업로드에 실패했어요. 다시 눌러 주세요.");
+    } catch(_) { toast("네트워크 오류로 업로드하지 못했어요."); }
+    return;
+  }
   if(a==="live-save"){
     if(!currentUser){ authModalOpen = true; toast("로그인해야 저장할 수 있어요."); render(); return; }
     const course = String(liveDraft.course || "").trim() || "골프장 미입력";
@@ -5586,9 +5611,16 @@ document.addEventListener("click", async e=>{
     await saveRound(r);
     const wasEdit = !!orig;
     const oldSid = liveDraft?.liveShareId;
+    const oldPin = String(liveDraft?.livePin || "").trim();
     liveDraft = { active: false };
     saveLiveDraft();
-    if(oldSid) deleteLiveShareFromCloud(oldSid);
+    if(oldSid && currentUser && navigator.onLine){
+      fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${currentUser.id}/${oldSid}.json`, {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+        body: JSON.stringify({ ...r, id: oldSid, _savedRound: true, livePin: oldPin })
+      }).catch(()=>{});
+    }
     tab = "rounds";
     if(wasEdit) openRound = r.id;
     render();
