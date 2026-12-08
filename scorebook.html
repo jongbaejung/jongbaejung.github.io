@@ -1443,45 +1443,121 @@ function scheduleLiveShareSync() {
   liveShareSyncTimer = setTimeout(() => { pushLiveShareNow(); }, 150);
 }
 
+let liveViewerHole = 0;
+let liveViewerUnlocked = false;
+let liveGuestMedia = { holePhotos: {}, holeVideos: {} };
+function mergeLiveMedia(r, gm) {
+  if (!r) return r;
+  const hp = JSON.parse(JSON.stringify(r.holePhotos || {}));
+  const hv = JSON.parse(JSON.stringify(r.holeVideos || {}));
+  const ghp = (gm && gm.holePhotos) || {};
+  const ghv = (gm && gm.holeVideos) || {};
+  for (const k of Object.keys(ghp)) {
+    const arr = Array.isArray(ghp[k]) ? ghp[k] : [];
+    const base = Array.isArray(hp[k]) ? hp[k] : [];
+    hp[k] = [...base, ...arr.filter(x => !base.includes(x))];
+  }
+  for (const k of Object.keys(ghv)) {
+    const arr = Array.isArray(ghv[k]) ? ghv[k] : [];
+    const base = Array.isArray(hv[k]) ? hv[k] : [];
+    const urls = new Set(base.map(v => typeof v === "string" ? v : (v && v.url)));
+    hv[k] = [...base, ...arr.filter(v => !urls.has(typeof v === "string" ? v : (v && v.url)))];
+  }
+  r.holePhotos = hp;
+  r.holeVideos = hv;
+  return r;
+}
+async function fetchGuestMedia(uid, sid) {
+  if (!uid || !sid) return { holePhotos: {}, holeVideos: {} };
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/live/${encodeURIComponent(uid)}/${encodeURIComponent(sid)}_guest_media.json?t=${Date.now()}`, { cache: "no-store" });
+    if (res && res.ok) {
+      const d = await res.json();
+      if (d && typeof d === "object") return { holePhotos: d.holePhotos || {}, holeVideos: d.holeVideos || {} };
+    }
+  } catch(_) {}
+  return { holePhotos: {}, holeVideos: {} };
+}
+async function pushGuestMedia(uid, sid, gm) {
+  if (!uid || !sid) return false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${encodeURIComponent(uid)}/${encodeURIComponent(sid)}_guest_media.json`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+      body: JSON.stringify(gm || { holePhotos: {}, holeVideos: {} })
+    });
+    return !!(res && res.ok);
+  } catch(_) { return false; }
+}
 async function deleteLiveShareFromCloud(sid) {
   if (!sid || !currentUser || !navigator.onLine) return;
+  try {
+    await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${currentUser.id}/${sid}.json`, {
+      method: "DELETE",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+    });
+    await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${currentUser.id}/${sid}_guest_media.json`, {
+      method: "DELETE",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+    });
+  } catch(_) {}
   try {
     await suRpc("sb_delete_round", { p_id: sid, p_user_id: currentUser.id });
   } catch(_) {}
 }
 
 async function loadLiveViewerRound(force) {
-  if (!isLiveViewer || liveViewerBusy) return; try { const stR = await fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}.json?t=${Date.now()}`, { cache: "no-store" }); if (stR && stR.ok) { const d = await stR.json(); if (d && (d.id || d.players)) { d._forceHoles = true; liveViewerRound = d; liveViewerLastAt = Date.now(); const sig = JSON.stringify(d); if (force || sig !== liveViewerLastSig) { liveViewerLastSig = sig; render(); } else { const updEl = document.getElementById("live-viewer-upd"); if (updEl) updEl.textContent = "1.5초마다 자동 업데이트 · 최근 확인 " + new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); } return; } } } catch(_) {}
+  if (!isLiveViewer || liveViewerBusy) return;
   liveViewerBusy = true;
   try {
-    const res = await suRpc("sb_get_rounds", {
-      p_user_id: liveUid,
-      p_include_all: false
-    });
-    if (res.ok) {
-      const rows = await res.json();
-      const found = rows.find(r => r.id === liveId);
-      const sig = found ? JSON.stringify(found.data || {}) + "|" + (found.course || "") + "|" + (found.date || "") : "NONE";
-      if (found) {
-        const item = found.data || {};
-        item.id = found.id;
-        item.course = found.course || item.course;
-        item.date = found.date || item.date;
-        item._forceHoles = true;
-        liveViewerRound = item;
-        liveViewerLastAt = Date.now();
-      } else {
-        liveViewerRound = null;
+    let foundItem = null;
+    try {
+      const [stRes, gm] = await Promise.all([
+        fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}.json?t=${Date.now()}`, { cache: "no-store" }),
+        fetchGuestMedia(liveUid, liveId)
+      ]);
+      liveGuestMedia = gm;
+      if (stRes && stRes.ok) {
+        const d = await stRes.json();
+        if (d && (d.id || d.players)) foundItem = d;
       }
-      if (force || sig !== liveViewerLastSig) {
-        liveViewerLastSig = sig;
-        render();
-      } else {
-        const updEl = document.getElementById("live-viewer-upd");
-        if (updEl && liveViewerLastAt) {
-          const updStr = new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-          updEl.textContent = "1.5초마다 자동 업데이트 · 최근 확인 " + updStr;
+    } catch(_) {}
+    if (!foundItem) {
+      const res = await suRpc("sb_get_rounds", { p_user_id: liveUid, p_include_all: false });
+      if (res.ok) {
+        const rows = await res.json();
+        const found = Array.isArray(rows) ? rows.find(r => r.id === liveId) : null;
+        if (found) {
+          foundItem = found.data || {};
+          foundItem.id = found.id;
+          foundItem.course = found.course || foundItem.course;
+          foundItem.date = found.date || foundItem.date;
         }
+      }
+    }
+    if (foundItem) {
+      mergeLiveMedia(foundItem, liveGuestMedia);
+      const pin = String(foundItem.livePin || "").trim();
+      let savedPin = "";
+      try { savedPin = localStorage.getItem("jjb_live_unlock_" + liveId) || ""; } catch(_) {}
+      liveViewerUnlocked = !!(pin && savedPin === pin);
+    }
+    const sig = (foundItem ? JSON.stringify(foundItem) : "NONE") + "|" + (liveViewerUnlocked ? "1" : "0");
+    if (foundItem) {
+      foundItem._forceHoles = true;
+      liveViewerRound = foundItem;
+      liveViewerLastAt = Date.now();
+    } else {
+      liveViewerRound = null;
+    }
+    if (force || sig !== liveViewerLastSig) {
+      liveViewerLastSig = sig;
+      render();
+    } else {
+      const updEl = document.getElementById("live-viewer-upd");
+      if (updEl && liveViewerLastAt) {
+        const updStr = new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        updEl.textContent = "1.5초마다 자동 업데이트 · 최근 확인 " + updStr;
       }
     }
   } catch(_) {
@@ -1514,6 +1590,34 @@ function viewLiveViewer() {
       <button class="btn primary" data-act="live-viewer-refresh" style="min-height:44px;padding:0 20px">🔄 지금 새로고침</button>
     </div>`;
   }
+  const pin = String(liveViewerRound.livePin || "").trim();
+  const holeOpts = Array.from({length:18}, (_,i)=>`<option value="${i}" ${i===liveViewerHole?"selected":""}>${i+1}번 홀</option>`).join("");
+  const guestBox = !pin
+    ? `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:#64748b">🔒 호스트가 업로드 비밀번호를 설정하면 동반자도 사진·동영상을 올릴 수 있어요.</div>`
+    : (!liveViewerUnlocked
+      ? `<div style="margin-top:12px;padding:12px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1">
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px">🔐 동반자 사진·동영상 올리기 (인증번호 입력)</div>
+          <div style="display:flex;gap:8px">
+            <input id="lv-viewer-pin" type="text" placeholder="호스트가 알려준 비밀번호" style="flex:1;min-height:42px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
+            <button class="btn primary" data-act="lv-viewer-unlock" style="min-height:42px;padding:0 16px">확인</button>
+          </div>
+        </div>`
+      : `<div style="margin-top:12px;padding:12px;border-radius:10px;background:#f0fdf4;border:1.5px solid #86efac">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+            <b style="font-size:13px;color:#166534">🔓 동반자 사진·동영상 올리기</b>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button class="btn small" data-act="lv-viewer-hole-prev">◀</button>
+              <select id="lv-viewer-hole-sel" style="min-height:32px;padding:0 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;font-weight:700">${holeOpts}</select>
+              <button class="btn small" data-act="lv-viewer-hole-next">▶</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <label for="lv-guest-cam" class="btn small" style="cursor:pointer;background:#fef2f2;border-color:#fca5a5;color:#b91c1c;font-weight:700">📷 사진 찍기</label><input id="lv-guest-cam" class="cam-input" type="file" accept="image/*" capture="environment">
+            <label for="lv-guest-file" class="btn small" style="cursor:pointer">🖼️ 앨범</label><input id="lv-guest-file" class="cam-input" type="file" accept="image/*" multiple>
+            <label for="lv-guest-vid-cam" class="btn small" style="cursor:pointer;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700">🎥 동영상 찍기</label><input id="lv-guest-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">
+            <label for="lv-guest-vid-file" class="btn small" style="cursor:pointer">🎬 동영상 올리기</label><input id="lv-guest-vid-file" class="cam-input" type="file" accept="video/*" multiple>
+          </div>
+        </div>`);
   return `<div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <div>
@@ -1528,7 +1632,9 @@ function viewLiveViewer() {
     <div style="border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:12px">
       <img id="live-viewer-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
     </div>
-    <button class="btn primary" data-act="live-viewer-download" style="width:100%;min-height:46px;justify-content:center">💾 스코어카드 이미지 저장</button> ${roundPhotos(liveViewerRound)}
+    <button class="btn primary" data-act="live-viewer-download" style="width:100%;min-height:46px;justify-content:center">💾 스코어카드 이미지 저장</button>
+    ${guestBox}
+    ${roundPhotos(liveViewerRound)}
   </div>`;
 }
 
@@ -1810,6 +1916,10 @@ function viewLiveInput() {
       </div>
       <div style="border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
         <img id="live-sc-preview-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+        <span style="font-size:12px;font-weight:700;color:#475569;white-space:nowrap">🔐 동반자 업로드 비번</span>
+        <input id="lv-live-pin" type="text" placeholder="비밀번호 설정 (예: 1234)" value="${esc(liveDraft.livePin || "")}" style="flex:1;min-height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn primary" data-act="live-download-card" style="flex:1 1 130px;min-height:44px;justify-content:center">💾 이미지 저장</button>
@@ -3105,7 +3215,7 @@ function liveDraftAsRound(){
   return {
     date: liveDraft.date || nowKst().slice(0, 10),
     teeTime: liveDraft.teeTime || "",
-    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {},
+    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", livePin: String(liveDraft.livePin || "").trim(), holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {},
     par,
     players,
     memo: "",
@@ -5375,6 +5485,22 @@ document.addEventListener("click", async e=>{
     });
     return;
   }
+  if(a==="lv-viewer-unlock"){
+    const pinInput = String(document.getElementById("lv-viewer-pin")?.value || "").trim();
+    const actualPin = String(liveViewerRound?.livePin || "").trim();
+    if(!actualPin){ toast("호스트가 아직 비밀번호를 설정하지 않았어요."); return; }
+    if(pinInput && pinInput === actualPin){
+      liveViewerUnlocked = true;
+      try { localStorage.setItem("jjb_live_unlock_" + liveId, actualPin); } catch(_) {}
+      render();
+      toast("🔓 인증 완료! 이제 사진·동영상을 올릴 수 있어요.");
+    } else {
+      toast("❌ 비밀번호가 맞지 않아요.");
+    }
+    return;
+  }
+  if(a==="lv-viewer-hole-prev"){ liveViewerHole = Math.max(0, liveViewerHole - 1); render(); return; }
+  if(a==="lv-viewer-hole-next"){ liveViewerHole = Math.min(17, liveViewerHole + 1); render(); return; }
   if(a==="live-viewer-refresh"){
     loadLiveViewerRound(true);
     toast("새로고침했어요");
@@ -5426,6 +5552,12 @@ document.addEventListener("click", async e=>{
     });
     if(!players.length){ toast("플레이어를 1명 이상 넣어 주세요"); return; }
     const holePhotos = (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? JSON.parse(JSON.stringify(liveDraft.holePhotos)) : {}; const holeVideos = (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? JSON.parse(JSON.stringify(liveDraft.holeVideos)) : {};
+    if(liveDraft.liveShareId){
+      const gm = await fetchGuestMedia(currentUser.id, liveDraft.liveShareId);
+      const tmp = mergeLiveMedia({ holePhotos, holeVideos }, gm);
+      Object.assign(holePhotos, tmp.holePhotos);
+      Object.assign(holeVideos, tmp.holeVideos);
+    }
     const r = orig ? {
       ...orig,
       date,
@@ -5469,6 +5601,7 @@ document.addEventListener("input", e=>{
   if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; saveLiveDraft(); }
+  if(e.target.id==="lv-live-pin"){ liveDraft.livePin = String(e.target.value || "").trim(); saveLiveDraft(); }
 });
 document.addEventListener("keydown", e=>{
   if(e.key==="Enter" && e.target.id==="lv-player"){ e.preventDefault(); addLivePlayer(e.target.value); }
@@ -5508,6 +5641,60 @@ document.addEventListener("change", async e=>{
     }
     return;
   }
+  if((e.target.id==="lv-guest-cam" || e.target.id==="lv-guest-file") && e.target.files?.length){
+    if(!isLiveViewer || !liveViewerUnlocked) return;
+    const h = Math.max(0, Math.min(17, Number(liveViewerHole)||0));
+    const fs = [...e.target.files].slice(0, 6);
+    e.target.value = "";
+    toast(`${h+1}번 홀 사진 올리는 중... 📷`);
+    try {
+      if(!liveGuestMedia.holePhotos) liveGuestMedia.holePhotos = {};
+      if(!Array.isArray(liveGuestMedia.holePhotos[h])) liveGuestMedia.holePhotos[h] = [];
+      let added = 0;
+      for(const f of fs){
+        const dataUrl = await fileToDataUrl(f, 960, 0.72);
+        if(dataUrl){ liveGuestMedia.holePhotos[h].push(dataUrl); added++; }
+      }
+      if(added){
+        await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+        if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+        render();
+        toast(`${h+1}번 홀 사진 ${added}장을 올렸어요! 📷`);
+      }
+    } catch(err) { toast("사진을 올리지 못했어요."); }
+    return;
+  }
+  if((e.target.id==="lv-guest-vid-cam" || e.target.id==="lv-guest-vid-file") && e.target.files?.length){
+    if(!isLiveViewer || !liveViewerUnlocked) return;
+    const h = Math.max(0, Math.min(17, Number(liveViewerHole)||0));
+    const fs = [...e.target.files].slice(0, 5);
+    e.target.value = "";
+    toast(`${h+1}번 홀 동영상 올리는 중... 🎬`);
+    try {
+      if(!liveGuestMedia.holeVideos) liveGuestMedia.holeVideos = {};
+      if(!Array.isArray(liveGuestMedia.holeVideos[h])) liveGuestMedia.holeVideos[h] = [];
+      let added = 0;
+      for(const f of fs){
+        try {
+          const uploaded = await uploadVideoToCloud(f, liveId);
+          if(uploaded){ liveGuestMedia.holeVideos[h].push(uploaded); added++; }
+        } catch(upErr) {
+          if(f.size <= 1500000){
+            const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
+            if(dUrl){ liveGuestMedia.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); added++; }
+          } else { throw upErr; }
+        }
+      }
+      if(added){
+        await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+        if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+        render();
+        toast(`${h+1}번 홀 동영상 ${added}편을 올렸어요! 🎬`);
+      }
+    } catch(err) { toast(err.message || "동영상을 올리지 못했어요."); }
+    return;
+  }
+  if(e.target.id==="lv-viewer-hole-sel"){ liveViewerHole = Math.max(0, Math.min(17, Number(e.target.value)||0)); return; }
   if((e.target.id==="lv-hole-vid-cam" || e.target.id==="lv-hole-vid-file") && e.target.files?.length){ if(!liveDraft || !liveDraft.active) return; const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0)); const fs = [...e.target.files].slice(0, 5); e.target.value = ""; toast(`${h+1}번 홀 동영상 올리는 중... 🎬`); try { if(!liveDraft.holeVideos || typeof liveDraft.holeVideos !== "object") liveDraft.holeVideos = {}; if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = []; let added = 0; const rid = liveDraft.editingId || liveDraft.liveShareId || "live"; for(const f of fs){ try { const uploaded = await uploadVideoToCloud(f, rid); if(uploaded){ liveDraft.holeVideos[h].push(uploaded); added++; } } catch(upErr) { if(f.size <= 1500000){ const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); }); if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); added++; } } else { throw upErr; } } } saveLiveDraft(); render(); if(added) toast(`${h+1}번 홀 동영상 ${added}편을 첨부했어요! 🎬`); } catch(err) { console.warn("Hole video err:", err); toast(err.message || "동영상을 올리지 못했어요. 50MB 이하로 시도해 주세요"); } return; } if(e.target.id==="grp-bulk-files" && e.target.files?.length){
     const fs = [...e.target.files].slice(0, 20);
     const nm = String($("#grp-bulk-name")?.value || "").trim();
