@@ -1467,6 +1467,70 @@ function mergeLiveMedia(r, gm) {
   r.holeVideos = hv;
   return r;
 }
+function countHoleMedia(obj) {
+  let c = 0;
+  const hp = (obj && obj.holePhotos) || {};
+  const hv = (obj && obj.holeVideos) || {};
+  for (const k of Object.keys(hp)) if (Array.isArray(hp[k])) c += hp[k].length;
+  for (const k of Object.keys(hv)) if (Array.isArray(hv[k])) c += hv[k].length;
+  return c;
+}
+const _syncedGuestSet = new Set();
+async function syncGuestMediaToRound(r, force) {
+  if (!r || !currentUser || !navigator.onLine) return false;
+  const sids = [...new Set([r.id, r.liveShareId].filter(Boolean))];
+  if (!sids.length) return false;
+  let changed = false;
+  const before = countHoleMedia(r);
+  const gms = await Promise.all(sids.map(sid => fetchGuestMedia(currentUser.id, sid)));
+  for (const gm of gms) {
+    if (gm && (Object.keys(gm.holePhotos || {}).length || Object.keys(gm.holeVideos || {}).length)) {
+      mergeLiveMedia(r, gm);
+    }
+  }
+  const after = countHoleMedia(r);
+  if (after > before) {
+    changed = true;
+    try {
+      await saveRound(r);
+      if (r.liveShareId) {
+        fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${currentUser.id}/${r.liveShareId}.json`, {
+          method: "POST",
+          headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+          body: JSON.stringify({ ...r, id: r.liveShareId, _savedRound: true })
+        }).catch(()=>{});
+      }
+      render();
+    } catch(_) {}
+  }
+  return changed;
+}
+let _liveGuestSyncBusy = false;
+async function syncGuestMediaToLiveDraft() {
+  if (_liveGuestSyncBusy || !currentUser || !navigator.onLine || !liveDraft || !liveDraft.active || !liveDraft.liveShareId) return;
+  _liveGuestSyncBusy = true;
+  try {
+    const gm = await fetchGuestMedia(currentUser.id, liveDraft.liveShareId);
+    const before = countHoleMedia(liveDraft);
+    mergeLiveMedia(liveDraft, gm);
+    if (countHoleMedia(liveDraft) > before) {
+      saveLiveDraft();
+      render();
+      scheduleLiveSharePush();
+      toast("📷 동반자가 올린 사진·동영상이 내 스코어북에도 저장됐어요!");
+    }
+  } catch(_) {}
+  _liveGuestSyncBusy = false;
+}
+let _recentGuestSynced = false;
+async function syncRecentGuestMedia() {
+  if (_recentGuestSynced || !currentUser || !navigator.onLine || !Array.isArray(rounds) || !rounds.length) return;
+  _recentGuestSynced = true;
+  const targets = rounds.filter(r => !r.demo).slice(0, 8);
+  for (const r of targets) {
+    await syncGuestMediaToRound(r);
+  }
+}
 async function fetchGuestMedia(uid, sid) {
   if (!uid || !sid) return { holePhotos: {}, holeVideos: {} };
   try {
@@ -5269,6 +5333,7 @@ document.addEventListener("click", async e=>{
     if(liveDraft && liveDraft.active && liveDraft.editingId !== r.id){
       if(!confirm("진행 중인 라운드 입력이 있어요. 지우고 이 라운드를 수정할까요?")) return;
     }
+    await syncGuestMediaToRound(r);
     const par = Array.isArray(r.par) && r.par.length===18 ? r.par.slice() : DEFAULT_PAR.slice();
     const players = (r.players || []).map(p => p.name);
     const scores = {};
@@ -5282,6 +5347,8 @@ document.addEventListener("click", async e=>{
     liveDraft = {
       active: true,
       editingId: r.id,
+      liveShareId: r.liveShareId || r.id,
+      livePin: r.livePin || "",
       date: r.date || nowKst().slice(0,10),
       teeTime: r.teeTime || "",
       course: r.course || "",
@@ -5330,7 +5397,7 @@ document.addEventListener("click", async e=>{
   if(a==="vs-swap"){ const D=vsData(); vsA=D.B; vsB=D.A; render(); }
   if(a==="view-scope"){ viewAll = t.dataset.all==="1"; openRound=null; pendingDelete=null; applyView(); render(); }
   if(a==="open-player"){ openPlayer.set(t.dataset.key, t.dataset.on!=="1"); render(); }
-  if(a==="open"){ openRound = openRound===t.dataset.id ? null : t.dataset.id; render(); }
+  if(a==="open"){ openRound = openRound===t.dataset.id ? null : t.dataset.id; render(); if(openRound){ const rr=rounds.find(x=>x.id===openRound); if(rr) syncGuestMediaToRound(rr); } }
   if(a==="del"){ pendingDelete=t.dataset.id; render(); }
   if(a==="del-no"){ pendingDelete=null; render(); }
   if(a==="star-only"){ onlyStar = t.dataset.on==="1"; openRound=null; pendingDelete=null; render(); }
@@ -5547,6 +5614,7 @@ document.addEventListener("click", async e=>{
     }
     toast("🔗 공유 링크를 복사했어요! 업로드 중...");
     try {
+      await syncGuestMediaToRound(r);
       const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${encodeURIComponent(uid)}/${encodeURIComponent(r.id)}.json`, {
         method: "POST",
         headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
@@ -5577,12 +5645,16 @@ document.addEventListener("click", async e=>{
     });
     if(!players.length){ toast("플레이어를 1명 이상 넣어 주세요"); return; }
     const holePhotos = (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? JSON.parse(JSON.stringify(liveDraft.holePhotos)) : {}; const holeVideos = (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? JSON.parse(JSON.stringify(liveDraft.holeVideos)) : {};
-    if(liveDraft.liveShareId){
-      const gm = await fetchGuestMedia(currentUser.id, liveDraft.liveShareId);
-      const tmp = mergeLiveMedia({ holePhotos, holeVideos }, gm);
+    const syncIds = [...new Set([liveDraft.liveShareId, orig?.liveShareId, orig?.id].filter(Boolean))];
+    if(syncIds.length){
+      const gms = await Promise.all(syncIds.map(sid => fetchGuestMedia(currentUser.id, sid)));
+      const tmp = { holePhotos, holeVideos };
+      for(const gm of gms) mergeLiveMedia(tmp, gm);
       Object.assign(holePhotos, tmp.holePhotos);
       Object.assign(holeVideos, tmp.holeVideos);
     }
+    const savedPin = String(liveDraft.livePin || orig?.livePin || "").trim();
+    const savedShareId = liveDraft.liveShareId || orig?.liveShareId || null;
     const r = orig ? {
       ...orig,
       date,
@@ -5591,7 +5663,9 @@ document.addEventListener("click", async e=>{
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
       par,
       players,
-      holePhotos
+      holePhotos,
+      livePin: savedPin,
+      liveShareId: savedShareId
     } : {
       id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
       date,
@@ -5601,6 +5675,8 @@ document.addEventListener("click", async e=>{
       photos: [],
       videos: [],
       holePhotos,
+      livePin: savedPin,
+      liveShareId: savedShareId,
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
       par,
       players,
@@ -6016,6 +6092,8 @@ render();
       localLoad();
       render();
       await loadCloudRounds();
+      setTimeout(() => { syncRecentGuestMedia(); syncGuestMediaToLiveDraft(); }, 600);
+      setInterval(() => { if (liveDraft && liveDraft.active && liveDraft.liveShareId) syncGuestMediaToLiveDraft(); }, 5000);
     } else {
       rounds = [];
       authModalOpen = true;
