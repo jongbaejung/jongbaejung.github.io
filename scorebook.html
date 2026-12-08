@@ -2833,12 +2833,13 @@ function feeText(){
     +inRange.map(r=>`${dotDate(r.date)} ${r.course||""} — ${+r.greenFee>0?won(r.greenFee):"미입력"}`).join("\n")+"\n"+SIGN;
 }
 /* ---------- 스코어카드 이미지 캡처 & 캔버스 렌더러 ---------- */
-function drawHeartPath(ctx, cx, cy, size){
-  const topY = cy - size * 0.32;
+function drawHeartPath(ctx, cx, cy, s){
   ctx.beginPath();
-  ctx.moveTo(cx, cy + size * 0.58);
-  ctx.bezierCurveTo(cx - size * 0.98, cy + size * 0.04, cx - size * 0.95, topY - size * 0.52, cx, topY + size * 0.06);
-  ctx.bezierCurveTo(cx + size * 0.95, topY - size * 0.52, cx + size * 0.98, cy + size * 0.04, cx, cy + size * 0.58);
+  ctx.moveTo(cx, cy - s * 0.38);
+  ctx.bezierCurveTo(cx - s * 0.14, cy - s * 0.88, cx - s * 1.08, cy - s * 0.78, cx - s * 1.08, cy - s * 0.12);
+  ctx.bezierCurveTo(cx - s * 1.08, cy + s * 0.36, cx - s * 0.46, cy + s * 0.56, cx, cy + s * 0.80);
+  ctx.bezierCurveTo(cx + s * 0.46, cy + s * 0.56, cx + s * 1.08, cy + s * 0.36, cx + s * 1.08, cy - s * 0.12);
+  ctx.bezierCurveTo(cx + s * 1.08, cy - s * 0.78, cx + s * 0.14, cy - s * 0.88, cx, cy - s * 0.38);
   ctx.closePath();
 }
 
@@ -2850,24 +2851,35 @@ function drawScoreCell(ctx, cx, cy, val, diff){
     return;
   }
   if(diff <= -2){ // 이글 이상 (빨간 이중 하트)
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     ctx.fillStyle = "#fff1f2";
-    drawHeartPath(ctx, cx, cy, 17);
+    drawHeartPath(ctx, cx, cy, 14.5);
     ctx.fill();
     ctx.strokeStyle = "#dc2626";
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2.0;
     ctx.stroke();
-    drawHeartPath(ctx, cx, cy, 13.5);
+    drawHeartPath(ctx, cx, cy, 11);
+    ctx.lineWidth = 1.4;
     ctx.stroke();
+    ctx.restore();
     ctx.fillStyle = "#b91c1c";
-    ctx.font = "bold 12px 'Pretendard', -apple-system, sans-serif";
+    ctx.font = "bold 11.5px 'Pretendard', -apple-system, sans-serif";
     ctx.fillText(String(val), cx, cy + 4);
-  } else if(diff === -1){ // 버디 (빨간 단선 하트)
+  } else if(diff === -1){ // 버디 (진하고 동글한 빨간 하트)
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.fillStyle = "#fff5f5";
+    drawHeartPath(ctx, cx, cy, 13.5);
+    ctx.fill();
     ctx.strokeStyle = "#dc2626";
-    ctx.lineWidth = 1.6;
-    drawHeartPath(ctx, cx, cy, 16);
+    ctx.lineWidth = 2.0;
     ctx.stroke();
+    ctx.restore();
     ctx.fillStyle = "#111827";
-    ctx.font = "600 12.5px 'Pretendard', -apple-system, sans-serif";
+    ctx.font = "700 12px 'Pretendard', -apple-system, sans-serif";
     ctx.fillText(String(val), cx, cy + 4);
   } else if(diff === 0){ // 파
     ctx.fillStyle = "#111827";
