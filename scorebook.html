@@ -1584,7 +1584,7 @@ function viewLiveInput() {
   return `<div class="card live-card">
     <div class="live-topbar">
       <div>
-        <h2 style="margin:0;font-size:22px">⛳ ${esc(liveDraft.course || "플레이 중 스코어 입력")}</h2>
+        <h2 style="margin:0;font-size:22px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
         <div class="label" style="text-transform:none">${esc(liveDraft.date)} · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력</div>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
@@ -1630,8 +1630,8 @@ function viewLiveInput() {
     ${tableHtml}
 
     <div class="live-actions">
-      <button class="btn primary" data-act="live-save">${all18Done ? "💾 18홀 저장하기" : "💾 저장하기"}</button>
-      <button class="btn" data-act="live-cancel" style="flex:0 1 100px">🗑️ 취소</button>
+      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? "💾 18홀 저장하기" : "💾 저장하기")}</button>
+      <button class="btn" data-act="live-cancel" style="flex:0 1 110px">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 취소"}</button>
     </div>
   </div>`;
 }
@@ -4909,10 +4909,42 @@ document.addEventListener("click", async e=>{
       toast("수정 내용과 새로운 라운드 이야기를 저장했어요");
     }
     catch(err){ t.disabled=false; toast("바꾸지 못했어요. 잠시 후 다시 해 주세요"); } }
-  if(a==="score-edit"){ const r=rounds.find(x=>x.id===t.dataset.id); if(!r) return;
-    editScore=r.id;
-    editDraft={par:Array.isArray(r.par)?r.par.slice():null, rows:r.players.map(p=>Array.isArray(p.holes)&&Array.isArray(r.par)?{holes:H18(p.holes)}:{total:p.total?String(p.total):""})};
-    render(); }
+  if(a==="score-edit"){
+    const r=rounds.find(x=>x.id===t.dataset.id); if(!r) return;
+    if(liveDraft && liveDraft.active && liveDraft.editingId !== r.id){
+      if(!confirm("진행 중인 라운드 입력이 있어요. 지우고 이 라운드를 수정할까요?")) return;
+    }
+    const par = Array.isArray(r.par) && r.par.length===18 ? r.par.slice() : DEFAULT_PAR.slice();
+    const players = (r.players || []).map(p => p.name);
+    const scores = {};
+    (r.players || []).forEach(p => {
+      const hs = Array.isArray(p.holes) ? H18(p.holes) : [];
+      scores[p.name] = Array.from({length:18}, (_, i) => {
+        const v = hs[i];
+        return (v && v > 0) ? String(v - (par[i] || 4)) : "";
+      });
+    });
+    liveDraft = {
+      active: true,
+      editingId: r.id,
+      date: r.date || nowKst().slice(0,10),
+      teeTime: r.teeTime || "",
+      course: r.course || "",
+      greenFee: r.greenFee || null,
+      par,
+      players,
+      scores,
+      hole: 0,
+      showSetup: false,
+      showTable: false
+    };
+    editScore = null; editDraft = null;
+    tab = "input";
+    saveLiveDraft();
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
   if(a==="score-cancel"){ editScore=null; editDraft=null; render(); }
   if(a==="score-save"){ const id=t.dataset.id, r=rounds.find(x=>x.id===id), d=editDraft; if(!r||!d||editScore!==id) return;
     if(d.rows.length!==r.players.length){ editScore=null; editDraft=null; render(); toast("기록이 바뀌었어요. 다시 열어서 고쳐 주세요"); return; }
@@ -5040,9 +5072,13 @@ document.addEventListener("click", async e=>{
     return;
   }
   if(a==="live-cancel"){
-    if(confirm("진행 중인 라운드 입력을 취소할까요?")){
+    const wasEdit = !!liveDraft?.editingId;
+    if(confirm(wasEdit ? "라운드 수정을 취소할까요?" : "진행 중인 라운드 입력을 취소할까요?")){
       liveDraft = { active: false };
-      saveLiveDraft(); render(); toast("입력을 취소했어요");
+      saveLiveDraft();
+      if(wasEdit) tab = "rounds";
+      render();
+      toast(wasEdit ? "수정을 취소했어요" : "입력을 취소했어요");
     }
     return;
   }
@@ -5051,7 +5087,10 @@ document.addEventListener("click", async e=>{
     const course = String(liveDraft.course || "").trim() || "골프장 미입력";
     const date = /^\d{4}-\d{2}-\d{2}$/.test(liveDraft.date||"") ? liveDraft.date : nowKst().slice(0,10);
     const par = Array.isArray(liveDraft.par) && liveDraft.par.length===18 ? liveDraft.par.slice() : DEFAULT_PAR.slice();
+    const orig = liveDraft.editingId ? rounds.find(x => x.id === liveDraft.editingId) : null;
+    const origMap = new Map((orig?.players || []).map(p => [p.name, p]));
     const players = (liveDraft.players || []).map(n => {
+      const prevP = origMap.get(n) || {};
       const sc = (liveDraft.scores && liveDraft.scores[n]) || [];
       const holes = [];
       for(let i=0;i<18;i++){
@@ -5059,10 +5098,18 @@ document.addEventListener("click", async e=>{
         const ov = (v === "" || v === undefined || v === null || isNaN(v)) ? 0 : Number(v);
         holes.push((par[i]||4) + ov);
       }
-      return { name: n, holes, total: sum(holes) };
+      return { ...prevP, name: n, holes, total: sum(holes) };
     });
     if(!players.length){ toast("플레이어를 1명 이상 넣어 주세요"); return; }
-    const r = {
+    const r = orig ? {
+      ...orig,
+      date,
+      teeTime: liveDraft.teeTime || null,
+      course: normCourse(course),
+      greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
+      par,
+      players
+    } : {
       id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
       date,
       teeTime: liveDraft.teeTime || null,
@@ -5078,11 +5125,13 @@ document.addEventListener("click", async e=>{
     r.story = generateSmartStory(r, rounds);
     t.disabled = true;
     await saveRound(r);
+    const wasEdit = !!orig;
     liveDraft = { active: false };
     saveLiveDraft();
     tab = "rounds";
+    if(wasEdit) openRound = r.id;
     render();
-    if(navigator.onLine) toast("라운드를 저장했어요!");
+    if(navigator.onLine) toast(wasEdit ? "수정 내용을 저장했어요!" : "라운드를 저장했어요!");
     return;
   }
 });
