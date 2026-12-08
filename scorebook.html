@@ -436,6 +436,9 @@ let liveViewerTimer = null;
 let liveViewerBusy = false;
 let liveViewerLastSig = "";
 let liveViewerLastAt = 0;
+let liveGuestUploading = false;
+let liveGuestUploadMsg = "";
+let liveGuestUploadErr = "";
 
 let grpSelectedKey = (isGroupViewer && shareGroup !== "all") ? shareGroup : "";
 let grpSubTab = "board";
@@ -977,28 +980,54 @@ let bulkAsGroup = false;
 let bulkGroupName = "";
 const photoUrl = id => (String(id).startsWith("data:") || String(id).startsWith("http")) ? id : "/_blob/" + id;
 const videoUrl = v => typeof v === "string" ? v : (v && v.url ? v.url : "");
-async function uploadVideoToCloud(file, roundId) {
+async function uploadVideoToCloud(file, roundId, onProgress) {
   if (!file) throw new Error("파일이 없습니다.");
-  if (file.size > 50 * 1024 * 1024) throw new Error("동영상은 50MB 이하만 올릴 수 있어요.");
+  if (file.size > 50 * 1024 * 1024) {
+    const mb = (file.size / (1024 * 1024)).toFixed(1);
+    throw new Error(`동영상이 50MB를 넘어요 (${mb}MB). 짧게 찍거나 화질을 낮춰 주세요.`);
+  }
   const rawName = file.name || "video.mp4";
   const extMatch = /\.([a-zA-Z0-9]+)$/.exec(rawName);
   const ext = (extMatch ? extMatch[1] : "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
   const uid = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? currentUser.id : "guest";
   const rid = String(roundId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
   const path = `${uid}/${rid}/${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`;
-  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/${path}`, {
-    method: "POST",
-    headers: {
-      "apikey": SUPABASE_KEY,
-      "Authorization": "Bearer " + SUPABASE_KEY,
-      "Content-Type": file.type || "video/mp4",
-      "x-upsert": "true"
-    },
-    body: file
-  });
-  if (!res.ok) {
-    const msg = await res.text().catch(()=>"");
-    throw new Error("업로드 실패 (" + res.status + ") " + msg);
+  const url = `${SUPABASE_URL}/storage/v1/object/round-media/${path}`;
+  if (typeof onProgress === "function" && typeof XMLHttpRequest !== "undefined") {
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      xhr.setRequestHeader("apikey", SUPABASE_KEY);
+      xhr.setRequestHeader("Authorization", "Bearer " + SUPABASE_KEY);
+      xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
+      xhr.setRequestHeader("x-upsert", "true");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) onProgress(Math.round((ev.loaded / ev.total) * 100));
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve();
+        else reject(new Error("업로드 실패 (" + xhr.status + ") " + (xhr.responseText || "")));
+      };
+      xhr.onerror = () => reject(new Error("네트워크 오류로 업로드하지 못했어요."));
+      xhr.ontimeout = () => reject(new Error("업로드 시간이 초과되었어요."));
+      xhr.timeout = 120000;
+      xhr.send(file);
+    });
+  } else {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY,
+        "Content-Type": file.type || "video/mp4",
+        "x-upsert": "true"
+      },
+      body: file
+    });
+    if (!res.ok) {
+      const msg = await res.text().catch(()=>"");
+      throw new Error("업로드 실패 (" + res.status + ") " + msg);
+    }
   }
   return {
     url: `${SUPABASE_URL}/storage/v1/object/public/round-media/${path}`,
@@ -1571,7 +1600,7 @@ async function deleteLiveShareFromCloud(sid) {
 }
 
 async function loadLiveViewerRound(force) {
-  if (!isLiveViewer || liveViewerBusy) return;
+  if (!isLiveViewer || liveViewerBusy || liveGuestUploading) return;
   liveViewerBusy = true;
   try {
     let foundItem = null;
@@ -1639,6 +1668,31 @@ function updateLiveViewerPreview() {
   } catch(_) {}
 }
 
+function ensureGuestMediaInputs() {
+  if (typeof document === "undefined" || document.getElementById("lv-guest-inputs-root")) return;
+  const wrap = document.createElement("div");
+  wrap.id = "lv-guest-inputs-root";
+  wrap.style.cssText = "position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;";
+  wrap.innerHTML = [
+    `<input id="lv-guest-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
+    `<input id="lv-guest-file" class="cam-input" type="file" accept="image/*" multiple>`,
+    `<input id="lv-guest-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
+    `<input id="lv-guest-vid-file" class="cam-input" type="file" accept="video/*" multiple>`
+  ].join("");
+  document.body.appendChild(wrap);
+}
+function setGuestUploadStatus(msg, isErr) {
+  liveGuestUploadMsg = isErr ? "" : (msg || "");
+  liveGuestUploadErr = isErr ? (msg || "") : "";
+  const el = document.getElementById("lv-guest-upload-status");
+  if (!el) return;
+  if (!msg) { el.style.display = "none"; el.textContent = ""; return; }
+  el.style.display = "block";
+  el.style.color = isErr ? "#b91c1c" : "#1d4ed8";
+  el.style.background = isErr ? "#fef2f2" : "#eff6ff";
+  el.style.borderColor = isErr ? "#fecaca" : "#bfdbfe";
+  el.textContent = msg;
+}
 function viewLiveViewer() {
   const updStr = liveViewerLastAt
     ? new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
@@ -1676,12 +1730,14 @@ function viewLiveViewer() {
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <label for="lv-guest-cam" class="btn small" style="cursor:pointer;background:#fef2f2;border-color:#fca5a5;color:#b91c1c;font-weight:700">📷 사진 찍기</label><input id="lv-guest-cam" class="cam-input" type="file" accept="image/*" capture="environment">
-            <label for="lv-guest-file" class="btn small" style="cursor:pointer">🖼️ 앨범</label><input id="lv-guest-file" class="cam-input" type="file" accept="image/*" multiple>
-            <label for="lv-guest-vid-cam" class="btn small" style="cursor:pointer;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700">🎥 동영상 찍기</label><input id="lv-guest-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">
-            <label for="lv-guest-vid-file" class="btn small" style="cursor:pointer">🎬 동영상 올리기</label><input id="lv-guest-vid-file" class="cam-input" type="file" accept="video/*" multiple>
+            <label for="lv-guest-cam" class="btn small" style="cursor:pointer;background:#fef2f2;border-color:#fca5a5;color:#b91c1c;font-weight:700">📷 사진 찍기</label>
+            <label for="lv-guest-file" class="btn small" style="cursor:pointer">🖼️ 앨범</label>
+            <label for="lv-guest-vid-cam" class="btn small" style="cursor:pointer;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700">🎥 동영상 찍기</label>
+            <label for="lv-guest-vid-file" class="btn small" style="cursor:pointer">🎬 동영상 올리기</label>
           </div>
+          <div id="lv-guest-upload-status" style="display:${(liveGuestUploadMsg||liveGuestUploadErr)?"block":"none"};margin-top:8px;padding:7px 10px;border-radius:8px;border:1px solid ${liveGuestUploadErr?"#fecaca":"#bfdbfe"};background:${liveGuestUploadErr?"#fef2f2":"#eff6ff"};color:${liveGuestUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveGuestUploadErr || liveGuestUploadMsg)}</div>
         </div>`);
+  ensureGuestMediaInputs();
   const isSavedRound = !!(liveViewerRound && liveViewerRound._savedRound);
   return `<div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -5778,6 +5834,8 @@ document.addEventListener("change", async e=>{
     const h = Math.max(0, Math.min(17, Number(liveViewerHole)||0));
     const fs = [...e.target.files].slice(0, 6);
     e.target.value = "";
+    liveGuestUploading = true;
+    setGuestUploadStatus(`⏳ ${h+1}번 홀 사진 올리는 중...`, false);
     toast(`${h+1}번 홀 사진 올리는 중... 📷`);
     try {
       if(!liveGuestMedia.holePhotos) liveGuestMedia.holePhotos = {};
@@ -5788,12 +5846,19 @@ document.addEventListener("change", async e=>{
         if(dataUrl){ liveGuestMedia.holePhotos[h].push(dataUrl); added++; }
       }
       if(added){
-        await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+        const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+        if(!ok) throw new Error("서버 저장에 실패했어요. 다시 시도해 주세요.");
         if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+        setGuestUploadStatus("", false);
         render();
         toast(`${h+1}번 홀 사진 ${added}장을 올렸어요! 📷`);
       }
-    } catch(err) { toast("사진을 올리지 못했어요."); }
+    } catch(err) {
+      setGuestUploadStatus(err.message || "사진을 올리지 못했어요.", true);
+      toast(err.message || "사진을 올리지 못했어요.");
+    } finally {
+      liveGuestUploading = false;
+    }
     return;
   }
   if((e.target.id==="lv-guest-vid-cam" || e.target.id==="lv-guest-vid-file") && e.target.files?.length){
@@ -5801,14 +5866,20 @@ document.addEventListener("change", async e=>{
     const h = Math.max(0, Math.min(17, Number(liveViewerHole)||0));
     const fs = [...e.target.files].slice(0, 5);
     e.target.value = "";
+    liveGuestUploading = true;
+    setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중...`, false);
     toast(`${h+1}번 홀 동영상 올리는 중... 🎬`);
     try {
       if(!liveGuestMedia.holeVideos) liveGuestMedia.holeVideos = {};
       if(!Array.isArray(liveGuestMedia.holeVideos[h])) liveGuestMedia.holeVideos[h] = [];
       let added = 0;
-      for(const f of fs){
+      for(let fi=0; fi<fs.length; fi++){
+        const f = fs[fi];
+        const mb = (f.size / (1024 * 1024)).toFixed(1);
         try {
-          const uploaded = await uploadVideoToCloud(f, liveId);
+          const uploaded = await uploadVideoToCloud(f, liveId, (pct) => {
+            setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... ${pct}% (${mb}MB)`, false);
+          });
           if(uploaded){ liveGuestMedia.holeVideos[h].push(uploaded); added++; }
         } catch(upErr) {
           if(f.size <= 1500000){
@@ -5818,12 +5889,20 @@ document.addEventListener("change", async e=>{
         }
       }
       if(added){
-        await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+        setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 저장 마무리 중...`, false);
+        const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+        if(!ok) throw new Error("동영상 목록 저장에 실패했어요. 다시 시도해 주세요.");
         if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+        setGuestUploadStatus("", false);
         render();
         toast(`${h+1}번 홀 동영상 ${added}편을 올렸어요! 🎬`);
       }
-    } catch(err) { toast(err.message || "동영상을 올리지 못했어요."); }
+    } catch(err) {
+      setGuestUploadStatus(err.message || "동영상을 올리지 못했어요.", true);
+      toast(err.message || "동영상을 올리지 못했어요.");
+    } finally {
+      liveGuestUploading = false;
+    }
     return;
   }
   if(e.target.id==="lv-viewer-hole-sel"){ liveViewerHole = Math.max(0, Math.min(17, Number(e.target.value)||0)); return; }
