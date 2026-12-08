@@ -1528,7 +1528,7 @@ function viewLiveViewer() {
     <div style="border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:12px">
       <img id="live-viewer-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
     </div>
-    <button class="btn primary" data-act="live-viewer-download" style="width:100%;min-height:46px;justify-content:center">💾 스코어카드 이미지 저장</button>
+    <button class="btn primary" data-act="live-viewer-download" style="width:100%;min-height:46px;justify-content:center">💾 스코어카드 이미지 저장</button> ${roundPhotos(liveViewerRound)}
   </div>`;
 }
 
@@ -3105,7 +3105,7 @@ function liveDraftAsRound(){
   return {
     date: liveDraft.date || nowKst().slice(0, 10),
     teeTime: liveDraft.teeTime || "",
-    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드",
+    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {},
     par,
     players,
     memo: "",
