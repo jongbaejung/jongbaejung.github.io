@@ -155,6 +155,10 @@ textarea.inp{min-height:74px;resize:vertical}
   let liveGuestUploadErr = "";
   let hostUploadMsg = "";
   let hostUploadErr = "";
+  let galleryItems = [];
+  let galleryIdx = 0;
+  let galleryAuto = false;
+  let galleryTimer = null;
 
   const esc = s => String(s == null ? "" : s)
     .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -732,6 +736,88 @@ textarea.inp{min-height:74px;resize:vertical}
     el.textContent = msg;
   }
 
+  function stopGalleryAuto() {
+    galleryAuto = false;
+    clearTimeout(galleryTimer);
+    galleryTimer = null;
+  }
+  function closeMediaModal() {
+    stopGalleryAuto();
+    const box = document.getElementById("modal-box");
+    if (box) box.innerHTML = "";
+  }
+  function collectGalleryItems() {
+    let srcTrip = null;
+    if (isLiveViewer) srcTrip = liveViewerTrip;
+    else if (tab === "list") srcTrip = trips.find(x => x.id === openedTripId);
+    else srcTrip = liveDraft;
+    const list = [];
+    (srcTrip?.spots || []).forEach((sp, si) => {
+      const lbl = `#${si+1} ${sp.title || ("장면 " + (si+1))}`;
+      (sp.photos || []).forEach(p => { if (p) list.push({ type: "photo", src: p, label: lbl }); });
+      (sp.videos || []).forEach(v => {
+        const u = typeof v === "string" ? v : (v?.url || "");
+        if (u) list.push({ type: "video", src: u, label: lbl });
+      });
+    });
+    return list;
+  }
+  function renderMediaModal() {
+    const box = document.getElementById("modal-box");
+    if (!box || !galleryItems.length) return;
+    clearTimeout(galleryTimer);
+    galleryIdx = ((galleryIdx % galleryItems.length) + galleryItems.length) % galleryItems.length;
+    const cur = galleryItems[galleryIdx];
+    const multi = galleryItems.length > 1;
+    box.innerHTML = `
+      <div class="modal-bg" id="tr-modal-bg" style="flex-direction:column;gap:10px;padding:12px">
+        <div style="width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff">
+          <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${galleryIdx+1} / ${galleryItems.length} · ${esc(cur.label)}</div>
+          <div style="display:flex;gap:6px;flex-shrink:0">
+            ${multi ? `<button class="btn small" data-act="gal-auto" style="background:${galleryAuto?"#16a34a":"rgba(255,255,255,.16)"};color:#fff;border-color:rgba(255,255,255,.35)">${galleryAuto?"⏸ 연속 중":"▶ 연속보기"}</button>` : ""}
+            <button class="btn small" data-act="gal-close" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">✕ 닫기</button>
+          </div>
+        </div>
+        <div id="tr-modal-stage" style="position:relative;width:100%;max-width:760px;flex:1;display:flex;align-items:center;justify-content:center;min-height:0">
+          ${multi ? `<button class="btn" data-act="gal-prev" aria-label="이전" style="position:absolute;left:6px;z-index:5;width:40px;height:48px;padding:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:18px">◀</button>` : ""}
+          ${cur.type === "photo"
+            ? `<img src="${esc(cur.src)}" style="max-width:100%;max-height:78dvh;object-fit:contain;border-radius:10px">`
+            : `<video id="tr-modal-vid" src="${esc(cur.src)}" controls autoplay playsinline style="max-width:100%;max-height:78dvh;border-radius:10px"></video>`}
+          ${multi ? `<button class="btn" data-act="gal-next" aria-label="다음" style="position:absolute;right:6px;z-index:5;width:40px;height:48px;padding:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:18px">▶</button>` : ""}
+        </div>
+      </div>`;
+    const bg = document.getElementById("tr-modal-bg");
+    if (bg) {
+      bg.onclick = (ev) => { if (ev.target === bg || ev.target.id === "tr-modal-stage") closeMediaModal(); };
+      let sx = 0, sy = 0;
+      bg.ontouchstart = (ev) => { if (ev.touches?.[0]) { sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; } };
+      bg.ontouchend = (ev) => {
+        if (!multi || !ev.changedTouches?.[0]) return;
+        const dx = ev.changedTouches[0].clientX - sx;
+        const dy = ev.changedTouches[0].clientY - sy;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+          galleryIdx += (dx < 0 ? 1 : -1);
+          renderMediaModal();
+        }
+      };
+    }
+    if (galleryAuto && multi) {
+      if (cur.type === "photo") {
+        galleryTimer = setTimeout(() => { if (galleryAuto) { galleryIdx++; renderMediaModal(); } }, 3000);
+      } else {
+        const vEl = document.getElementById("tr-modal-vid");
+        if (vEl) vEl.onended = () => { if (galleryAuto) { galleryIdx++; renderMediaModal(); } };
+      }
+    }
+  }
+  function openMediaGallery(src, type) {
+    galleryItems = collectGalleryItems();
+    if (!galleryItems.length) galleryItems = [{ type, src, label: "" }];
+    const idx = galleryItems.findIndex(x => x.src === src && x.type === type);
+    galleryIdx = idx >= 0 ? idx : 0;
+    galleryAuto = false;
+    renderMediaModal();
+  }
   async function copyOrShare(url, title) {
     try { if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url); } catch(_) {}
     if (navigator.share) {
@@ -746,11 +832,20 @@ textarea.inp{min-height:74px;resize:vertical}
     const a = t.dataset.act;
 
     if (a === "open-photo") {
-      document.getElementById("modal-box").innerHTML = `<div class="modal-bg" onclick="this.remove()"><img src="${esc(t.dataset.src)}"></div>`;
+      openMediaGallery(t.dataset.src, "photo");
       return;
     }
     if (a === "open-video") {
-      document.getElementById("modal-box").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)this.remove()"><video src="${esc(t.dataset.src)}" controls autoplay playsinline></video></div>`;
+      openMediaGallery(t.dataset.src, "video");
+      return;
+    }
+    if (a === "gal-prev") { galleryIdx--; renderMediaModal(); return; }
+    if (a === "gal-next") { galleryIdx++; renderMediaModal(); return; }
+    if (a === "gal-close") { closeMediaModal(); return; }
+    if (a === "gal-auto") {
+      galleryAuto = !galleryAuto;
+      renderMediaModal();
+      toast(galleryAuto ? "연속보기를 시작해요! ▶" : "연속보기를 멈췄어요.");
       return;
     }
     if (a === "do-login") {
