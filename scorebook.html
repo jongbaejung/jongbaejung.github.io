@@ -2834,7 +2834,7 @@ function feeText(){
 }
 /* ---------- 스코어카드 이미지 캡처 & 캔버스 렌더러 ---------- */
 function drawScoreCell(ctx, cx, cy, val, diff){
-  if(!val){
+  if(val === null || val === undefined || val === "" || val === "-"){
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "500 12px 'Pretendard', -apple-system, sans-serif";
     ctx.fillText("-", cx, cy + 4);
