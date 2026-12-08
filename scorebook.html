@@ -3106,7 +3106,6 @@ function renderScorecardToCanvas(r){
   
   // 랭킹 바 요약
   curY += 12;
-  const sortedPlayers = r.players.map(p => ({ n: p.name, t: playerTotal(p) })).filter(x => x.t > 0).sort((a,b) => a.t - b.t);
   if (sortedPlayers.length) {
     ctx.fillStyle = "#f8fafc";
     ctx.fillRect(startX, curY, tableW, 38);
