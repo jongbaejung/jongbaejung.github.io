@@ -359,29 +359,28 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .live-par-chip{min-height:38px;padding:6px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
 .live-par-chip.on{background:var(--green);color:#fff;border-color:var(--green)}
 .live-allpar-btn{min-height:38px;padding:6px 12px;border-radius:8px;border:1.5px solid #22c55e;background:#f0fdf4;color:#166534;font-weight:800;font-size:13px;cursor:pointer}
-.live-player{border:1.5px solid var(--line);border-radius:12px;padding:12px;background:var(--paper);display:flex;flex-direction:column;gap:10px}
+.live-player{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper);display:flex;flex-direction:column;gap:8px}
 .live-player-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.live-pname{font-size:19px;font-weight:800;color:var(--ink)}
+.live-pname{font-size:18px;font-weight:800;color:var(--ink)}
 .live-pstat{font-size:13px;color:var(--muted);font-family:var(--num);font-weight:600}
-.live-pcur{font-family:var(--num);font-size:20px;font-weight:800;padding:4px 10px;border-radius:8px;background:var(--bg);color:var(--ink);white-space:nowrap}
+.live-pcur{font-family:var(--num);font-size:16px;font-weight:800;padding:4px 10px;border-radius:8px;background:var(--bg);color:var(--ink);white-space:nowrap}
 .live-pcur.egl{background:#f3e8ff;color:#7e22ce}
 .live-pcur.brd{background:#fee2e2;color:#b91c1c}
 .live-pcur.par{background:#dcfce7;color:#15803d}
 .live-pcur.bgy{background:#dbeafe;color:#1d4ed8}
 .live-pcur.dbl{background:#e0e7ff;color:#1e3a8a}
-.live-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
-.live-sbtn{min-height:52px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:6px 4px;font-family:var(--num)}
-.live-sbtn b{font-size:19px;font-weight:800}
+.live-btns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.live-sbtn{min-height:54px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:4px 2px;font-family:var(--num)}
+.live-sbtn b{font-size:20px;font-weight:800}
 .live-sbtn small{font-size:11px;font-weight:600;opacity:.82;margin-top:2px}
 .live-sbtn.par-btn{border-color:#86efac;background:#f0fdf4;color:#166534}
-.live-sbtn.on{border-width:2.5px;transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.live-sbtn.on{border-width:2.5px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .live-sbtn.on.egl{background:#8a2b9e;border-color:#6b21a8;color:#fff}
 .live-sbtn.on.brd{background:#d8412f;border-color:#b91c1c;color:#fff}
 .live-sbtn.on.par{background:#1f5a3a;border-color:#14532d;color:#fff}
 .live-sbtn.on.bgy{background:#2563eb;border-color:#1d4ed8;color:#fff}
 .live-sbtn.on.dbl{background:#1e3a8a;border-color:#172554;color:#fff}
-.live-pm-wrap{display:flex;gap:6px}
-.live-pm{flex:1;min-height:52px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px;font-weight:800;cursor:pointer}
+.live-par-pill{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:3px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.16);color:#fff;font-size:13px;font-weight:700;cursor:pointer}
 .live-rank-bar{display:flex;flex-wrap:wrap;gap:8px}
 .live-rank-chip{flex:1 1 110px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700}
 .live-rank-chip b{font-family:var(--num);font-size:16px}
@@ -1518,16 +1517,6 @@ function viewLiveInput() {
     </button>`;
   };
 
-  const quickOpts = [
-    { v: -2, lbl: "이글", cls: "egl" },
-    { v: -1, lbl: "버디", cls: "brd" },
-    { v: 0, lbl: "파", cls: "par" },
-    { v: 1, lbl: "보기", cls: "bgy" },
-    { v: 2, lbl: "더블", cls: "dbl" },
-    { v: 3, lbl: "트리플", cls: "dbl" },
-    { v: 4, lbl: "양파", cls: "dbl" }
-  ];
-
   const playerCards = players.map((n) => {
     const sc = (liveDraft.scores && liveDraft.scores[n]) || [];
     const curVal = sc[h];
@@ -1536,29 +1525,23 @@ function viewLiveInput() {
     const sumInfo = livePlayerSummary(n);
     const sumStr = sumInfo.played
       ? `${sumInfo.played}홀 · ${sumInfo.plusSum === 0 ? "E" : (sumInfo.plusSum > 0 ? `+${sumInfo.plusSum}` : sumInfo.plusSum)} (${sumInfo.grossSum}타)`
-      : "기록 시작 전";
+      : "입력 전";
     const curCls = has ? liveScoreCls(numVal) : "";
 
     return `<div class="live-player">
       <div class="live-player-head">
         <div>
-          <div class="live-pname">${esc(n)}</div>
-          <div class="live-pstat">${sumStr}</div>
+          <span class="live-pname">${esc(n)}</span>
+          <span class="live-pstat" style="margin-left:8px">${sumStr}</span>
         </div>
         <div class="live-pcur ${curCls}">${liveScoreLabel(curVal, curPar)}</div>
       </div>
       <div class="live-btns">
-        ${quickOpts.map(o => {
-          const isOn = has && numVal === o.v;
-          const vTxt = o.v > 0 ? `+${o.v}` : `${o.v}`;
-          return `<button class="live-sbtn${o.v===0?" par-btn":""}${isOn?" on "+o.cls:""}" data-act="live-set" data-n="${esc(n)}" data-v="${o.v}">
-            <b>${vTxt}</b><small>${o.lbl}</small>
-          </button>`;
-        }).join("")}
-        <div class="live-pm-wrap">
-          <button class="live-pm" data-act="live-step" data-n="${esc(n)}" data-d="-1" aria-label="${esc(n)} 한 타 줄이기">−</button>
-          <button class="live-pm" data-act="live-step" data-n="${esc(n)}" data-d="1" aria-label="${esc(n)} 한 타 늘리기">+</button>
-        </div>
+        <button class="live-sbtn${has && numVal <= -2 ? " on egl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="-1"><b>−</b><small>${has && numVal <= -2 ? numVal : "감소"}</small></button>
+        <button class="live-sbtn${has && numVal === -1 ? " on brd" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="-1"><b>-1</b><small>버디</small></button>
+        <button class="live-sbtn par-btn${has && numVal === 0 ? " on par" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="0"><b>0</b><small>파</small></button>
+        <button class="live-sbtn${has && numVal === 1 ? " on bgy" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="1"><b>+1</b><small>보기</small></button>
+        <button class="live-sbtn${has && numVal >= 2 ? " on dbl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="1"><b>+</b><small>${has && numVal >= 2 ? `+${numVal}` : "추가"}</small></button>
       </div>
     </div>`;
   }).join("");
@@ -1628,43 +1611,26 @@ function viewLiveInput() {
       <button class="btn primary" data-act="live-toggle-setup" style="min-height:44px;justify-content:center">✓ 설정 완료 · 점수 입력하기</button>
     </div>` : ""}
 
-    <div style="display:flex;flex-direction:column;gap:5px">
-      <div class="live-hole-grid">${[0,1,2,3,4,5,6,7,8].map(holeBtn).join("")}</div>
-      <div class="live-hole-grid">${[9,10,11,12,13,14,15,16,17].map(holeBtn).join("")}</div>
-    </div>
-
     <div class="live-hero">
       <button class="live-nav-btn" data-act="live-hole" data-h="${h-1}" ${h<=0?"disabled":""}>◀ 이전</button>
       <div class="live-hero-mid">
         <div class="hnum">${h+1}번 홀</div>
-        <div class="hpar">PAR ${curPar} · ${h<9?"전반 OUT":"후반 IN"}</div>
+        <button class="live-par-pill" data-act="live-cycle-par">PAR ${curPar} (터치해 변경)</button>
       </div>
       <button class="live-nav-btn" data-act="live-hole" data-h="${h+1}" ${h>=17?"disabled":""}>다음 ▶</button>
     </div>
 
-    <div class="live-par-row">
-      <div class="live-par-chips">
-        <span class="label" style="margin-right:2px">이 홀 파:</span>
-        ${[3,4,5].map(pv=>`<button class="live-par-chip${curPar===pv?" on":""}" data-act="live-par" data-p="${pv}">PAR ${pv}</button>`).join("")}
-      </div>
-      <button class="live-allpar-btn" data-act="live-all-par">⭕ 이 홀 전원 파(0)</button>
-    </div>
-
     ${playerCards}
 
-    <div class="live-rank-bar">
-      ${rankRows.map((r,idx)=>`<div class="live-rank-chip">
-        <span>${idx+1}. ${esc(r.name)}</span>
-        <b>${r.played ? `${r.plusSum===0?"E":(r.plusSum>0?`+${r.plusSum}`:r.plusSum)} (${r.grossSum})` : "-"}</b>
-      </div>`).join("")}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <button class="btn small" data-act="live-toggle-table">${liveDraft.showTable?"▲ 전체 표 접기":"📋 전체 18홀 표 보기"}</button>
+      <button class="btn small" data-act="live-all-par">⭕ 이 홀 전원 파(0)</button>
     </div>
-
-    <button class="btn small" data-act="live-toggle-table" style="align-self:flex-start">${liveDraft.showTable?"▲ 전체 스코어표 접기":"📋 전체 18홀 스코어표 보기"}</button>
     ${tableHtml}
 
     <div class="live-actions">
-      <button class="btn primary" data-act="live-save">${all18Done ? "💾 18홀 라운드 저장하기" : "💾 현재까지 저장하기 (빈 홀 파 처리)"}</button>
-      <button class="btn" data-act="live-cancel" style="flex:0 1 120px">🗑️ 취소</button>
+      <button class="btn primary" data-act="live-save">${all18Done ? "💾 18홀 저장하기" : "💾 저장하기"}</button>
+      <button class="btn" data-act="live-cancel" style="flex:0 1 100px">🗑️ 취소</button>
     </div>
   </div>`;
 }
@@ -5041,6 +5007,13 @@ document.addEventListener("click", async e=>{
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     if(!Array.isArray(liveDraft.par)) liveDraft.par = DEFAULT_PAR.slice();
     liveDraft.par[h] = +t.dataset.p || 4;
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="live-cycle-par"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    if(!Array.isArray(liveDraft.par)) liveDraft.par = DEFAULT_PAR.slice();
+    const cur = liveDraft.par[h] || 4;
+    liveDraft.par[h] = cur === 3 ? 4 : (cur === 4 ? 5 : 3);
     saveLiveDraft(); render(); return;
   }
   if(a==="live-all-par"){
