@@ -428,6 +428,12 @@ const urlParams = new URLSearchParams(location.search);
 const shareUid = urlParams.get("u") || "";
 const shareGroup = urlParams.get("g") || "";
 const isGroupViewer = !!(shareUid && shareGroup);
+const liveUid = urlParams.get("live_uid") || "";
+const liveId = urlParams.get("live_id") || "";
+const isLiveViewer = !!(liveUid && liveId);
+let liveViewerRound = null;
+let liveViewerTimer = null;
+let liveViewerLastAt = 0;
 
 let grpSelectedKey = (isGroupViewer && shareGroup !== "all") ? shareGroup : "";
 let grpSubTab = "board";
@@ -605,8 +611,8 @@ let pwaModalOpen = false;
 let deferredPwaPrompt = null;
 let authMode = "login"; // "login" | "signup"
 
-if (isGroupViewer) {
-  tab = "group";
+if (isGroupViewer || isLiveViewer) {
+  if (isGroupViewer) tab = "group";
   authModalOpen = false;
 } else {
   try {
@@ -639,7 +645,7 @@ async function loadPublicGroupRounds(targetUid) {
         item.date = r.date || item.date;
         item.by = r.user_id;
         return item;
-      });
+      }).filter(x => !x._isLiveDraft);
     }
   } catch (err) {
     console.warn("Public group load failed", err);
@@ -747,7 +753,7 @@ async function loadCloudRounds() {
         item.date = r.date || item.date;
         item.by = r.user_id;
         return item;
-      });
+      }).filter(x => !x._isLiveDraft);
       const pq = getPendingQueue();
       const pendingSaves = pq.filter(x => x.type === "save" && x.round).map(x => x.round);
       const pendingDelIds = new Set(pq.filter(x => x.type === "delete").map(x => x.id));
@@ -1093,7 +1099,7 @@ function mark(score, par){ return relCell(score, par); }
 function markClass(score, par){ if(!score||!par) return ""; const d=score-par;
   return d<=-2?"eagle":d===-1?"birdie":d===1?"bogey":d>=2?"dbl":""; }
 function allRounds(){
-  return rounds;
+  return rounds.filter(r => !r._isLiveDraft);
 }
 function sorted(list){ return list.slice().sort((a,b)=> (b.date||"").localeCompare(a.date||"") || (b.createdAt||0)-(a.createdAt||0)); }
 function knownNames(){ const s=new Set(); rounds.forEach(r=>r.players.forEach(p=>s.add(p.name))); return [...s]; }
@@ -1128,19 +1134,25 @@ async function deleteRound(id){
 /* ---------- 렌더 ---------- */
 function render(){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===tab));
-  const tbEl = document.querySelector(".tabbar"); if (tbEl) tbEl.hidden = isGroupViewer;
+  const tbEl = document.querySelector(".tabbar"); if (tbEl) tbEl.hidden = isGroupViewer || isLiveViewer;
   const v = $("#view");
-  if(tab==="input") v.innerHTML = viewInput();
-  if(tab==="rounds") v.innerHTML = viewToggle() + viewRounds();
-  if(tab==="fee") v.innerHTML = viewToggle() + viewFee();
-  if(tab==="players") v.innerHTML = viewToggle() + viewPlayers();
-  if(tab==="vs") v.innerHTML = viewToggle() + viewVs();
-  if(tab==="rank") v.innerHTML = viewToggle() + viewRank();
-  if(tab==="group") v.innerHTML = viewToggle() + viewGroup();
+  if (isLiveViewer) {
+    v.innerHTML = viewLiveViewer();
+  } else {
+    if(tab==="input") v.innerHTML = viewInput();
+    if(tab==="rounds") v.innerHTML = viewToggle() + viewRounds();
+    if(tab==="fee") v.innerHTML = viewToggle() + viewFee();
+    if(tab==="players") v.innerHTML = viewToggle() + viewPlayers();
+    if(tab==="vs") v.innerHTML = viewToggle() + viewVs();
+    if(tab==="rank") v.innerHTML = viewToggle() + viewRank();
+    if(tab==="group") v.innerHTML = viewToggle() + viewGroup();
+  }
   
   const st = $("#syncState");
   if (st) {
-    if (isGroupViewer) {
+    if (isLiveViewer) {
+      st.innerHTML = `🔴 <b>실시간 스코어 관전 중</b> · 5초 자동 갱신`;
+    } else if (isGroupViewer) {
       st.innerHTML = `👀 <b>단체전 뷰어 모드</b> · 읽기 전용 · 라운드 ${rounds.length}개`;
     } else if (currentUser) {
       const pendCnt = getPendingQueue().length;
@@ -1183,7 +1195,9 @@ function render(){
   }
   gm.innerHTML = grpModalOpen ? renderGroupModal() : "";
 
-  if (tab === "input" && currentUser && liveDraft && liveDraft.active) {
+  if (isLiveViewer) {
+    updateLiveViewerPreview();
+  } else if (tab === "input" && currentUser && liveDraft && liveDraft.active) {
     updateLiveScorecardPreview();
   }
 }
@@ -1392,8 +1406,119 @@ let liveDraft = (() => {
   return { active: false };
 })();
 
+let liveShareSyncTimer = null;
+function ensureLiveShareId() {
+  if (!liveDraft) return "";
+  if (!liveDraft.liveShareId) {
+    liveDraft.liveShareId = "live-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+  }
+  return liveDraft.liveShareId;
+}
+
+async function pushLiveShareNow() {
+  if (!currentUser || !liveDraft || !liveDraft.active || !liveDraft.liveShareEnabled) return false;
+  if (!navigator.onLine) return false;
+  const sid = ensureLiveShareId();
+  const r = liveDraftAsRound();
+  if (!r) return false;
+  const payload = { ...r, id: sid, _isLiveDraft: true, _updatedAt: Date.now() };
+  try {
+    const res = await suRpc("sb_save_round", {
+      p_id: sid,
+      p_user_id: currentUser.id,
+      p_date: r.date || null,
+      p_course: r.course || "실시간 라운드",
+      p_green_fee: 0,
+      p_data: payload
+    });
+    return !!(res && res.ok);
+  } catch(_) { return false; }
+}
+
+function scheduleLiveShareSync() {
+  if (!liveDraft || !liveDraft.active || !liveDraft.liveShareEnabled) return;
+  clearTimeout(liveShareSyncTimer);
+  liveShareSyncTimer = setTimeout(() => { pushLiveShareNow(); }, 450);
+}
+
+async function deleteLiveShareFromCloud(sid) {
+  if (!sid || !currentUser || !navigator.onLine) return;
+  try {
+    await suRpc("sb_delete_round", { p_id: sid, p_user_id: currentUser.id });
+  } catch(_) {}
+}
+
+async function loadLiveViewerRound() {
+  if (!isLiveViewer) return;
+  try {
+    const res = await suRpc("sb_get_rounds", {
+      p_user_id: liveUid,
+      p_include_all: false
+    });
+    if (res.ok) {
+      const rows = await res.json();
+      const found = rows.find(r => r.id === liveId);
+      if (found) {
+        const item = found.data || {};
+        item.id = found.id;
+        item.course = found.course || item.course;
+        item.date = found.date || item.date;
+        item._forceHoles = true;
+        liveViewerRound = item;
+        liveViewerLastAt = Date.now();
+      } else {
+        liveViewerRound = null;
+      }
+      render();
+    }
+  } catch(_) {}
+}
+
+function updateLiveViewerPreview() {
+  const img = document.getElementById("live-viewer-img");
+  if (!img || !liveViewerRound) return;
+  try {
+    const canvas = renderScorecardToCanvas(liveViewerRound);
+    img.src = canvas.toDataURL("image/png");
+  } catch(_) {}
+}
+
+function viewLiveViewer() {
+  const updStr = liveViewerLastAt
+    ? new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "불러오는 중…";
+  if (!liveViewerRound) {
+    return `<div class="card" style="text-align:center;padding:36px 20px">
+      <div style="font-size:40px;margin-bottom:10px">⛳</div>
+      <h2 style="margin:0 0 8px 0">실시간 스코어카드 대기 중</h2>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 18px 0">
+        아직 라운드가 시작되지 않았거나 이미 저장·종료되었습니다.<br>
+        5초마다 자동으로 확인하고 있어요.
+      </p>
+      <button class="btn primary" data-act="live-viewer-refresh" style="min-height:44px;padding:0 20px">🔄 지금 새로고침</button>
+    </div>`;
+  }
+  return `<div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">🔴 LIVE</span>
+          <b style="font-size:17px">${esc(liveViewerRound.course || "실시간 라운드")}</b>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px">5초마다 자동 업데이트 · 최근 갱신 ${esc(updStr)}</div>
+      </div>
+      <button class="btn small" data-act="live-viewer-refresh">🔄 새로고침</button>
+    </div>
+    <div style="border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:12px">
+      <img id="live-viewer-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
+    </div>
+    <button class="btn primary" data-act="live-viewer-download" style="width:100%;min-height:46px;justify-content:center">💾 스코어카드 이미지 저장</button>
+  </div>`;
+}
+
 function saveLiveDraft() {
   try { localStorage.setItem(LIVE_KEY, JSON.stringify(liveDraft)); } catch(_) {}
+  scheduleLiveShareSync();
 }
 
 function startLiveRound() {
@@ -1638,17 +1763,21 @@ function viewLiveInput() {
     </div>
 
     <div id="live-sc-preview-wrap" style="margin-top:14px;padding-top:14px;border-top:1.5px dashed var(--line)">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap">
         <b style="font-size:15px;color:var(--ink)">📸 실시간 스코어카드</b>
-        <span style="font-size:12px;color:var(--muted)">입력할 때마다 바로 반영돼요</span>
+        <span style="font-size:12px;color:${liveDraft.liveShareEnabled?"#dc2626":"var(--muted)"};font-weight:${liveDraft.liveShareEnabled?"700":"500"}">${liveDraft.liveShareEnabled?"🔴 동반자 실시간 공유 중":"입력할 때마다 바로 반영돼요"}</span>
       </div>
       <div style="border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
         <img id="live-sc-preview-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
       </div>
-      <div style="display:flex;gap:8px">
-        <button class="btn primary" data-act="live-download-card" style="flex:1;min-height:44px;justify-content:center">💾 이미지 저장</button>
-        <button class="btn" data-act="live-share-card" style="flex:1;min-height:44px;justify-content:center">💬 카톡 / 공유</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" data-act="live-download-card" style="flex:1 1 130px;min-height:44px;justify-content:center">💾 이미지 저장</button>
+        <button class="btn" data-act="live-share-card" style="flex:1 1 130px;min-height:44px;justify-content:center">💬 카톡 / 공유</button>
+        <button class="btn" data-act="live-share-viewer" style="flex:1 1 100%;min-height:44px;justify-content:center;border-color:#dc2626;color:#b91c1c;background:#fff5f5;font-weight:700">🔴 동반자 실시간 보기 링크 초대/복사</button>
       </div>
+      ${liveDraft.liveShareEnabled && currentUser && liveDraft.liveShareId ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:11.5px;color:#475569;word-break:break-all">
+        <b>공유 링크:</b> ${esc(`${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(liveDraft.liveShareId)}`)}
+      </div>` : ""}
     </div>
   </div>`;
 }
@@ -2872,51 +3001,51 @@ function drawScoreCell(ctx, cx, cy, val, diff){
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.fillStyle = "#fff1f2";
-    drawHeartPath(ctx, cx, cy, 14.5);
+    drawHeartPath(ctx, cx, cy, 15.5);
     ctx.fill();
     ctx.strokeStyle = "#dc2626";
     ctx.lineWidth = 2.0;
     ctx.stroke();
-    drawHeartPath(ctx, cx, cy, 11);
+    drawHeartPath(ctx, cx, cy, 11.8);
     ctx.lineWidth = 1.4;
     ctx.stroke();
     ctx.restore();
     ctx.fillStyle = "#b91c1c";
-    ctx.font = "bold 11.5px 'Pretendard', -apple-system, sans-serif";
-    ctx.fillText(String(val), cx, cy + 4);
+    ctx.font = "bold 14px 'Pretendard', -apple-system, sans-serif";
+    ctx.fillText(String(val), cx, cy + 5);
   } else if(diff === -1){ // 버디 (진하고 동글한 빨간 하트)
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.fillStyle = "#fff5f5";
-    drawHeartPath(ctx, cx, cy, 13.5);
+    drawHeartPath(ctx, cx, cy, 15);
     ctx.fill();
     ctx.strokeStyle = "#dc2626";
     ctx.lineWidth = 2.0;
     ctx.stroke();
     ctx.restore();
     ctx.fillStyle = "#111827";
-    ctx.font = "700 12px 'Pretendard', -apple-system, sans-serif";
-    ctx.fillText(String(val), cx, cy + 4);
+    ctx.font = "700 14.5px 'Pretendard', -apple-system, sans-serif";
+    ctx.fillText(String(val), cx, cy + 5);
   } else if(diff === 0){ // 파
     ctx.fillStyle = "#111827";
-    ctx.font = "500 13.5px 'Pretendard', -apple-system, sans-serif";
-    ctx.fillText(String(val), cx, cy + 5);
+    ctx.font = "700 16px 'Pretendard', -apple-system, sans-serif";
+    ctx.fillText(String(val), cx, cy + 5.5);
   } else if(diff === 1){ // 보기 (파란 단선 사각형)
     ctx.strokeStyle = "#3b6eb5";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(cx - 12, cy - 12, 24, 24);
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(cx - 14, cy - 14, 28, 28);
     ctx.fillStyle = "#111827";
-    ctx.font = "600 13px 'Pretendard', -apple-system, sans-serif";
-    ctx.fillText(String(val), cx, cy + 5);
+    ctx.font = "700 16px 'Pretendard', -apple-system, sans-serif";
+    ctx.fillText(String(val), cx, cy + 5.5);
   } else { // 더블보기 이상 (파란 이중 사각형)
     ctx.strokeStyle = "#3b6eb5";
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(cx - 13, cy - 13, 26, 26);
-    ctx.strokeRect(cx - 10, cy - 10, 20, 20);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - 15, cy - 15, 30, 30);
+    ctx.strokeRect(cx - 11.5, cy - 11.5, 23, 23);
     ctx.fillStyle = "#111827";
-    ctx.font = "600 12.5px 'Pretendard', -apple-system, sans-serif";
-    ctx.fillText(String(val), cx, cy + 4.5);
+    ctx.font = "700 15.5px 'Pretendard', -apple-system, sans-serif";
+    ctx.fillText(String(val), cx, cy + 5.5);
   }
 }
 
@@ -3127,14 +3256,14 @@ function renderScorecardToCanvas(r){
 
         // T (반라운드 오버 합계)
         ctx.fillStyle = (halfPlayedCount && halfDiff < 0) ? "#dc2626" : "#111827";
-        ctx.font = "bold 13.5px 'Pretendard', -apple-system, sans-serif";
-        ctx.fillText(halfPlayedCount ? String(halfDiff) : "-", x + colTW / 2, curY + 25);
+        ctx.font = "bold 16px 'Pretendard', -apple-system, sans-serif";
+        ctx.fillText(halfPlayedCount ? String(halfDiff) : "-", x + colTW / 2, curY + 26);
         x += colTW;
 
         // 타수 / 합계
         ctx.fillStyle = "#111827";
-        ctx.font = "bold 14px 'Pretendard', -apple-system, sans-serif";
-        ctx.fillText(endScore ? String(endScore) : "-", x + colTotW / 2, curY + 25);
+        ctx.font = "bold 16px 'Pretendard', -apple-system, sans-serif";
+        ctx.fillText(endScore ? String(endScore) : "-", x + colTotW / 2, curY + 26);
 
         curY += plH;
       });
@@ -5153,11 +5282,53 @@ document.addEventListener("click", async e=>{
     if(r) openShareCardModal(r);
     return;
   }
+  if(a==="live-share-viewer"){
+    if(!currentUser){ authModalOpen = true; toast("로그인해야 실시간 공유 링크를 만들 수 있어요."); render(); return; }
+    const sid = ensureLiveShareId();
+    liveDraft.liveShareEnabled = true;
+    saveLiveDraft();
+    render();
+    pushLiveShareNow().then(ok => {
+      const shareUrl = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`;
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(shareUrl).catch(()=>{});
+      }
+      if(navigator.share){
+        navigator.share({
+          title: `⛳ ${liveDraft.course || "실시간"} 스코어카드`,
+          text: `실시간 스코어카드 같이 보세요!`,
+          url: shareUrl
+        }).catch(()=>{});
+      }
+      toast(ok ? "🔴 실시간 공유 링크가 복사됐어요! 동반자분께 보내세요." : "링크를 복사했어요! (인터넷 연결 시 자동 동기화)");
+    });
+    return;
+  }
+  if(a==="live-viewer-refresh"){
+    loadLiveViewerRound();
+    toast("새로고침했어요");
+    return;
+  }
+  if(a==="live-viewer-download"){
+    if(!liveViewerRound) return;
+    const canvas = renderScorecardToCanvas(liveViewerRound);
+    const safeCourse = (liveViewerRound.course || "골프장").replace(/\s+/g, "_");
+    const aEl = document.createElement("a");
+    aEl.href = canvas.toDataURL("image/png");
+    aEl.download = `실시간_스코어카드_${liveViewerRound.date || ""}_${safeCourse}.png`;
+    document.body.appendChild(aEl);
+    aEl.click();
+    aEl.remove();
+    toast("스코어카드 이미지를 저장했어요!");
+    return;
+  }
   if(a==="live-cancel"){
     const wasEdit = !!liveDraft?.editingId;
+    const oldSid = liveDraft?.liveShareId;
     if(confirm(wasEdit ? "라운드 수정을 취소할까요?" : "진행 중인 라운드 입력을 취소할까요?")){
       liveDraft = { active: false };
       saveLiveDraft();
+      if(oldSid) deleteLiveShareFromCloud(oldSid);
       if(wasEdit) tab = "rounds";
       render();
       toast(wasEdit ? "수정을 취소했어요" : "입력을 취소했어요");
@@ -5208,8 +5379,10 @@ document.addEventListener("click", async e=>{
     t.disabled = true;
     await saveRound(r);
     const wasEdit = !!orig;
+    const oldSid = liveDraft?.liveShareId;
     liveDraft = { active: false };
     saveLiveDraft();
+    if(oldSid) deleteLiveShareFromCloud(oldSid);
     tab = "rounds";
     if(wasEdit) openRound = r.id;
     render();
@@ -5516,7 +5689,11 @@ render();
   } catch(e) {}
   try {
     photoOk = true;
-    if (isGroupViewer) {
+    if (isLiveViewer) {
+      render();
+      await loadLiveViewerRound();
+      if (!liveViewerTimer) liveViewerTimer = setInterval(loadLiveViewerRound, 5000);
+    } else if (isGroupViewer) {
       render();
       await loadPublicGroupRounds(shareUid);
     } else if (currentUser) {
