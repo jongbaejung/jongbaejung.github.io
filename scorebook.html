@@ -1423,7 +1423,7 @@ async function pushLiveShareNow() {
   const sid = ensureLiveShareId();
   const r = liveDraftAsRound();
   if (!r) return false;
-  const payload = { ...r, id: sid, _isLiveDraft: true, _updatedAt: Date.now() };
+  const payload = { ...r, id: sid, _isLiveDraft: true, _updatedAt: Date.now() }; fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${currentUser.id}/${sid}.json`, { method: "POST", headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" }, body: JSON.stringify(payload) }).catch(()=>{});
   try {
     const res = await suRpc("sb_save_round", {
       p_id: sid,
@@ -1451,7 +1451,7 @@ async function deleteLiveShareFromCloud(sid) {
 }
 
 async function loadLiveViewerRound(force) {
-  if (!isLiveViewer || liveViewerBusy) return;
+  if (!isLiveViewer || liveViewerBusy) return; try { const stR = await fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}.json?t=${Date.now()}`, { cache: "no-store" }); if (stR && stR.ok) { const d = await stR.json(); if (d && (d.id || d.players)) { d._forceHoles = true; liveViewerRound = d; liveViewerLastAt = Date.now(); const sig = JSON.stringify(d); if (force || sig !== liveViewerLastSig) { liveViewerLastSig = sig; render(); } else { const updEl = document.getElementById("live-viewer-upd"); if (updEl) updEl.textContent = "1.5초마다 자동 업데이트 · 최근 확인 " + new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); } return; } } } catch(_) {}
   liveViewerBusy = true;
   try {
     const res = await suRpc("sb_get_rounds", {
@@ -5359,7 +5359,7 @@ document.addEventListener("click", async e=>{
     liveDraft.liveShareEnabled = true;
     saveLiveDraft();
     render();
-    pushLiveShareNow().then(ok => {
+    const shareUrlNow = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`; if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(shareUrlNow).catch(()=>{}); if(navigator.share) navigator.share({ title: `⛳ ${liveDraft.course || "실시간"} 스코어카드`, text: "실시간 스코어카드 같이 보세요!", url: shareUrlNow }).catch(()=>{}); toast("🔴 실시간 공유 링크를 만들었어요! 아래 링크를 보내세요."); pushLiveShareNow().then(ok => {
       const shareUrl = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`;
       if(navigator.clipboard && navigator.clipboard.writeText){
         navigator.clipboard.writeText(shareUrl).catch(()=>{});
