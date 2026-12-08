@@ -1701,7 +1701,7 @@ function viewLiveViewer() {
     </div>
     <button class="btn primary" data-act="live-viewer-download" style="width:100%;min-height:46px;justify-content:center">💾 스코어카드 이미지 저장</button>
     ${guestBox}
-    ${roundPhotos(liveViewerRound)}
+    ${roundPhotos(liveViewerRound, liveViewerUnlocked)}
   </div>`;
 }
 
@@ -3386,9 +3386,9 @@ function renderScorecardToCanvas(r){
     const parH = 38;
     const plH = 48;
 
-    const drawHalfTable = (isFront) => {
+    const drawHalfTable = (isFront) => { const colNameW = isFront ? 104 : 94; const colHoleW = isFront ? 52 : 47; const colTW = isFront ? 70 : 59; const colTotW = isFront ? 86 : 74; const colGrandW = isFront ? 0 : 78;
       const holeStart = isFront ? 0 : 9;
-      const sumColLabel = isFront ? "타수" : "합계";
+      const parGrand = sum(r.par || []) || 72;
       const parSumHalf = sum((r.par || []).slice(holeStart, holeStart + 9)) || 36;
       const parEndVal = isFront ? parSumHalf : (sum(r.par || []) || 72);
 
@@ -3407,7 +3407,7 @@ function renderScorecardToCanvas(r){
       }
       ctx.fillText("T", x + colTW / 2, curY + 25);
       x += colTW;
-      ctx.fillText(sumColLabel, x + colTotW / 2, curY + 25);
+      ctx.fillText("타수", x + colTotW / 2, curY + 25); x += colTotW; if (!isFront) ctx.fillText("총합계", x + colGrandW / 2, curY + 25);
       curY += hdrH;
 
       // 2) Par 행
@@ -3432,7 +3432,7 @@ function renderScorecardToCanvas(r){
       ctx.font = "bold 16px 'Pretendard', -apple-system, sans-serif";
       ctx.fillText(String(parSumHalf), x + colTW / 2, curY + 25);
       x += colTW;
-      ctx.fillText(String(parEndVal), x + colTotW / 2, curY + 25);
+      ctx.fillText(String(parSumHalf), x + colTotW / 2, curY + 25); x += colTotW; if (!isFront) ctx.fillText(String(parGrand), x + colGrandW / 2, curY + 25);
       curY += parH;
 
       // 3) 플레이어 행
@@ -3481,7 +3481,7 @@ function renderScorecardToCanvas(r){
         // 타수 / 합계
         ctx.fillStyle = "#111827";
         ctx.font = "800 20px 'Pretendard', -apple-system, sans-serif";
-        ctx.fillText(endScore ? String(endScore) : "-", x + colTotW / 2, curY + 31);
+        ctx.fillText(halfSum ? String(halfSum) : "-", x + colTotW / 2, curY + 31); x += colTotW; if (!isFront) { ctx.fillStyle = "#14532d"; ctx.font = "800 20px 'Pretendard', -apple-system, sans-serif"; ctx.fillText(plTotal ? String(plTotal) : "-", x + colGrandW / 2, curY + 31); }
 
         curY += plH;
       });
@@ -3698,15 +3698,15 @@ function shareOut(text){
   box.addEventListener("click",e=>{ if(e.target===box||e.target.closest("[data-x]")) box.remove(); else if(e.target.closest("[data-c]")) copy(); });
   document.body.appendChild(box); copy();
 }
-function roundPhotos(r){
+function roundPhotos(r, allowHoleDel){
   const ph=Array.isArray(r.photos)?r.photos:[];
   const vs=Array.isArray(r.videos)?r.videos:[];
   const hpEntries = (r.holePhotos && typeof r.holePhotos === "object")
     ? Object.keys(r.holePhotos).sort((a,b)=>Number(a)-Number(b)).flatMap(k =>
-        (Array.isArray(r.holePhotos[k]) ? r.holePhotos[k] : []).map(pid => ({ h: Number(k)+1, pid }))
+        (Array.isArray(r.holePhotos[k]) ? r.holePhotos[k] : []).map((pid, idx) => ({ k, h: Number(k)+1, idx, pid }))
       )
     : [];
-  const hvEntries = (r.holeVideos && typeof r.holeVideos === "object") ? Object.keys(r.holeVideos).sort((a,b)=>Number(a)-Number(b)).flatMap(k => (Array.isArray(r.holeVideos[k]) ? r.holeVideos[k] : []).map(v => ({ h: Number(k)+1, v }))) : []; if(!ph.length && !vs.length && !hpEntries.length && !hvEntries.length) return "";
+  const hvEntries = (r.holeVideos && typeof r.holeVideos === "object") ? Object.keys(r.holeVideos).sort((a,b)=>Number(a)-Number(b)).flatMap(k => (Array.isArray(r.holeVideos[k]) ? r.holeVideos[k] : []).map((v, idx) => ({ k, h: Number(k)+1, idx, v }))) : []; if(!ph.length && !vs.length && !hpEntries.length && !hvEntries.length) return "";
   return `<div class="memories" style="display:flex;flex-direction:column;gap:8px">
     ${(ph.length || vs.length) ? `<span class="label">추억 사진 ${ph.length}장${vs.length?` · 동영상 ${vs.length}편`:""}</span>
     <div class="gallery">
@@ -3715,7 +3715,7 @@ function roundPhotos(r){
     </div>` : ""}
     ${(hpEntries.length || hvEntries.length) ? `<span class="label">📷 홀별 사진·동영상 (${hpEntries.length}장${hvEntries.length?` · ${hvEntries.length}편`:""})</span>
     <div class="gallery">
-      ${hpEntries.map(it=>`<div class="ph" style="position:relative"><button class="open" data-act="view-photo" data-pid="${esc(it.pid)}" aria-label="${it.h}번 홀 사진 크게 보기"><img src="${photoUrl(esc(it.pid))}" alt="${it.h}번 홀 사진" loading="lazy"></button><span style="position:absolute;top:4px;left:4px;background:rgba(21,128,61,0.9);color:#fff;font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;pointer-events:none">${it.h}H</span></div>`).join("")}${hvEntries.map(it=>`<div class="ph" style="position:relative;background:#0f172a;"><button class="open" data-act="view-video" data-vurl="${esc(videoUrl(it.v))}" aria-label="${it.h}번 홀 동영상 재생" style="position:relative;width:100%;height:100%;"><video src="${esc(videoUrl(it.v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none;"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:20px;">▶</span></button><span style="position:absolute;top:4px;left:4px;background:rgba(29,78,216,0.92);color:#fff;font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;pointer-events:none">${it.h}H 🎬</span></div>`).join("")}
+      ${hpEntries.map(it=>`<div class="ph" style="position:relative"><button class="open" data-act="view-photo" data-pid="${esc(it.pid)}" aria-label="${it.h}번 홀 사진 크게 보기"><img src="${photoUrl(esc(it.pid))}" alt="${it.h}번 홀 사진" loading="lazy"></button><span style="position:absolute;top:4px;left:4px;background:rgba(21,128,61,0.9);color:#fff;font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;pointer-events:none">${it.h}H</span>${allowHoleDel?`<button class="btn small danger" data-act="viewer-del-hole-photo" data-k="${esc(it.k)}" data-pid="${esc(it.pid)}" style="position:absolute;top:3px;right:3px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.92);color:#fff;border:0;cursor:pointer;z-index:2" title="사진 삭제">✕</button>`:""}</div>`).join("")}${hvEntries.map(it=>`<div class="ph" style="position:relative;background:#0f172a;"><button class="open" data-act="view-video" data-vurl="${esc(videoUrl(it.v))}" aria-label="${it.h}번 홀 동영상 재생" style="position:relative;width:100%;height:100%;"><video src="${esc(videoUrl(it.v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none;"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:20px;">▶</span></button><span style="position:absolute;top:4px;left:4px;background:rgba(29,78,216,0.92);color:#fff;font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;pointer-events:none">${it.h}H 🎬</span>${allowHoleDel?`<button class="btn small danger" data-act="viewer-del-hole-vid" data-k="${esc(it.k)}" data-vurl="${esc(videoUrl(it.v))}" style="position:absolute;top:3px;right:3px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.92);color:#fff;border:0;cursor:pointer;z-index:2" title="동영상 삭제">✕</button>`:""}</div>`).join("")}
     </div>` : ""}
   </div>`;
 }
@@ -3780,10 +3780,10 @@ function scorecardView(r,open){
     return `<td><span class="bx${d>=2?" dbl":""}">${d}</span></td>`; };
   const half=off=>{
     const idx=H.slice(off,off+9), last=off===9;
-    return `<div class="sx-scroll"><table class="sx" style="min-width:440px"><colgroup><col class="l">${idx.map(()=>"<col>").join("")}<col class="t"><col class="g"></colgroup>
-      <tr><th class="l">${esc(halfName(r,last?1:0,"HOLE"))}</th>${idx.map(i=>`<th>${i+1}</th>`).join("")}<th class="t">T</th><th class="g">${last?"합계":"타수"}</th></tr>
-      <tr class="par"><td class="l">Par</td>${idx.map(i=>`<td>${r.par[i]}</td>`).join("")}<td class="t">${sum(r.par.slice(off,off+9))}</td><td class="g">${last?sum(r.par):sum(r.par.slice(0,9))}</td></tr>
-      ${ps.map(p=>`<tr class="sc"><td class="l">${esc(p.name)}</td>${idx.map(i=>cell(p.holes[i],r.par[i])).join("")}<td class="t">${sum(p.holes.slice(off,off+9))-sum(r.par.slice(off,off+9))}</td><td class="g">${last?`<b>${sum(p.holes)}</b>`:sum(p.holes.slice(0,9))}</td></tr>`).join("")}
+    return `<div class="sx-scroll"><table class="sx" style="min-width:${last?480:440}px"><colgroup><col class="l">${idx.map(()=>"<col>").join("")}<col class="t"><col class="g">${last?'<col class="g">':""}</colgroup>
+      <tr><th class="l">${esc(halfName(r,last?1:0,"HOLE"))}</th>${idx.map(i=>`<th>${i+1}</th>`).join("")}<th class="t">T</th><th class="g">타수</th>${last?'<th class="g">총합계</th>':""}</tr>
+      <tr class="par"><td class="l">Par</td>${idx.map(i=>`<td>${r.par[i]}</td>`).join("")}<td class="t">${sum(r.par.slice(off,off+9))}</td><td class="g">${sum(r.par.slice(off,off+9))}</td>${last?`<td class="g">${sum(r.par)}</td>`:""}</tr>
+      ${ps.map(p=>`<tr class="sc"><td class="l">${esc(p.name)}</td>${idx.map(i=>cell(p.holes[i],r.par[i])).join("")}<td class="t">${sum(p.holes.slice(off,off+9))-sum(r.par.slice(off,off+9))}</td><td class="g">${sum(p.holes.slice(off,off+9))}</td>${last?`<td class="g"><b>${sum(p.holes)}</b></td>`:""}</tr>`).join("")}
     </table></div>`;
   };
   const body=`<div class="sx-list">${half(0)}${half(9)}</div>`;
@@ -5483,7 +5483,7 @@ document.addEventListener("click", async e=>{
     }
     return;
   }
-  if(a==="live-del-hole-vid"){ const h = String(t.dataset.h); const idx = Number(t.dataset.i); if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){ const removed = liveDraft.holeVideos[h].splice(idx, 1)[0]; if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h]; if(removed && removed.path) deleteVideoFromCloud(removed); saveLiveDraft(); render(); } return; } if(a==="live-all-par"){
+  <td class="t">${sum(p.holes.slice(off,off+9))-sum(r.par.slice(off,off+9))}</td><td class="g">${sum(p.holes.slice(off,off+9))}</td>${last?`<td class="g"><b>${sum(p.holes)}</b></td>`:""}</tr> const h = String(t.dataset.h); const idx = Number(t.dataset.i); if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){ const removed = liveDraft.holeVideos[h].splice(idx, 1)[0]; if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h]; if(removed && removed.path) deleteVideoFromCloud(removed); saveLiveDraft(); render(); } return; } if(a==="live-all-par"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     (liveDraft.players||[]).forEach(n => {
       if(!liveDraft.scores) liveDraft.scores = {};
