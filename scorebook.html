@@ -3322,7 +3322,7 @@ function renderScorecardToCanvas(r){
   
   // 동적 높이 계산
   let H = 84; // 헤더 + 상단 여백
-  if (sortedPlayers.length) H += 48; // 맨 위 토탈 점수 1줄 요약 바
+  if (sortedPlayers.length) H += 58; // 맨 위 토탈 점수 파스텔 요약 바
   if (hasHoles) {
     H += (40 + 38 + hp.length * 48) * 2 + 12; // 전반 + 후반 2단
   } else {
@@ -3377,24 +3377,40 @@ function renderScorecardToCanvas(r){
   const startX = 16;
   const tableW = W - 32; // 728
 
-  // 맨 위 토탈 점수 1줄 요약 바
+  // 맨 위 토탈 점수 1줄 파스텔 요약 바 (균등 분할)
   if (sortedPlayers.length) {
-    ctx.fillStyle = "#f0fdf4";
-    ctx.fillRect(startX, curY, tableW, 38);
-    ctx.strokeStyle = "#86efac";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(startX, curY, tableW, 38);
+    const pastelThemes = [
+      { bg: "#fef9c3", bd: "#fde047", fg: "#854d0e" }, // 1위 파스텔 레몬
+      { bg: "#dcfce7", bd: "#86efac", fg: "#166534" }, // 2위 파스텔 민트
+      { bg: "#e0f2fe", bd: "#7dd3fc", fg: "#075985" }, // 3위 파스텔 스카이
+      { bg: "#f3e8ff", bd: "#d8b4fe", fg: "#6b21a8" }, // 4위 파스텔 라벤더
+      { bg: "#ffe4e6", bd: "#fda4af", fg: "#9f1239" }, // 5위 파스텔 로즈
+    ];
+    const gap = 8;
+    const cnt = sortedPlayers.length;
+    const chipW = (tableW - gap * (cnt - 1)) / cnt;
+    const chipH = 46;
+    sortedPlayers.forEach((p, idx) => {
+      const th = pastelThemes[idx % pastelThemes.length];
+      const cx = startX + idx * (chipW + gap);
+      const rRad = 10;
+      ctx.beginPath();
+      ctx.roundRect(cx, curY, chipW, chipH, rRad);
+      ctx.fillStyle = th.bg;
+      ctx.fill();
+      ctx.strokeStyle = th.bd;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
 
-    ctx.fillStyle = "#14532d";
-    ctx.font = "800 14px 'Pretendard', -apple-system, sans-serif";
-    ctx.textAlign = "left";
-    const rankTxt = sortedPlayers.map((p, idx) => {
       const m = idx === 0 ? "🏆" : `${idx + 1}위`;
       const rel = relStr(p.t - (p.playedPar || pt));
-      return `${m} ${p.n} ${p.t}(${rel})`;
-    }).join("  ·  ");
-    ctx.fillText(rankTxt, startX + 12, curY + 24, tableW - 24);
-    curY += 48;
+      const label = `${m} ${p.n} ${p.t}(${rel})`;
+      ctx.fillStyle = th.fg;
+      ctx.font = `800 ${cnt <= 4 ? 16.5 : 14.5}px 'Pretendard', -apple-system, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(label, cx + chipW / 2, curY + 29, chipW - 12);
+    });
+    curY += 58;
   }
   
   if (hasHoles) {
@@ -3777,8 +3793,15 @@ function scorecardView(r,open){
     if(d===0) return `<td>0</td>`;
     return `<td><span class="bx${d>=2?" dbl":""}">${d}</span></td>`; };
   const pt = sum(r.par || []) || 72;
+  const pastelCss = [
+    "background:#fef9c3;border:1px solid #fde047;color:#854d0e",
+    "background:#dcfce7;border:1px solid #86efac;color:#166534",
+    "background:#e0f2fe;border:1px solid #7dd3fc;color:#075985",
+    "background:#f3e8ff;border:1px solid #d8b4fe;color:#6b21a8",
+    "background:#ffe4e6;border:1px solid #fda4af;color:#9f1239",
+  ];
   const totalSummary = ps.map(p => ({ n: p.name, t: sum(p.holes) })).sort((a,b) => a.t - b.t)
-    .map((x, idx) => `${idx===0?"🏆":`${idx+1}위`} ${x.n} <b>${x.t}</b>(${relStr(x.t - pt)})`).join(" · ");
+    .map((x, idx) => `<div style="flex:1;min-width:0;padding:7px 6px;border-radius:8px;text-align:center;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${pastelCss[idx%pastelCss.length]}">${idx===0?"🏆":`${idx+1}위`} ${esc(x.n)} ${x.t}(${relStr(x.t - pt)})</div>`).join("");
   const half=off=>{
     const idx=H.slice(off,off+9), last=off===9;
     return `<div class="sx-scroll"><table class="sx" style="min-width:440px"><colgroup><col class="l">${idx.map(()=>"<col>").join("")}<col class="t"><col class="g"></colgroup>
@@ -3787,7 +3810,7 @@ function scorecardView(r,open){
       ${ps.map(p=>`<tr class="sc"><td class="l">${esc(p.name)}</td>${idx.map(i=>cell(p.holes[i],r.par[i])).join("")}<td class="t">${sum(p.holes.slice(off,off+9))-sum(r.par.slice(off,off+9))}</td><td class="g">${sum(p.holes.slice(off,off+9))}</td></tr>`).join("")}
     </table></div>`;
   };
-  const body=`<div style="padding:8px 10px;border-radius:8px;background:#f0fdf4;border:1px solid #86efac;color:#14532d;font-size:13px;font-weight:700;margin-bottom:8px">${totalSummary}</div><div class="sx-list">${half(0)}${half(9)}</div>`;
+  const body=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${totalSummary}</div><div class="sx-list">${half(0)}${half(9)}</div>`;
   if(open) return body;
   return `<details><summary class="label" style="cursor:pointer">홀별 스코어카드 보기</summary><div style="margin-top:8px">${body}</div></details>`;
 }
