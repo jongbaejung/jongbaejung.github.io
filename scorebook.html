@@ -330,6 +330,63 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .grp-chk-item input{width:18px;height:18px;flex-shrink:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .hub-back{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;color:var(--green-ink);opacity:.9;text-decoration:none;font:700 13px var(--body);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:5px 12px;margin-bottom:2px}header.top .wrap{padding-block:14px 0}
+
+/* 라이브 스마트스코어 오프라인 입력 UI */
+.live-launch{background:linear-gradient(135deg,#1b5537 0%,#236b46 100%);color:#fff;border:0;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 4px 14px rgba(27,85,55,.22)}
+.live-launch h2{color:#fff;font-size:23px;margin:0}
+.live-launch p{margin:0;font-size:14px;opacity:.92;line-height:1.45}
+.live-launch-btn{width:100%;padding:16px 18px;font-size:18px;font-weight:800;border-radius:10px;border:0;background:#fde047;color:#143d27;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;gap:8px}
+.live-launch-btn:active{transform:scale(.99)}
+.live-card{border:2px solid var(--green);border-radius:12px;padding:14px;gap:14px}
+.live-topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.live-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#dcfce7;color:#166534}
+.live-badge.off{background:#fef3c7;color:#92400e}
+.live-hole-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.live-hbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 2px;min-height:46px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-family:var(--num);line-height:1.15}
+.live-hbtn small{font-size:10px;color:var(--muted);font-weight:600}
+.live-hbtn b{font-size:13px;font-weight:800;margin-top:2px}
+.live-hbtn.done{background:var(--paper);border-color:#86efac}
+.live-hbtn.cur{background:var(--green);color:#fff;border-color:var(--flag);box-shadow:0 0 0 2px rgba(216,65,47,.28)}
+.live-hbtn.cur small{color:rgba(255,255,255,.85)}
+.live-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--green);color:#fff;border-radius:10px;padding:10px 12px}
+.live-nav-btn{min-width:68px;min-height:46px;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.15);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.live-nav-btn:disabled{opacity:.35;cursor:default}
+.live-hero-mid{text-align:center;flex:1;min-width:0}
+.live-hero-mid .hnum{font-family:var(--display);font-size:28px;line-height:1.1}
+.live-hero-mid .hpar{font-size:13px;opacity:.9;margin-top:2px}
+.live-par-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.live-par-chips{display:flex;gap:6px;align-items:center}
+.live-par-chip{min-height:38px;padding:6px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
+.live-par-chip.on{background:var(--green);color:#fff;border-color:var(--green)}
+.live-allpar-btn{min-height:38px;padding:6px 12px;border-radius:8px;border:1.5px solid #22c55e;background:#f0fdf4;color:#166534;font-weight:800;font-size:13px;cursor:pointer}
+.live-player{border:1.5px solid var(--line);border-radius:12px;padding:12px;background:var(--paper);display:flex;flex-direction:column;gap:10px}
+.live-player-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.live-pname{font-size:19px;font-weight:800;color:var(--ink)}
+.live-pstat{font-size:13px;color:var(--muted);font-family:var(--num);font-weight:600}
+.live-pcur{font-family:var(--num);font-size:20px;font-weight:800;padding:4px 10px;border-radius:8px;background:var(--bg);color:var(--ink);white-space:nowrap}
+.live-pcur.egl{background:#f3e8ff;color:#7e22ce}
+.live-pcur.brd{background:#fee2e2;color:#b91c1c}
+.live-pcur.par{background:#dcfce7;color:#15803d}
+.live-pcur.bgy{background:#dbeafe;color:#1d4ed8}
+.live-pcur.dbl{background:#e0e7ff;color:#1e3a8a}
+.live-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.live-sbtn{min-height:52px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:6px 4px;font-family:var(--num)}
+.live-sbtn b{font-size:19px;font-weight:800}
+.live-sbtn small{font-size:11px;font-weight:600;opacity:.82;margin-top:2px}
+.live-sbtn.par-btn{border-color:#86efac;background:#f0fdf4;color:#166534}
+.live-sbtn.on{border-width:2.5px;transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.live-sbtn.on.egl{background:#8a2b9e;border-color:#6b21a8;color:#fff}
+.live-sbtn.on.brd{background:#d8412f;border-color:#b91c1c;color:#fff}
+.live-sbtn.on.par{background:#1f5a3a;border-color:#14532d;color:#fff}
+.live-sbtn.on.bgy{background:#2563eb;border-color:#1d4ed8;color:#fff}
+.live-sbtn.on.dbl{background:#1e3a8a;border-color:#172554;color:#fff}
+.live-pm-wrap{display:flex;gap:6px}
+.live-pm{flex:1;min-height:52px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px;font-weight:800;cursor:pointer}
+.live-rank-bar{display:flex;flex-wrap:wrap;gap:8px}
+.live-rank-chip{flex:1 1 110px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700}
+.live-rank-chip b{font-family:var(--num);font-size:16px}
+.live-actions{display:flex;gap:8px;flex-wrap:wrap}
+.live-actions .btn{min-height:50px;font-size:16px;font-weight:800;flex:1 1 160px;justify-content:center}
 </style>
 
 <header class="top">
@@ -590,6 +647,76 @@ async function loadPublicGroupRounds(targetUid) {
   }
 }
 
+const PENDING_KEY = "golf-scorebook-pending-v1";
+const LIVE_KEY = "golf-scorebook-live-v1";
+
+function getPendingQueue() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch(_) { return []; }
+}
+function setPendingQueue(arr) {
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify(arr || [])); } catch(_) {}
+}
+function enqueuePending(item) {
+  const q = getPendingQueue().filter(x => x.id !== item.id);
+  q.push(item);
+  setPendingQueue(q);
+}
+let flushingQueue = false;
+async function flushPendingQueue() {
+  if (flushingQueue || !currentUser || !navigator.onLine) return 0;
+  const q = getPendingQueue();
+  if (!q.length) return 0;
+  flushingQueue = true;
+  let synced = 0;
+  const remain = [];
+  for (const item of q) {
+    try {
+      let res;
+      if (item.type === "save" && item.round) {
+        const r = item.round;
+        res = await suRpc("sb_save_round", {
+          p_id: r.id,
+          p_user_id: currentUser.id,
+          p_date: r.date || null,
+          p_course: r.course || null,
+          p_green_fee: r.greenFee ? Number(r.greenFee) : 0,
+          p_data: r
+        });
+      } else if (item.type === "delete") {
+        res = await suRpc("sb_delete_round", {
+          p_id: item.id,
+          p_user_id: currentUser.id
+        });
+      }
+      if (res && res.ok) synced++;
+      else remain.push(item);
+    } catch(_) {
+      remain.push(item);
+    }
+  }
+  setPendingQueue(remain);
+  flushingQueue = false;
+  if (synced > 0) {
+    toast(`☁️ 오프라인 기록 ${synced}건을 클라우드에 동기화했어요!`);
+    render();
+  }
+  return synced;
+}
+
+window.addEventListener("online", () => {
+  flushPendingQueue().then(() => render());
+});
+window.addEventListener("offline", () => {
+  render();
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
 async function loadCloudRounds() {
   if (!currentUser) {
     rounds = [];
@@ -597,12 +724,16 @@ async function loadCloudRounds() {
     localSave();
     return;
   }
+  if (navigator.onLine) {
+    await flushPendingQueue();
+  }
   const isMaster = (currentUser.username === "jongbaejung" || currentUser.username === "jongbae" || currentUser.is_admin);
-  if (isMaster) {
+  if (isMaster && navigator.onLine) {
     await loadAdminUsers();
   }
 
   try {
+    if (!navigator.onLine) throw new Error("offline");
     const res = await suRpc("sb_get_rounds", {
       p_user_id: currentUser.id,
       p_include_all: false
@@ -618,8 +749,19 @@ async function loadCloudRounds() {
         item.by = r.user_id;
         return item;
       });
-      rounds = mapped;
+      const pq = getPendingQueue();
+      const pendingSaves = pq.filter(x => x.type === "save" && x.round).map(x => x.round);
+      const pendingDelIds = new Set(pq.filter(x => x.type === "delete").map(x => x.id));
+      let merged = mapped.filter(x => !pendingDelIds.has(x.id));
+      pendingSaves.forEach(pr => {
+        const idx = merged.findIndex(x => x.id === pr.id);
+        if (idx >= 0) merged[idx] = pr;
+        else merged.unshift(pr);
+      });
+      rounds = merged;
       localSave();
+    } else {
+      localLoad();
     }
   } catch (err) {
     console.warn("Cloud load fallback to local", err);
@@ -634,17 +776,24 @@ async function saveCloudRound(r) {
     render();
     return false;
   }
-  try {
-    await suRpc("sb_save_round", {
-      p_id: r.id,
-      p_user_id: currentUser.id,
-      p_date: r.date || null,
-      p_course: r.course || null,
-      p_green_fee: r.greenFee ? Number(r.greenFee) : 0,
-      p_data: r
-    });
-  } catch (err) {
-    console.warn("Cloud save failed", err);
+  let cloudOk = false;
+  if (navigator.onLine) {
+    try {
+      const res = await suRpc("sb_save_round", {
+        p_id: r.id,
+        p_user_id: currentUser.id,
+        p_date: r.date || null,
+        p_course: r.course || null,
+        p_green_fee: r.greenFee ? Number(r.greenFee) : 0,
+        p_data: r
+      });
+      cloudOk = !!(res && res.ok);
+    } catch (err) {
+      console.warn("Cloud save failed", err);
+    }
+  }
+  if (!cloudOk) {
+    enqueuePending({ id: r.id, type: "save", round: r, ts: Date.now() });
   }
   r.by = currentUser.id;
   const idx = rounds.findIndex(x => x.id === r.id);
@@ -658,6 +807,9 @@ async function saveCloudRound(r) {
   applyAdminFilter();
   localSave();
   render();
+  if (!cloudOk) {
+    toast("📡 오프라인 저장 완료! 인터넷 연결 시 자동 동기화됩니다.");
+  }
   return true;
 }
 
@@ -668,13 +820,20 @@ async function deleteCloudRound(id) {
     render();
     return false;
   }
-  try {
-    await suRpc("sb_delete_round", {
-      p_id: id,
-      p_user_id: currentUser.id
-    });
-  } catch (err) {
-    console.warn("Cloud delete failed", err);
+  let cloudOk = false;
+  if (navigator.onLine) {
+    try {
+      const res = await suRpc("sb_delete_round", {
+        p_id: id,
+        p_user_id: currentUser.id
+      });
+      cloudOk = !!(res && res.ok);
+    } catch (err) {
+      console.warn("Cloud delete failed", err);
+    }
+  }
+  if (!cloudOk) {
+    enqueuePending({ id, type: "delete", ts: Date.now() });
   }
   rounds = rounds.filter(x => x.id !== id);
   allAdminRounds = allAdminRounds.filter(x => x.id !== id);
@@ -985,7 +1144,12 @@ function render(){
     if (isGroupViewer) {
       st.innerHTML = `👀 <b>단체전 뷰어 모드</b> · 읽기 전용 · 라운드 ${rounds.length}개`;
     } else if (currentUser) {
-      st.innerHTML = `☁️ 클라우드 보관 모드 · <b>${esc(currentUser.name)}</b>님 (<span style="opacity:0.85">${esc(currentUser.username)}</span>) · 라운드 ${rounds.length}개 ` +
+      const pendCnt = getPendingQueue().length;
+      const isOff = !navigator.onLine;
+      const statusBadge = isOff
+        ? `<span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:999px;font-weight:700;font-size:11px;margin-right:4px">📡 오프라인${pendCnt?` · 대기 ${pendCnt}건`:""}</span>`
+        : (pendCnt ? `<span style="background:#dbeafe;color:#1e40af;padding:2px 7px;border-radius:999px;font-weight:700;font-size:11px;margin-right:4px">🔄 미동기화 ${pendCnt}건</span>` : `☁️ 클라우드 보관 모드 · `);
+      st.innerHTML = `${statusBadge}<b>${esc(currentUser.name)}</b>님 (<span style="opacity:0.85">${esc(currentUser.username)}</span>) · 라운드 ${rounds.length}개 ` +
         `<button class="btn small" data-act="open-auth" style="margin-left:8px;padding:3px 8px;font-size:12px;background:rgba(255,255,255,0.2);border-color:rgba(255,255,255,0.4);color:inherit">계정 관리</button> ` +
         `<button class="btn small" data-act="sync-cloud" style="margin-left:4px;padding:3px 8px;font-size:12px;background:rgba(255,255,255,0.2);border-color:rgba(255,255,255,0.4);color:inherit">동기화</button> <button class="btn small" id="pwa-header-btn" data-act="open-pwa" style="margin-left:6px;padding:3px 10px;font-size:12px;background:#fde047;border-color:#eab308;color:#1e5330;font-weight:800;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,0.2)">📱 앱 설치</button>`;
     } else {
@@ -1214,7 +1378,298 @@ function emptyState(msg){
     </div></div>`;
 }
 
-/* 입력 화면 — 사진으로만 입력 */
+/* ---------- 라이브 스마트스코어 오프라인 입력 ---------- */
+let liveDraft = (() => {
+  try {
+    const raw = localStorage.getItem(LIVE_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && typeof d === "object") return d;
+    }
+  } catch(_) {}
+  return { active: false };
+})();
+
+function saveLiveDraft() {
+  try { localStorage.setItem(LIVE_KEY, JSON.stringify(liveDraft)); } catch(_) {}
+}
+
+function startLiveRound() {
+  const me = (currentUser && currentUser.name) ? currentUser.name : "정종배";
+  liveDraft = {
+    active: true,
+    hole: 0,
+    date: nowKst().slice(0, 10),
+    teeTime: nowTee(),
+    course: "",
+    courseNames: "",
+    greenFee: "",
+    par: DEFAULT_PAR.slice(),
+    players: [me],
+    scores: { [me]: Array(18).fill("") },
+    showSetup: true,
+    showTable: false
+  };
+  saveLiveDraft();
+  render();
+}
+
+function addLivePlayer(name) {
+  const n = String(name || "").trim().slice(0, 12);
+  if (!n) return;
+  if (!Array.isArray(liveDraft.players)) liveDraft.players = [];
+  if (liveDraft.players.includes(n)) { toast("이미 추가된 이름이에요"); return; }
+  if (liveDraft.players.length >= 8) { toast("최대 8명까지 넣을 수 있어요"); return; }
+  liveDraft.players.push(n);
+  if (!liveDraft.scores) liveDraft.scores = {};
+  liveDraft.scores[n] = Array(18).fill("");
+  saveLiveDraft();
+  render();
+}
+
+function setLiveScore(name, holeIdx, val) {
+  if (!liveDraft.scores) liveDraft.scores = {};
+  if (!Array.isArray(liveDraft.scores[name])) liveDraft.scores[name] = Array(18).fill("");
+  liveDraft.scores[name][holeIdx] = val === "" ? "" : String(val);
+  saveLiveDraft();
+  render();
+}
+
+function livePlayerSummary(name) {
+  const sc = (liveDraft.scores && liveDraft.scores[name]) || [];
+  const par = liveDraft.par || DEFAULT_PAR;
+  let played = 0, plusSum = 0, grossSum = 0;
+  for (let i = 0; i < 18; i++) {
+    if (sc[i] !== "" && sc[i] !== undefined && sc[i] !== null && !isNaN(sc[i])) {
+      const ov = Number(sc[i]);
+      played++;
+      plusSum += ov;
+      grossSum += (par[i] || 4) + ov;
+    }
+  }
+  return { played, plusSum, grossSum };
+}
+
+function recentCourseChips() {
+  const cnt = {};
+  sorted(rounds).slice(0, 25).forEach(r => {
+    const c = normCourse(r.course);
+    if (c) cnt[c] = (cnt[c] || 0) + 1;
+  });
+  return Object.entries(cnt).sort((a,b) => b[1]-a[1]).slice(0, 5).map(x => x[0]);
+}
+
+function recentPlayerChips() {
+  const cnt = {};
+  const cur = new Set(liveDraft.players || []);
+  sorted(rounds).slice(0, 20).forEach(r => {
+    (r.players || []).forEach(p => {
+      if (p.name && !cur.has(p.name)) cnt[p.name] = (cnt[p.name] || 0) + 1;
+    });
+  });
+  return Object.entries(cnt).sort((a,b) => b[1]-a[1]).slice(0, 8).map(x => x[0]);
+}
+
+function liveScoreCls(v) {
+  const d = Number(v);
+  if (d <= -2) return "egl";
+  if (d === -1) return "brd";
+  if (d === 0) return "par";
+  if (d === 1) return "bgy";
+  return "dbl";
+}
+
+function liveScoreLabel(v, parVal) {
+  if (v === "" || v === undefined || v === null || isNaN(v)) return "미입력";
+  const d = Number(v);
+  const g = (parVal || 4) + d;
+  if (d <= -2) return `${d} 이글 (${g}타)`;
+  if (d === -1) return `-1 버디 ♥ (${g}타)`;
+  if (d === 0) return `0 파 (${g}타)`;
+  if (d === 1) return `+1 보기 (${g}타)`;
+  if (d === 2) return `+2 더블 (${g}타)`;
+  return `+${d} (${g}타)`;
+}
+
+function viewLiveInput() {
+  if (!liveDraft || !liveDraft.active) {
+    return `<div class="live-launch">
+      <h2>⛳ 플레이 중 바로 입력 (스마트스코어 모드)</h2>
+      <p>필드에서 인터넷이 끊겨도 홀마다 큰 버튼으로 한 번에 기록하고, 연결되면 클라우드에 자동 동기화돼요.</p>
+      <button class="live-launch-btn" data-act="live-start">🏌️ 새 라운드 바로 입력 시작</button>
+    </div>`;
+  }
+
+  const h = Math.max(0, Math.min(17, Number(liveDraft.hole) || 0));
+  const par = liveDraft.par || DEFAULT_PAR;
+  const curPar = par[h] || 4;
+  const players = liveDraft.players || [];
+  const meName = players[0] || "";
+  const isOff = !navigator.onLine;
+  const rcCourses = recentCourseChips();
+  const rcPlayers = recentPlayerChips();
+
+  const holeBtn = (i) => {
+    const myV = meName && liveDraft.scores?.[meName]?.[i];
+    const has = myV !== "" && myV !== undefined && myV !== null && !isNaN(myV);
+    const ovStr = has ? (Number(myV) === 0 ? "E" : (Number(myV) > 0 ? `+${Number(myV)}` : `${Number(myV)}`)) : "·";
+    return `<button class="live-hbtn${i===h?" cur":""}${has?" done":""}" data-act="live-hole" data-h="${i}">
+      <small>${i+1}H</small><b>${ovStr}</b>
+    </button>`;
+  };
+
+  const quickOpts = [
+    { v: -2, lbl: "이글", cls: "egl" },
+    { v: -1, lbl: "버디", cls: "brd" },
+    { v: 0, lbl: "파", cls: "par" },
+    { v: 1, lbl: "보기", cls: "bgy" },
+    { v: 2, lbl: "더블", cls: "dbl" },
+    { v: 3, lbl: "트리플", cls: "dbl" },
+    { v: 4, lbl: "양파", cls: "dbl" }
+  ];
+
+  const playerCards = players.map((n) => {
+    const sc = (liveDraft.scores && liveDraft.scores[n]) || [];
+    const curVal = sc[h];
+    const has = curVal !== "" && curVal !== undefined && curVal !== null && !isNaN(curVal);
+    const numVal = has ? Number(curVal) : null;
+    const sumInfo = livePlayerSummary(n);
+    const sumStr = sumInfo.played
+      ? `${sumInfo.played}홀 · ${sumInfo.plusSum === 0 ? "E" : (sumInfo.plusSum > 0 ? `+${sumInfo.plusSum}` : sumInfo.plusSum)} (${sumInfo.grossSum}타)`
+      : "기록 시작 전";
+    const curCls = has ? liveScoreCls(numVal) : "";
+
+    return `<div class="live-player">
+      <div class="live-player-head">
+        <div>
+          <div class="live-pname">${esc(n)}</div>
+          <div class="live-pstat">${sumStr}</div>
+        </div>
+        <div class="live-pcur ${curCls}">${liveScoreLabel(curVal, curPar)}</div>
+      </div>
+      <div class="live-btns">
+        ${quickOpts.map(o => {
+          const isOn = has && numVal === o.v;
+          const vTxt = o.v > 0 ? `+${o.v}` : `${o.v}`;
+          return `<button class="live-sbtn${o.v===0?" par-btn":""}${isOn?" on "+o.cls:""}" data-act="live-set" data-n="${esc(n)}" data-v="${o.v}">
+            <b>${vTxt}</b><small>${o.lbl}</small>
+          </button>`;
+        }).join("")}
+        <div class="live-pm-wrap">
+          <button class="live-pm" data-act="live-step" data-n="${esc(n)}" data-d="-1" aria-label="${esc(n)} 한 타 줄이기">−</button>
+          <button class="live-pm" data-act="live-step" data-n="${esc(n)}" data-d="1" aria-label="${esc(n)} 한 타 늘리기">+</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+
+  const rankRows = players.map(n => {
+    const info = livePlayerSummary(n);
+    return { name: n, ...info };
+  }).sort((a,b) => (b.played ? 1 : 0) - (a.played ? 1 : 0) || a.plusSum - b.plusSum);
+
+  const totalFilled = players.reduce((acc, n) => acc + ((liveDraft.scores?.[n]||[]).filter(v => v !== "" && !isNaN(v)).length), 0);
+  const totalNeeded = players.length * 18;
+  const all18Done = players.length > 0 && totalFilled === totalNeeded;
+
+  let tableHtml = "";
+  if (liveDraft.showTable) {
+    const H = [...Array(18).keys()];
+    tableHtml = `<div class="sc-scroll"><table class="sc">
+      <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">OUT</th>${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">IN</th><th class="sub">합계</th></tr>
+      <tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(0,9))}</td>${H.slice(9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(9))}</td><td class="sub">${sum(par)}</td></tr>
+      ${players.map(n => {
+        const sc = liveDraft.scores?.[n] || [];
+        const info = livePlayerSummary(n);
+        const cell = i => {
+          const v = sc[i];
+          if (v === "" || v === undefined || v === null || isNaN(v)) return `<td>·</td>`;
+          const d = Number(v);
+          return `<td class="${cls(d)}">${d===0?"0":(d>0?`+${d}`:d)}</td>`;
+        };
+        const outVals = sc.slice(0,9).filter(v=>v!==""&&!isNaN(v)).map(Number);
+        const inVals = sc.slice(9,18).filter(v=>v!==""&&!isNaN(v)).map(Number);
+        const outStr = outVals.length ? `${sum(outVals)>=0?"+":""}${sum(outVals)}` : "";
+        const inStr = inVals.length ? `${sum(inVals)>=0?"+":""}${sum(inVals)}` : "";
+        const totStr = info.played ? `${info.plusSum>=0?"+":""}${info.plusSum} (${info.grossSum})` : "";
+        return `<tr><td class="name">${esc(n)}</td>${H.slice(0,9).map(cell).join("")}<td class="sub">${outStr}</td>${H.slice(9).map(cell).join("")}<td class="sub">${inStr}</td><td class="sub"><b>${totStr}</b></td></tr>`;
+      }).join("")}
+    </table></div>`;
+  }
+
+  return `<div class="card live-card">
+    <div class="live-topbar">
+      <div>
+        <h2 style="margin:0;font-size:22px">⛳ ${esc(liveDraft.course || "플레이 중 스코어 입력")}</h2>
+        <div class="label" style="text-transform:none">${esc(liveDraft.date)} · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span class="live-badge${isOff?" off":""}">${isOff?"📡 오프라인 저장됨":"💾 자동 저장됨"}</span>
+        <button class="btn small" data-act="live-toggle-setup">${liveDraft.showSetup?"▲ 설정 닫기":"⚙️ 구장·동반자"}</button>
+      </div>
+    </div>
+
+    ${liveDraft.showSetup ? `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px">
+      <div class="row">
+        <div class="field" style="flex-basis:145px"><label class="label" for="lv-date">날짜</label><input id="lv-date" type="date" value="${esc(liveDraft.date||"")}"></div>
+        <div class="field" style="flex-basis:115px"><label class="label" for="lv-tee">티업 시간</label><input id="lv-tee" type="time" step="60" value="${esc(liveDraft.teeTime||"")}"></div>
+        <div class="field" style="flex-basis:100%"><label class="label" for="lv-course">골프장 이름</label><input id="lv-course" list="course-list" maxlength="40" placeholder="예: 태국 CC / 파주CC" value="${esc(liveDraft.course||"")}">${courseListHtml()}</div>
+      </div>
+      ${rcCourses.length?`<div class="chips">${rcCourses.map(c=>`<button class="btn small" data-act="live-set-course" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}
+      <div class="field">
+        <span class="label">함께 치는 사람 (${players.length}명)</span>
+        <div class="chips">${players.map((n,i)=>`<span class="chip">${esc(n)}${players.length>1?` <button class="btn small" data-act="live-rm-player" data-i="${i}" style="padding:2px 6px">✕</button>`:""}</span>`).join("")}</div>
+        ${rcPlayers.length?`<div class="chips" style="margin-top:6px"><span class="label" style="align-self:center">빠른 추가:</span>${rcPlayers.map(n=>`<button class="btn small" data-act="live-add-known" data-n="${esc(n)}">+ ${esc(n)}</button>`).join("")}</div>`:""}
+        <div class="row" style="margin-top:6px">
+          <div class="field" style="flex:1 1 140px"><input id="lv-player" maxlength="12" placeholder="동반자 이름 입력"></div>
+          <button class="btn small primary" data-act="live-add-player" style="min-height:42px;padding:0 16px">추가</button>
+        </div>
+      </div>
+      <button class="btn primary" data-act="live-toggle-setup" style="min-height:44px;justify-content:center">✓ 설정 완료 · 점수 입력하기</button>
+    </div>` : ""}
+
+    <div style="display:flex;flex-direction:column;gap:5px">
+      <div class="live-hole-grid">${[0,1,2,3,4,5,6,7,8].map(holeBtn).join("")}</div>
+      <div class="live-hole-grid">${[9,10,11,12,13,14,15,16,17].map(holeBtn).join("")}</div>
+    </div>
+
+    <div class="live-hero">
+      <button class="live-nav-btn" data-act="live-hole" data-h="${h-1}" ${h<=0?"disabled":""}>◀ 이전</button>
+      <div class="live-hero-mid">
+        <div class="hnum">${h+1}번 홀</div>
+        <div class="hpar">PAR ${curPar} · ${h<9?"전반 OUT":"후반 IN"}</div>
+      </div>
+      <button class="live-nav-btn" data-act="live-hole" data-h="${h+1}" ${h>=17?"disabled":""}>다음 ▶</button>
+    </div>
+
+    <div class="live-par-row">
+      <div class="live-par-chips">
+        <span class="label" style="margin-right:2px">이 홀 파:</span>
+        ${[3,4,5].map(pv=>`<button class="live-par-chip${curPar===pv?" on":""}" data-act="live-par" data-p="${pv}">PAR ${pv}</button>`).join("")}
+      </div>
+      <button class="live-allpar-btn" data-act="live-all-par">⭕ 이 홀 전원 파(0)</button>
+    </div>
+
+    ${playerCards}
+
+    <div class="live-rank-bar">
+      ${rankRows.map((r,idx)=>`<div class="live-rank-chip">
+        <span>${idx+1}. ${esc(r.name)}</span>
+        <b>${r.played ? `${r.plusSum===0?"E":(r.plusSum>0?`+${r.plusSum}`:r.plusSum)} (${r.grossSum})` : "-"}</b>
+      </div>`).join("")}
+    </div>
+
+    <button class="btn small" data-act="live-toggle-table" style="align-self:flex-start">${liveDraft.showTable?"▲ 전체 스코어표 접기":"📋 전체 18홀 스코어표 보기"}</button>
+    ${tableHtml}
+
+    <div class="live-actions">
+      <button class="btn primary" data-act="live-save">${all18Done ? "💾 18홀 라운드 저장하기" : "💾 현재까지 저장하기 (빈 홀 파 처리)"}</button>
+      <button class="btn" data-act="live-cancel" style="flex:0 1 120px">🗑️ 취소</button>
+    </div>
+  </div>`;
+}
+
+/* 입력 화면 — 라이브 입력 + 사진으로 입력 */
 function viewInput(){
   if (!currentUser) {
     return `<div class="card" style="text-align:center;padding:48px 20px;border:1.5px dashed var(--line);background:var(--paper);border-radius:14px;margin-top:10px;">
@@ -1233,9 +1688,10 @@ function viewInput(){
     </div>`;
   }
   const wait = photoOk ? "" : `<div class="card"><div class="notice">사진 읽기를 준비하고 있어요. 잠시만 기다려 주세요.</div></div>`;
-  if(!draft.fromPhoto) return photoCard() + wait + courseStatus();
+  const liveBlock = viewLiveInput();
+  if(!draft.fromPhoto) return liveBlock + photoCard() + wait + courseStatus();
   const cn = String(draft.courseNames||"").split(/[\/,·]/).map(x=>x.trim()).filter(Boolean).join("/");
-  return photoCard() + `
+  return liveBlock + photoCard() + `
   <div class="card">
     <h2>새 라운드</h2>
     <div class="label" style="text-transform:none">사진에서 읽은 내용이에요. 틀린 곳은 눌러서 바로 고칠 수 있어요.</div>
@@ -4355,7 +4811,8 @@ document.addEventListener("click", async e=>{
   if(a==="switch-auth"){ authMode = t.dataset.mode; render(); return; }
   if(a==="sync-cloud"){
     if(!currentUser){ authModalOpen = true; toast("로그인이 필요합니다."); render(); return; }
-    t.disabled=true; toast("클라우드 기록을 동기화 중..."); await loadCloudRounds(); render(); toast("동기화 완료!"); return;
+    if(!navigator.onLine){ toast("📡 현재 오프라인 상태입니다. 인터넷 연결 후 다시 눌러 주세요."); return; }
+    t.disabled=true; toast("클라우드 기록을 동기화 중..."); await flushPendingQueue(); await loadCloudRounds(); render(); toast("동기화 완료!"); return;
   }
   if(a==="do-logout"){
     currentUser = null;
@@ -4563,8 +5020,106 @@ document.addEventListener("click", async e=>{
     }
   }
   if(a==="save") await doSave(t);
+  if(a==="live-start"){ startLiveRound(); return; }
+  if(a==="live-toggle-setup"){ liveDraft.showSetup = !liveDraft.showSetup; saveLiveDraft(); render(); return; }
+  if(a==="live-toggle-table"){ liveDraft.showTable = !liveDraft.showTable; saveLiveDraft(); render(); return; }
+  if(a==="live-set-course"){ liveDraft.course = t.dataset.c || ""; saveLiveDraft(); render(); return; }
+  if(a==="live-add-known"){ addLivePlayer(t.dataset.n); return; }
+  if(a==="live-add-player"){ addLivePlayer($("#lv-player")?.value); return; }
+  if(a==="live-rm-player"){
+    const idx = +t.dataset.i;
+    const removed = liveDraft.players.splice(idx, 1)[0];
+    if(removed && liveDraft.scores) delete liveDraft.scores[removed];
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="live-hole"){
+    const nh = +t.dataset.h;
+    if(nh>=0 && nh<=17){ liveDraft.hole = nh; liveDraft.showSetup = false; saveLiveDraft(); render(); }
+    return;
+  }
+  if(a==="live-par"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    if(!Array.isArray(liveDraft.par)) liveDraft.par = DEFAULT_PAR.slice();
+    liveDraft.par[h] = +t.dataset.p || 4;
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="live-all-par"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    (liveDraft.players||[]).forEach(n => {
+      if(!liveDraft.scores) liveDraft.scores = {};
+      if(!Array.isArray(liveDraft.scores[n])) liveDraft.scores[n] = Array(18).fill("");
+      liveDraft.scores[n][h] = "0";
+    });
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="live-set"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    setLiveScore(t.dataset.n, h, +t.dataset.v);
+    return;
+  }
+  if(a==="live-step"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    const n = t.dataset.n, d = +t.dataset.d;
+    const cur = liveDraft.scores?.[n]?.[h];
+    const base = (cur === "" || cur === undefined || cur === null || isNaN(cur)) ? 0 : Number(cur);
+    setLiveScore(n, h, base + d);
+    return;
+  }
+  if(a==="live-cancel"){
+    if(confirm("진행 중인 라운드 입력을 취소할까요?")){
+      liveDraft = { active: false };
+      saveLiveDraft(); render(); toast("입력을 취소했어요");
+    }
+    return;
+  }
+  if(a==="live-save"){
+    if(!currentUser){ authModalOpen = true; toast("로그인해야 저장할 수 있어요."); render(); return; }
+    const course = String(liveDraft.course || "").trim() || "골프장 미입력";
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(liveDraft.date||"") ? liveDraft.date : nowKst().slice(0,10);
+    const par = Array.isArray(liveDraft.par) && liveDraft.par.length===18 ? liveDraft.par.slice() : DEFAULT_PAR.slice();
+    const players = (liveDraft.players || []).map(n => {
+      const sc = (liveDraft.scores && liveDraft.scores[n]) || [];
+      const holes = [];
+      for(let i=0;i<18;i++){
+        const v = sc[i];
+        const ov = (v === "" || v === undefined || v === null || isNaN(v)) ? 0 : Number(v);
+        holes.push((par[i]||4) + ov);
+      }
+      return { name: n, holes, total: sum(holes) };
+    });
+    if(!players.length){ toast("플레이어를 1명 이상 넣어 주세요"); return; }
+    const r = {
+      id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+      date,
+      teeTime: liveDraft.teeTime || null,
+      course: normCourse(course),
+      courses: [],
+      photos: [],
+      videos: [],
+      greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
+      par,
+      players,
+      createdAt: Date.now()
+    };
+    r.story = generateSmartStory(r, rounds);
+    t.disabled = true;
+    await saveRound(r);
+    liveDraft = { active: false };
+    saveLiveDraft();
+    tab = "rounds";
+    render();
+    if(navigator.onLine) toast("라운드를 저장했어요!");
+    return;
+  }
+});
+document.addEventListener("input", e=>{
+  if(!liveDraft || !liveDraft.active) return;
+  if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
+  if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
+  if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; saveLiveDraft(); }
 });
 document.addEventListener("keydown", e=>{
+  if(e.key==="Enter" && e.target.id==="lv-player"){ e.preventDefault(); addLivePlayer(e.target.value); }
   if(e.key==="Enter" && e.target.id==="f-player"){ e.preventDefault(); addPlayer(e.target.value); }
   if(e.key==="Enter" && (e.target.id==="login-username" || e.target.id==="login-password")){
     e.preventDefault();
