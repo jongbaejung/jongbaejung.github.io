@@ -1183,6 +1183,9 @@ function render(){
   }
   gm.innerHTML = grpModalOpen ? renderGroupModal() : "";
 
+  if (tab === "input" && currentUser && liveDraft && liveDraft.active) {
+    updateLiveScorecardPreview();
+  }
 }
 
 
@@ -1632,6 +1635,20 @@ function viewLiveInput() {
     <div class="live-actions">
       <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? "💾 18홀 저장하기" : "💾 저장하기")}</button>
       <button class="btn" data-act="live-cancel" style="flex:0 1 110px">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 취소"}</button>
+    </div>
+
+    <div id="live-sc-preview-wrap" style="margin-top:14px;padding-top:14px;border-top:1.5px dashed var(--line)">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <b style="font-size:15px;color:var(--ink)">📸 실시간 스코어카드</b>
+        <span style="font-size:12px;color:var(--muted)">입력할 때마다 바로 반영돼요</span>
+      </div>
+      <div style="border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
+        <img id="live-sc-preview-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn primary" data-act="live-download-card" style="flex:1;min-height:44px;justify-content:center">💾 이미지 저장</button>
+        <button class="btn" data-act="live-share-card" style="flex:1;min-height:44px;justify-content:center">💬 카톡 / 공유</button>
+      </div>
     </div>
   </div>`;
 }
@@ -2903,6 +2920,40 @@ function drawScoreCell(ctx, cx, cy, val, diff){
   }
 }
 
+function liveDraftAsRound(){
+  if(!liveDraft || !liveDraft.active) return null;
+  const par = Array.isArray(liveDraft.par) && liveDraft.par.length === 18 ? liveDraft.par : DEFAULT_PAR;
+  const players = (liveDraft.players || []).map(n => {
+    const sc = (liveDraft.scores && liveDraft.scores[n]) || [];
+    const holes = Array.from({ length: 18 }, (_, i) => {
+      const v = sc[i];
+      if (v === "" || v === undefined || v === null || isNaN(v)) return 0;
+      return Math.max(1, (par[i] || 4) + Number(v));
+    });
+    return { name: n, holes };
+  });
+  return {
+    date: liveDraft.date || nowKst().slice(0, 10),
+    teeTime: liveDraft.teeTime || "",
+    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드",
+    par,
+    players,
+    memo: "",
+    _forceHoles: true
+  };
+}
+
+function updateLiveScorecardPreview(){
+  const img = document.getElementById("live-sc-preview-img");
+  if(!img) return;
+  const r = liveDraftAsRound();
+  if(!r) return;
+  try {
+    const canvas = renderScorecardToCanvas(r);
+    img.src = canvas.toDataURL("image/png");
+  } catch(e) {}
+}
+
 function renderScorecardToCanvas(r){
   const canvas = document.createElement("canvas");
   const scale = 2; // 레티나 고해상도
@@ -2912,9 +2963,15 @@ function renderScorecardToCanvas(r){
   const totals = r.players.map(p => ({ n: p.name, t: playerTotal(p) }));
   const validTotals = totals.filter(x => x.t > 0);
   const best = validTotals.length ? Math.min(...validTotals.map(x => x.t)) : 999;
-  const hasHoles = r.par && r.players.some(p => Array.isArray(p.holes) && p.holes.length === 18 && p.holes.some(v => v > 0));
+  const hasHoles = !!r._forceHoles || (r.par && r.players.some(p => Array.isArray(p.holes) && p.holes.length === 18 && p.holes.some(v => v > 0)));
   const hp = hasHoles ? r.players.filter(p => Array.isArray(p.holes) && p.holes.length === 18) : r.players;
-  const sortedPlayers = r.players.map(p => ({ n: p.name, t: playerTotal(p) })).filter(x => x.t > 0).sort((a,b) => a.t - b.t);
+  const sortedPlayers = r.players.map(p => {
+    const t = playerTotal(p);
+    const playedPar = (r.par && Array.isArray(p.holes) && p.holes.some(v => v > 0))
+      ? p.holes.reduce((acc, v, idx) => acc + (v > 0 ? ((r.par[idx]) || 4) : 0), 0)
+      : pt;
+    return { n: p.name, t, playedPar };
+  }).filter(x => x.t > 0).sort((a,b) => (a.t - a.playedPar) - (b.t - b.playedPar));
   
   // 동적 높이 계산
   let H = 88; // 헤더 + 상단 여백
@@ -3035,7 +3092,14 @@ function renderScorecardToCanvas(r){
       hp.forEach((pl) => {
         const pHoles = Array.isArray(pl.holes) ? pl.holes : [];
         const halfSum = sum(pHoles.slice(holeStart, holeStart + 9));
-        const halfDiff = halfSum - parSumHalf;
+        let halfPlayedPar = 0, halfPlayedCount = 0;
+        for (let i = holeStart; i < holeStart + 9; i++) {
+          if (pHoles[i] > 0) {
+            halfPlayedPar += ((r.par && r.par[i]) || 4);
+            halfPlayedCount++;
+          }
+        }
+        const halfDiff = halfPlayedCount ? (halfSum - halfPlayedPar) : 0;
         const plTotal = playerTotal(pl);
         const endScore = isFront ? halfSum : plTotal;
 
@@ -3062,9 +3126,9 @@ function renderScorecardToCanvas(r){
         }
 
         // T (반라운드 오버 합계)
-        ctx.fillStyle = halfDiff < 0 ? "#dc2626" : "#111827";
+        ctx.fillStyle = (halfPlayedCount && halfDiff < 0) ? "#dc2626" : "#111827";
         ctx.font = "bold 13.5px 'Pretendard', -apple-system, sans-serif";
-        ctx.fillText(halfSum ? String(halfDiff) : "-", x + colTW / 2, curY + 25);
+        ctx.fillText(halfPlayedCount ? String(halfDiff) : "-", x + colTW / 2, curY + 25);
         x += colTW;
 
         // 타수 / 합계
@@ -3129,7 +3193,7 @@ function renderScorecardToCanvas(r){
     ctx.textAlign = "left";
     const rankTxt = sortedPlayers.map((p, idx) => {
       const m = idx === 0 ? "🏆 1위" : `${idx + 1}위`;
-      const rel = relStr(p.t - pt);
+      const rel = relStr(p.t - (p.playedPar || pt));
       return `${m} ${p.n} (${p.t} / ${rel})`;
     }).join("   ·   ");
     ctx.fillText(rankTxt.slice(0, 75), startX + 14, curY + 24);
@@ -5068,6 +5132,25 @@ document.addEventListener("click", async e=>{
     const cur = liveDraft.scores?.[n]?.[h];
     const base = (cur === "" || cur === undefined || cur === null || isNaN(cur)) ? 0 : Number(cur);
     setLiveScore(n, h, base + d);
+    return;
+  }
+  if(a==="live-download-card"){
+    const r = liveDraftAsRound();
+    if(!r) return;
+    const canvas = renderScorecardToCanvas(r);
+    const safeCourse = (r.course || "골프장").replace(/\s+/g, "_");
+    const aEl = document.createElement("a");
+    aEl.href = canvas.toDataURL("image/png");
+    aEl.download = `스코어카드_${r.date}_${safeCourse}.png`;
+    document.body.appendChild(aEl);
+    aEl.click();
+    aEl.remove();
+    toast("스코어카드 이미지를 저장했어요!");
+    return;
+  }
+  if(a==="live-share-card"){
+    const r = liveDraftAsRound();
+    if(r) openShareCardModal(r);
     return;
   }
   if(a==="live-cancel"){
