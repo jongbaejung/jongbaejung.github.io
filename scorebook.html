@@ -1765,11 +1765,15 @@ function viewLiveInput() {
       <button class="live-nav-btn" data-act="live-hole" data-h="${h+1}" ${h>=17?"disabled":""}>다음 ▶</button>
     </div>
 
+    <div style="display:flex;gap:8px">
+      <button class="btn small" data-act="live-all-par" style="flex:1;justify-content:center;font-weight:700">⭕ 전원 파(0)</button>
+      <button class="btn small" data-act="live-all-bogey" style="flex:1;justify-content:center;font-weight:700">🟦 전원 보기(+1)</button>
+    </div>
+
     ${playerCards}
 
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <div style="display:flex;justify-content:flex-start;align-items:center;gap:8px">
       <button class="btn small" data-act="live-toggle-table">${liveDraft.showTable?"▲ 전체 표 접기":"📋 전체 18홀 표 보기"}</button>
-      <button class="btn small" data-act="live-all-par">⭕ 이 홀 전원 파(0)</button>
     </div>
     ${tableHtml}
 
@@ -5263,6 +5267,15 @@ document.addEventListener("click", async e=>{
       if(!liveDraft.scores) liveDraft.scores = {};
       if(!Array.isArray(liveDraft.scores[n])) liveDraft.scores[n] = Array(18).fill("");
       liveDraft.scores[n][h] = "0";
+    });
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="live-all-bogey"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    (liveDraft.players||[]).forEach(n => {
+      if(!liveDraft.scores) liveDraft.scores = {};
+      if(!Array.isArray(liveDraft.scores[n])) liveDraft.scores[n] = Array(18).fill("");
+      liveDraft.scores[n][h] = "1";
     });
     saveLiveDraft(); render(); return;
   }
