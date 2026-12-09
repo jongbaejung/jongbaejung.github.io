@@ -7235,31 +7235,66 @@ async function startBurstStream() {
     try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {}
     burstCam.stream = null;
   }
+  const vConstraint = { facingMode: { ideal: burstCam.facing } };
   let stream;
   if (burstCam.media === "video") {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: true
-      });
+      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: true });
     } catch {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false
-      });
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: false });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
     }
   } else {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-      audio: false
-    });
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: false });
+    } catch {
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
   }
   burstCam.stream = stream;
   const video = document.getElementById("burst-video");
   if (video) {
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "");
+    video.muted = true;
     video.srcObject = stream;
     try { await video.play(); } catch {}
   }
+}
+
+function showBurstIosFallback(ov, mode, mediaType, reason) {
+  if (!ov) return;
+  const fbId = mediaType === "video"
+    ? (mode === "guest" ? "lv-guest-vid-cam" : "lv-hole-vid-cam")
+    : (mode === "guest" ? "lv-guest-cam" : "lv-hole-cam");
+  const isVid = mediaType === "video";
+  const stage = ov.querySelector("#burst-stage");
+  if (!stage) return;
+  const oldFb = ov.querySelector("#burst-ios-fallback");
+  if (oldFb) oldFb.remove();
+  const box = document.createElement("div");
+  box.id = "burst-ios-fallback";
+  box.style.cssText = "position:absolute;inset:0;z-index:5;background:rgba(15,23,42,0.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#fff";
+  box.innerHTML = `
+    <div style="font-size:40px">${isVid ? "🎥" : "📷"}</div>
+    <div style="font-size:17px;font-weight:800">아이폰/인앱 브라우저 카메라 안내</div>
+    <div style="font-size:13.5px;color:#cbd5e1;line-height:1.5;max-width:300px">
+      ${esc(reason || "현재 브라우저에서 연속 촬영 카메라 화면을 직접 열 수 없어요.")}<br>
+      아래 버튼을 누르면 기본 카메라가 바로 열립니다.
+    </div>
+    <label for="${fbId}" id="burst-fb-open-btn" style="display:inline-flex;align-items:center;justify-content:center;min-width:220px;min-height:54px;padding:0 22px;border-radius:14px;background:${isVid ? "#2563eb" : "#16a34a"};color:#fff;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.4)">
+      ${isVid ? "🎥 기본 카메라로 동영상 찍기" : "📷 기본 카메라로 사진 찍기"}
+    </label>
+    <button type="button" id="burst-fb-close" style="min-height:40px;padding:0 18px;border-radius:10px;border:1px solid #475569;background:transparent;color:#cbd5e1;font-size:13.5px;font-weight:700;cursor:pointer">닫기</button>
+  `;
+  stage.appendChild(box);
+  box.querySelector("#burst-fb-open-btn").addEventListener("click", () => {
+    setTimeout(closeBurstCamera, 300);
+  });
+  box.querySelector("#burst-fb-close").addEventListener("click", closeBurstCamera);
 }
 
 async function openBurstCamera(mode, mediaType = "photo") {
@@ -7301,8 +7336,8 @@ async function openBurstCamera(mode, mediaType = "photo") {
         <button type="button" id="burst-close-top" style="min-height:34px;padding:0 12px;border-radius:8px;border:0;background:#16a34a;color:#fff;font-size:13px;font-weight:800;cursor:pointer">완료</button>
       </div>
     </div>
-    <div style="position:relative;flex:1;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center">
-      <video id="burst-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+    <div id="burst-stage" style="position:relative;flex:1;min-height:240px;width:100%;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center">
+      <video id="burst-video" autoplay playsinline webkit-playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
       <div id="burst-flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.08s"></div>
       <div id="burst-status-badge" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(0,0,0,0.62);color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap"></div>
     </div>
@@ -7351,12 +7386,7 @@ async function openBurstCamera(mode, mediaType = "photo") {
   try {
     await startBurstStream();
   } catch (err) {
-    closeBurstCamera();
-    toast("카메라 권한이 없어 기본 카메라로 열어요");
-    const fbId = mt === "video"
-      ? (m === "guest" ? "lv-guest-vid-cam" : "lv-hole-vid-cam")
-      : (m === "guest" ? "lv-guest-cam" : "lv-hole-cam");
-    document.getElementById(fbId)?.click();
+    showBurstIosFallback(ov, m, mt, "카메라 권한이 막혀 있거나 인앱 브라우저에서 직접 카메라를 열 수 없어요.");
   }
 }
 
