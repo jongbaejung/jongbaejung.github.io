@@ -288,6 +288,9 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .lightbox img,.lightbox video{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#000}
 .lightbox .lb-top{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:calc(14px + env(safe-area-inset-left,0px));right:calc(14px + env(safe-area-inset-right,0px));display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none;z-index:2}
 .lightbox .lb-counter{background:rgba(0,0,0,.55);color:#fff;padding:6px 12px;border-radius:999px;font:700 13px var(--body);backdrop-filter:blur(4px);max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lightbox .lb-actions{display:flex;align-items:center;gap:8px;pointer-events:auto}
+.lightbox .lb-dl{pointer-events:auto;background:rgba(21,128,61,.88);color:#fff;border:0;border-radius:8px;padding:8px 13px;font:700 14px var(--body);cursor:pointer;backdrop-filter:blur(4px)}
+.lightbox .lb-dl:disabled{opacity:.6;cursor:wait}
 .lightbox .lb-close{pointer-events:auto;background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:600 15px var(--body);cursor:pointer;backdrop-filter:blur(4px)}
 .lightbox .lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border-radius:12px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:26px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2;backdrop-filter:blur(4px)}
 .lightbox .lb-nav:active{background:rgba(255,255,255,.32)}
@@ -1022,7 +1025,10 @@ function openMediaLightbox(clickedEl) {
   lb.innerHTML = `
     <div class="lb-top">
       <div class="lb-counter"></div>
-      <button type="button" class="lb-close">닫기</button>
+      <div class="lb-actions">
+        <button type="button" class="lb-dl">⬇️ 저장</button>
+        <button type="button" class="lb-close">닫기</button>
+      </div>
     </div>
     <button type="button" class="lb-nav lb-prev" aria-label="이전">‹</button>
     <div class="lb-stage"></div>
@@ -1032,6 +1038,7 @@ function openMediaLightbox(clickedEl) {
   const counterEl = lb.querySelector(".lb-counter");
   const prevBtn = lb.querySelector(".lb-prev");
   const nextBtn = lb.querySelector(".lb-next");
+  const dlBtn = lb.querySelector(".lb-dl");
   const renderItem = () => {
     const curVid = stage.querySelector("video");
     if (curVid) { try { curVid.pause(); curVid.removeAttribute("src"); curVid.load(); } catch(_) {} }
@@ -1065,6 +1072,35 @@ function openMediaLightbox(clickedEl) {
   document.addEventListener("keydown", onKey);
   prevBtn.addEventListener("click", e => { e.stopPropagation(); step(-1); });
   nextBtn.addEventListener("click", e => { e.stopPropagation(); step(1); });
+  dlBtn.addEventListener("click", async e => {
+    e.stopPropagation();
+    const item = items[idx];
+    if (!item || !item.src) return;
+    const oldTxt = dlBtn.textContent;
+    dlBtn.disabled = true;
+    dlBtn.textContent = "저장 중...";
+    try {
+      const ext = item.type === "video" ? (item.src.match(/\.([a-z0-9]+)(?:\?|$)/i)?.[1] || "mp4") : (item.src.match(/\.([a-z0-9]+)(?:\?|$)/i)?.[1] || "jpg");
+      const safeName = `scorebook_${item.type}_${idx + 1}.${ext}`;
+      const res = await fetch(item.src);
+      if (!res.ok) throw new Error("fetch failed");
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = safeName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+      toast(item.type === "video" ? "동영상 다운로드를 시작했어요" : "사진 다운로드를 시작했어요");
+    } catch (_) {
+      window.open(item.src, "_blank", "noopener");
+    } finally {
+      dlBtn.disabled = false;
+      dlBtn.textContent = oldTxt;
+    }
+  });
   lb.querySelector(".lb-close").addEventListener("click", e => { e.stopPropagation(); close(); });
   lb.addEventListener("click", e => { if (e.target === lb || e.target === stage) close(); });
   let sx = 0, sy = 0;
