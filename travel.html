@@ -1592,17 +1592,20 @@ textarea.inp{min-height:74px;resize:vertical}
     } else {
       currentUser = loadUserFromStorage();
       liveDraft = loadLiveDraft();
-      if (currentUser) {
-        await Promise.all([loadTrips(), loadFamilyTrips()]);
-        if (currentUser.username !== "jongbaejung") {
-          const acc = familyAccounts.find(x => x.id === currentUser.id || x.username === currentUser.username);
-          if (!acc || acc.status !== "approved") {
-            currentUser = null;
-            try { localStorage.removeItem("jjb_travel_user"); } catch(_) {}
-          }
-        }
-      }
       render();
+      if (currentUser) {
+        try {
+          await Promise.all([loadTrips(), loadFamilyTrips()]);
+          if (currentUser.username !== "jongbaejung") {
+            const acc = familyAccounts.find(x => x.id === currentUser.id || x.username === currentUser.username);
+            if (!acc || acc.status !== "approved") {
+              currentUser = null;
+              try { localStorage.removeItem("jjb_travel_user"); } catch(_) {}
+            }
+          }
+        } catch(_) {}
+        render();
+      }
     }
   })();
 })();
