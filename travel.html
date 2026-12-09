@@ -589,12 +589,14 @@ textarea.inp{min-height:74px;resize:vertical}
           </div>
         </div>
 
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+          <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 연속 사진 찍기</button>
+          <button type="button" data-act="open-burst-cam" data-mode="host" data-media="video" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</button>
+        </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <label for="tr-host-cam" class="btn small" style="cursor:pointer;background:#fef2f2;border-color:#fca5a5;color:#b91c1c;font-weight:700">📷 사진 찍기</label>
-          <label for="tr-host-file" class="btn small" style="cursor:pointer">🖼️ 앨범</label>
-          <label for="tr-host-vid-cam" class="btn small" style="cursor:pointer;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700">🎥 동영상 찍기</label>
-          <label for="tr-host-vid-file" class="btn small" style="cursor:pointer">🎬 동영상 올리기</label>
-          ${(sp.photos?.length) ? `<button class="btn small" data-act="ai-suggest" style="background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:800">✨ AI 추천</button>` : ""}
+          <label for="tr-host-file" class="btn small" style="flex:1;justify-content:center;min-height:38px;cursor:pointer">🖼️ 앨범에서 사진</label>
+          <label for="tr-host-vid-file" class="btn small" style="flex:1;justify-content:center;min-height:38px;cursor:pointer">🎬 동영상 올리기</label>
+          ${(sp.photos?.length) ? `<button class="btn small" data-act="ai-suggest" style="min-height:38px;background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:800">✨ AI 추천</button>` : ""}
         </div>
         ${aiSuggestion ? `
           <div style="margin-bottom:10px;padding:10px;border-radius:10px;background:#fefce8;border:1px solid #fde047;font-size:12.5px">
@@ -720,11 +722,13 @@ textarea.inp{min-height:74px;resize:vertical}
                   <button class="btn small primary" data-act="lv-add-spot-submit">장면 추가하기</button>
                 </div>
               </div>` : ""}
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <label for="tr-guest-cam" class="btn small" style="cursor:pointer;background:#fef2f2;border-color:#fca5a5;color:#b91c1c;font-weight:700">📷 사진 찍기</label>
-              <label for="tr-guest-file" class="btn small" style="cursor:pointer">🖼️ 앨범</label>
-              <label for="tr-guest-vid-cam" class="btn small" style="cursor:pointer;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700">🎥 동영상 찍기</label>
-              <label for="tr-guest-vid-file" class="btn small" style="cursor:pointer">🎬 동영상 올리기</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+              <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 연속 사진 찍기</button>
+              <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="video" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <label for="tr-guest-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
+              <label for="tr-guest-vid-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
             </div>
             <div id="lv-guest-upload-status" style="display:${(liveGuestUploadMsg||liveGuestUploadErr)?"block":"none"};margin-top:8px;padding:7px 10px;border-radius:8px;border:1px solid ${liveGuestUploadErr?"#fecaca":"#bfdbfe"};background:${liveGuestUploadErr?"#fef2f2":"#eff6ff"};color:${liveGuestUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveGuestUploadErr || liveGuestUploadMsg)}</div>
           </div>`);
@@ -1268,6 +1272,7 @@ textarea.inp{min-height:74px;resize:vertical}
       liveDraft = null; saveLiveDraft(); render(); toast("취소했어요."); return;
     }
     if (a === "set-cat" && liveDraft) { liveDraft.category = t.dataset.cat; saveLiveDraft(); scheduleLivePush(); render(); return; }
+    if (a === "open-burst-cam") { openBurstCamera(t.dataset.mode || "host", t.dataset.media || "photo"); return; }
     if (a === "spot-prev" && liveDraft) { liveDraft.spotIdx = Math.max(0, (liveDraft.spotIdx||0) - 1); saveLiveDraft(); render(); return; }
     if (a === "spot-next" && liveDraft) { liveDraft.spotIdx = Math.min((liveDraft.spots?.length||1)-1, (liveDraft.spotIdx||0) + 1); saveLiveDraft(); render(); return; }
     if (a === "spot-add" && liveDraft) {
@@ -1584,6 +1589,322 @@ textarea.inp{min-height:74px;resize:vertical}
       }
     }
   });
+
+  /* ===== 연속 사진·동영상 자동 촬영 (확인 없이 즉시 업로드) ===== */
+  const burstCam = {
+    open: false, mode: "host", media: "photo", facing: "environment", stream: null,
+    queue: [], processing: false, uploaded: 0, vidUploaded: 0, spotIdx: 0,
+    recorder: null, recChunks: [], recording: false, recStart: 0, recTimer: null, vidPct: 0
+  };
+
+  function updateBurstStatusUI() {
+    const badge = document.getElementById("burst-status-badge");
+    if (!badge) return;
+    if (burstCam.recording) {
+      const sec = Math.max(0, Math.floor((Date.now() - burstCam.recStart) / 1000));
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(sec % 60).padStart(2, "0");
+      badge.style.background = "rgba(220,38,38,0.92)";
+      badge.textContent = `🔴 녹화 중 ${mm}:${ss} · 중지하면 바로 올라가요`;
+      return;
+    }
+    const pending = burstCam.queue.length + (burstCam.processing ? 1 : 0);
+    if (pending > 0) {
+      badge.style.background = "rgba(37,99,235,0.9)";
+      const pctTxt = burstCam.vidPct > 0 ? ` ${burstCam.vidPct}%` : "";
+      badge.textContent = `⏳ 올리는 중 ${pending}건${pctTxt} · 사진 ${burstCam.uploaded} / 영상 ${burstCam.vidUploaded}`;
+    } else if (burstCam.uploaded > 0 || burstCam.vidUploaded > 0) {
+      badge.style.background = "rgba(22,163,74,0.92)";
+      badge.textContent = `✅ 자동 저장 완료 (사진 ${burstCam.uploaded}장 · 영상 ${burstCam.vidUploaded}편)`;
+    } else {
+      badge.style.background = "rgba(0,0,0,0.62)";
+      badge.textContent = burstCam.media === "video"
+        ? "녹화 후 중지하면 확인 없이 바로 올라가요"
+        : "셔터를 누르면 확인 없이 바로 올라가요";
+    }
+  }
+
+  async function processBurstQueue() {
+    if (burstCam.processing) return;
+    burstCam.processing = true;
+    updateBurstStatusUI();
+    try {
+      while (burstCam.queue.length > 0) {
+        const item = burstCam.queue.shift();
+        burstCam.vidPct = 0;
+        updateBurstStatusUI();
+        const s = item.spotIdx;
+        if (item.kind === "video") {
+          const f = item.file;
+          if (item.mode === "guest") {
+            if (!isLiveViewer || !liveViewerUnlocked) continue;
+            if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
+            const up = await uploadVideoToCloud(f, liveId, pct => { burstCam.vidPct = pct; updateBurstStatusUI(); });
+            if (up) {
+              liveGuestMedia.spots[s].videos.push(up);
+              const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+              if (ok) {
+                mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
+                burstCam.vidUploaded++;
+                render();
+              }
+            }
+          } else {
+            if (!liveDraft) continue;
+            const sp = liveDraft.spots[s];
+            if (!sp) continue;
+            sp.videos = sp.videos || [];
+            const up = await uploadVideoToCloud(f, liveDraft.id, pct => { burstCam.vidPct = pct; updateBurstStatusUI(); });
+            if (up) {
+              sp.videos.push(up);
+              saveLiveDraft(); scheduleLivePush();
+              burstCam.vidUploaded++;
+              render();
+            }
+          }
+        } else {
+          if (item.mode === "guest") {
+            if (!isLiveViewer || !liveViewerUnlocked) continue;
+            if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
+            liveGuestMedia.spots[s].photos.push(item.dataUrl);
+            const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+            if (ok) {
+              mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
+              burstCam.uploaded++;
+              render();
+            }
+          } else {
+            if (!liveDraft) continue;
+            const sp = liveDraft.spots[s];
+            if (!sp) continue;
+            sp.photos = sp.photos || [];
+            sp.photos.push(item.dataUrl);
+            saveLiveDraft(); scheduleLivePush();
+            burstCam.uploaded++;
+            render();
+          }
+        }
+        burstCam.vidPct = 0;
+        updateBurstStatusUI();
+      }
+    } catch (err) {
+      console.warn("Travel burst upload err:", err);
+      toast(err?.message || "자동 저장 중 오류가 났어요");
+    } finally {
+      burstCam.processing = false;
+      burstCam.vidPct = 0;
+      updateBurstStatusUI();
+      if (!burstCam.open && (burstCam.uploaded > 0 || burstCam.vidUploaded > 0)) {
+        toast(`자동 저장 완료! (사진 ${burstCam.uploaded}장 · 영상 ${burstCam.vidUploaded}편)`);
+      }
+    }
+  }
+
+  function snapBurstPhoto() {
+    if (burstCam.media !== "photo") return;
+    const video = document.getElementById("burst-video");
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    const flash = document.getElementById("burst-flash");
+    if (flash) { flash.style.opacity = "0.75"; setTimeout(() => { if (flash) flash.style.opacity = "0"; }, 90); }
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const scale = Math.min(1, 960 / Math.max(vw, vh));
+    const cw = Math.max(1, Math.round(vw * scale));
+    const ch = Math.max(1, Math.round(vh * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = cw; canvas.height = ch;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, cw, ch);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+    const thumbs = document.getElementById("burst-thumbs");
+    if (thumbs) {
+      const img = document.createElement("img");
+      img.src = dataUrl;
+      img.style.cssText = "width:48px;height:48px;border-radius:6px;object-fit:cover;border:1.5px solid #4ade80;flex-shrink:0";
+      thumbs.insertBefore(img, thumbs.firstChild);
+    }
+    burstCam.queue.push({ kind: "photo", mode: burstCam.mode, spotIdx: burstCam.spotIdx, dataUrl });
+    processBurstQueue();
+  }
+
+  function updateBurstShutterBtn() {
+    const snapBtn = document.getElementById("burst-snap");
+    const mp = document.getElementById("burst-mode-photo");
+    const mv = document.getElementById("burst-mode-video");
+    if (mp && mv) {
+      mp.style.background = burstCam.media === "photo" ? "#16a34a" : "#1e293b";
+      mv.style.background = burstCam.media === "video" ? "#2563eb" : "#1e293b";
+    }
+    if (!snapBtn) return;
+    if (burstCam.media === "video") {
+      if (burstCam.recording) {
+        snapBtn.style.background = "#111827";
+        snapBtn.style.borderColor = "#ef4444";
+        snapBtn.textContent = "⏹️";
+      } else {
+        snapBtn.style.background = "#dc2626";
+        snapBtn.style.borderColor = "#fff";
+        snapBtn.textContent = "🎥";
+      }
+    } else {
+      snapBtn.style.background = "#16a34a";
+      snapBtn.style.borderColor = "#fff";
+      snapBtn.textContent = "📸";
+    }
+  }
+
+  function toggleBurstVideoRecord() {
+    if (burstCam.recording && burstCam.recorder) {
+      try { burstCam.recorder.stop(); } catch {}
+      return;
+    }
+    if (!burstCam.stream || typeof MediaRecorder === "undefined") {
+      closeBurstCamera();
+      document.getElementById(burstCam.mode === "guest" ? "tr-guest-vid-cam" : "tr-host-vid-cam")?.click();
+      return;
+    }
+    const mimes = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+    let chosen = "";
+    for (const m of mimes) { try { if (MediaRecorder.isTypeSupported(m)) { chosen = m; break; } } catch {} }
+    burstCam.recChunks = [];
+    let rec;
+    try { rec = chosen ? new MediaRecorder(burstCam.stream, { mimeType: chosen, videoBitsPerSecond: 2500000 }) : new MediaRecorder(burstCam.stream); }
+    catch { rec = new MediaRecorder(burstCam.stream); }
+    burstCam.recorder = rec;
+    burstCam.recording = true;
+    burstCam.recStart = Date.now();
+    rec.ondataavailable = ev => { if (ev.data && ev.data.size > 0) burstCam.recChunks.push(ev.data); };
+    rec.onstop = () => {
+      burstCam.recording = false;
+      if (burstCam.recTimer) { clearInterval(burstCam.recTimer); burstCam.recTimer = null; }
+      updateBurstShutterBtn();
+      const actualType = rec.mimeType || chosen || "video/webm";
+      const ext = actualType.includes("mp4") ? "mp4" : "webm";
+      const blob = new Blob(burstCam.recChunks, { type: actualType });
+      burstCam.recChunks = [];
+      if (blob.size > 0) {
+        const file = new File([blob], `travel_s${burstCam.spotIdx + 1}_${Date.now()}.${ext}`, { type: actualType });
+        const thumbs = document.getElementById("burst-thumbs");
+        if (thumbs) {
+          const b = document.createElement("div");
+          b.style.cssText = "height:48px;padding:0 10px;border-radius:6px;background:#1e3a8a;border:1.5px solid #60a5fa;color:#fff;font-size:11.5px;font-weight:800;display:flex;align-items:center;flex-shrink:0";
+          b.textContent = `🎬 ${(blob.size / (1024 * 1024)).toFixed(1)}MB`;
+          thumbs.insertBefore(b, thumbs.firstChild);
+        }
+        burstCam.queue.push({ kind: "video", mode: burstCam.mode, spotIdx: burstCam.spotIdx, file });
+        processBurstQueue();
+      }
+      updateBurstStatusUI();
+    };
+    rec.start(500);
+    burstCam.recTimer = setInterval(updateBurstStatusUI, 500);
+    updateBurstShutterBtn();
+    updateBurstStatusUI();
+  }
+
+  function closeBurstCamera() {
+    if (burstCam.recording && burstCam.recorder) { try { burstCam.recorder.stop(); } catch {} }
+    if (burstCam.recTimer) { clearInterval(burstCam.recTimer); burstCam.recTimer = null; }
+    burstCam.recording = false;
+    burstCam.open = false;
+    if (burstCam.stream) { try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {} burstCam.stream = null; }
+    document.getElementById("burst-cam-overlay")?.remove();
+  }
+
+  async function startBurstStream() {
+    if (burstCam.stream) { try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {} burstCam.stream = null; }
+    let stream;
+    if (burstCam.media === "video") {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true }); }
+      catch { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+    } else {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    }
+    burstCam.stream = stream;
+    const video = document.getElementById("burst-video");
+    if (video) { video.srcObject = stream; try { await video.play(); } catch {} }
+  }
+
+  async function openBurstCamera(mode, mediaType = "photo") {
+    const m = mode === "guest" ? "guest" : "host";
+    const mt = mediaType === "video" ? "video" : "photo";
+    if (m === "guest" && (!isLiveViewer || !liveViewerUnlocked)) return;
+    if (m === "host" && !liveDraft) return;
+    const s = m === "guest" ? (liveViewerSpotIdx || 0) : (liveDraft.spotIdx || 0);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || (mt === "video" && typeof MediaRecorder === "undefined")) {
+      const fbId = mt === "video" ? (m === "guest" ? "tr-guest-vid-cam" : "tr-host-vid-cam") : (m === "guest" ? "tr-guest-cam" : "tr-host-cam");
+      document.getElementById(fbId)?.click();
+      return;
+    }
+    closeBurstCamera();
+    burstCam.open = true; burstCam.mode = m; burstCam.media = mt; burstCam.spotIdx = s;
+    burstCam.uploaded = 0; burstCam.vidUploaded = 0;
+
+    const ov = document.createElement("div");
+    ov.id = "burst-cam-overlay";
+    ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";
+    ov.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(0,0,0,0.78);color:#fff">
+        <div>
+          <div style="font-size:15px;font-weight:800">📷 장면 #${s + 1} 자동 촬영</div>
+          <div style="font-size:11.5px;color:#cbd5e1">찍는 즉시 확인 없이 자동 업로드</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button type="button" id="burst-mode-photo" style="min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #475569;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">사진</button>
+          <button type="button" id="burst-mode-video" style="min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #475569;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">동영상</button>
+          <button type="button" id="burst-close-top" style="min-height:34px;padding:0 12px;border-radius:8px;border:0;background:#16a34a;color:#fff;font-size:13px;font-weight:800;cursor:pointer">완료</button>
+        </div>
+      </div>
+      <div style="position:relative;flex:1;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center">
+        <video id="burst-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+        <div id="burst-flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.08s"></div>
+        <div id="burst-status-badge" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(0,0,0,0.62);color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap"></div>
+      </div>
+      <div style="background:rgba(0,0,0,0.88);padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px">
+        <div id="burst-thumbs" style="display:flex;gap:6px;overflow-x:auto;min-height:50px;align-items:center"></div>
+        <div style="display:flex;align-items:center;justify-content:space-around">
+          <button type="button" id="burst-flip" style="min-width:68px;min-height:44px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:13px;font-weight:700;cursor:pointer">🔄 전환</button>
+          <button type="button" id="burst-snap" style="width:74px;height:74px;border-radius:999px;border:4px solid #fff;background:#16a34a;box-shadow:0 0 0 3px rgba(255,255,255,0.28);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px">📸</button>
+          <button type="button" id="burst-close-btm" style="min-width:68px;min-height:44px;border-radius:10px;border:0;background:#16a34a;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer">닫기</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+    updateBurstShutterBtn();
+    updateBurstStatusUI();
+
+    ov.querySelector("#burst-close-top").addEventListener("click", closeBurstCamera);
+    ov.querySelector("#burst-close-btm").addEventListener("click", closeBurstCamera);
+    ov.querySelector("#burst-snap").addEventListener("click", () => {
+      if (burstCam.media === "video") toggleBurstVideoRecord();
+      else snapBurstPhoto();
+    });
+    ov.querySelector("#burst-video").addEventListener("click", () => { if (burstCam.media === "photo") snapBurstPhoto(); });
+    ov.querySelector("#burst-mode-photo").addEventListener("click", async () => {
+      if (burstCam.recording || burstCam.media === "photo") return;
+      burstCam.media = "photo"; updateBurstShutterBtn(); updateBurstStatusUI();
+      try { await startBurstStream(); } catch {}
+    });
+    ov.querySelector("#burst-mode-video").addEventListener("click", async () => {
+      if (burstCam.recording || burstCam.media === "video") return;
+      burstCam.media = "video"; updateBurstShutterBtn(); updateBurstStatusUI();
+      try { await startBurstStream(); } catch {}
+    });
+    ov.querySelector("#burst-flip").addEventListener("click", async () => {
+      if (burstCam.recording) return;
+      burstCam.facing = burstCam.facing === "environment" ? "user" : "environment";
+      try { await startBurstStream(); } catch { toast("카메라 전환에 실패했어요"); }
+    });
+
+    try {
+      await startBurstStream();
+    } catch {
+      closeBurstCamera();
+      toast("카메라 권한이 없어 기본 카메라로 열어요");
+      const fbId = mt === "video" ? (m === "guest" ? "tr-guest-vid-cam" : "tr-host-vid-cam") : (m === "guest" ? "tr-guest-cam" : "tr-host-cam");
+      document.getElementById(fbId)?.click();
+    }
+  }
 
   (async function init() {
     if (isLiveViewer) {
