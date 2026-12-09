@@ -409,6 +409,7 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 </header>
 <div class="tabbar"><div class="wrap" role="tablist">
   <button class="tab" role="tab" data-tab="input" aria-selected="true">스코어 입력</button>
+  <button class="tab" role="tab" data-tab="live" aria-selected="false">🔴 라이브 입력</button>
   <button class="tab" role="tab" data-tab="rounds" aria-selected="false">라운드 기록</button>
   <button class="tab" role="tab" data-tab="fee" aria-selected="false">그린피</button>
   <button class="tab" role="tab" data-tab="players" aria-selected="false">선수별 통계</button>
@@ -565,7 +566,7 @@ function applyAdminFilter(){
 function viewToggle(){
   return "";
   const isAdmin = currentUser && (currentUser.username === "jongbaejung" || currentUser.username === "jongbae" || currentUser.is_admin);
-  if (!isAdmin || tab === "input") return "";
+  if (!isAdmin || tab === "input" || tab === "live") return "";
 
   const userRoundCounts = {};
   allAdminRounds.forEach(r => {
@@ -1385,6 +1386,7 @@ function render(){
     v.innerHTML = viewLiveViewer();
   } else {
     if(tab==="input") v.innerHTML = viewInput();
+    if(tab==="live") v.innerHTML = viewLiveInputTab();
     if(tab==="rounds") v.innerHTML = viewToggle() + viewRounds();
     if(tab==="fee") v.innerHTML = viewToggle() + viewFee();
     if(tab==="players") v.innerHTML = viewToggle() + viewPlayers();
@@ -1442,7 +1444,7 @@ function render(){
 
   if (isLiveViewer) {
     updateLiveViewerPreview();
-  } else if (tab === "input" && currentUser && liveDraft && liveDraft.active) {
+  } else if (tab === "live" && currentUser && liveDraft && liveDraft.active) {
     updateLiveScorecardPreview();
   }
 }
@@ -2948,10 +2950,8 @@ function viewLiveInput() {
   </div>`;
 }
 
-/* 입력 화면 — 라이브 입력 + 사진으로 입력 */
-function viewInput(){
-  if (!currentUser) {
-    return `<div class="card" style="text-align:center;padding:48px 20px;border:1.5px dashed var(--line);background:var(--paper);border-radius:14px;margin-top:10px;">
+function viewAuthRequiredCard() {
+  return `<div class="card" style="text-align:center;padding:48px 20px;border:1.5px dashed var(--line);background:var(--paper);border-radius:14px;margin-top:10px;">
       <div style="font-size:52px;margin-bottom:14px">🔒</div>
       <h2 style="font-size:22px;margin:0 0 10px 0;color:var(--ink)">로그인이 필요합니다</h2>
       <p style="color:var(--muted);font-size:15px;line-height:1.6;margin:0 0 24px 0">
@@ -2965,12 +2965,22 @@ function viewInput(){
         로그인하지 않은 상태에서는 스코어 입력이 제한됩니다.
       </div>
     </div>`;
+}
+
+function viewLiveInputTab() {
+  if (!currentUser) return viewAuthRequiredCard();
+  return viewLiveInput();
+}
+
+/* 입력 화면 — 사진으로 입력 */
+function viewInput(){
+  if (!currentUser) {
+    return viewAuthRequiredCard();
   }
   const wait = photoOk ? "" : `<div class="card"><div class="notice">사진 읽기를 준비하고 있어요. 잠시만 기다려 주세요.</div></div>`;
-  const liveBlock = viewLiveInput();
-  if(!draft.fromPhoto) return liveBlock + photoCard() + wait + courseStatus();
+  if(!draft.fromPhoto) return photoCard() + wait + courseStatus();
   const cn = String(draft.courseNames||"").split(/[\/,·]/).map(x=>x.trim()).filter(Boolean).join("/");
-  return liveBlock + photoCard() + `
+  return photoCard() + `
   <div class="card">
     <h2>새 라운드</h2>
     <div class="label" style="text-transform:none">사진에서 읽은 내용이에요. 틀린 곳은 눌러서 바로 고칠 수 있어요.</div>
@@ -6011,7 +6021,7 @@ document.addEventListener("click", async e=>{
       rdSort = "new";
       try { localStorage.setItem("golf-scorebook-rdsort", "new"); } catch(_) {}
     }
-    if(tab==="input" && !currentUser){
+    if((tab==="input" || tab==="live") && !currentUser){
       authModalOpen = true;
       toast("스코어를 입력하려면 로그인이 필요합니다.");
     }
@@ -6186,7 +6196,7 @@ document.addEventListener("click", async e=>{
     return;
   }
   if(a==="close-auth"){
-    if(!currentUser && tab==="input"){
+    if(!currentUser && (tab==="input" || tab==="live")){
       toast("로그인해야 스코어를 입력할 수 있습니다.");
     }
     authModalOpen = false;
@@ -6281,7 +6291,7 @@ document.addEventListener("click", async e=>{
   if(a==="course-open"){ openCourse = openCourse===t.dataset.c ? null : t.dataset.c; render(); }
   if(a==="goto"){
     tab=t.dataset.to;
-    if(tab==="input" && !currentUser){
+    if((tab==="input" || tab==="live") && !currentUser){
       authModalOpen = true;
       toast("스코어를 입력하려면 로그인이 필요합니다.");
     }
@@ -6362,7 +6372,7 @@ document.addEventListener("click", async e=>{
       showTable: false
     };
     editScore = null; editDraft = null;
-    tab = "input";
+    tab = "live";
     saveLiveDraft();
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
