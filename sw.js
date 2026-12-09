@@ -1,4 +1,4 @@
-const CACHE_NAME = "jjb-hub-v1209metervoice";
+const CACHE_NAME = "jjb-hub-v1209preset";
 const PRECACHE = [
   "./",
   "./index.html",
