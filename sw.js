@@ -1,4 +1,4 @@
-const CACHE_NAME = "jjb-hub-v1209nativecam";
+const CACHE_NAME = "jjb-hub-v1209maxcam";
 const PRECACHE = [
   "./",
   "./index.html",

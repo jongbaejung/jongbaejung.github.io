@@ -1242,7 +1242,7 @@ async function deleteVideoFromCloud(v) {
   } catch (e) { console.warn("Video delete err:", e); }
 }
 
-async function fileToDataUrl(file, maxDim = 1920, quality = 0.88) {
+async function fileToDataUrl(file, maxDim = 2560, quality = 0.92) {
   let blob = file;
   if ((file.type === "image/heic" || file.type === "image/heif" || /\.hei[cf]$/i.test(file.name||"")) && typeof heic2any === "function") {
     try {
@@ -2545,8 +2545,12 @@ function viewLiveViewer() {
             </div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
-            <label for="lv-guest-cam" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 사진 찍기</label>
-            <label for="lv-guest-vid-cam" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</label>
+            <label for="lv-guest-cam" class="btn" style="min-height:48px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 기본 카메라</label>
+            <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo" class="btn" style="min-height:48px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer">⚡ 연속 사진</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+            <label for="lv-guest-vid-cam" class="btn" style="min-height:46px;justify-content:center;font-size:14px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer">🎥 기본 동영상</button>
+            <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="video" class="btn" style="min-height:46px;justify-content:center;font-size:14px;font-weight:800;border-radius:10px;background:#e0e7ff;border:1.5px solid #818cf8;color:#3730a3;cursor:pointer">🎬 연속 동영상</button>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             <label for="lv-guest-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
@@ -2859,11 +2863,15 @@ function viewLiveInput() {
     <div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <b style="font-size:14px;color:var(--ink)">📷 ${h+1}번 홀 사진·동영상 (${curHolePhotos.length}장 · ${curHoleVideos.length}편)</b>
-        <span style="font-size:11.5px;color:var(--muted)">기본 카메라 촬영 · 자동 업로드 & 폰 저장</span>
+        <span style="font-size:11.5px;color:var(--muted)">최고화질 · 자동 업로드 & 폰 저장</span>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <label for="lv-hole-cam" class="btn" style="min-height:52px;justify-content:center;font-size:15.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer">📷 사진 찍기</label>
-        <label for="lv-hole-vid-cam" class="btn" style="min-height:52px;justify-content:center;font-size:15.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</label>
+        <label for="lv-hole-cam" class="btn" style="min-height:50px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 기본 카메라</label>
+        <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="min-height:50px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer">⚡ 연속 사진</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label for="lv-hole-vid-cam" class="btn" style="min-height:46px;justify-content:center;font-size:14px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer">🎥 기본 동영상</label>
+        <button type="button" data-act="open-burst-cam" data-mode="host" data-media="video" class="btn" style="min-height:46px;justify-content:center;font-size:14px;font-weight:800;border-radius:10px;background:#e0e7ff;border:1.5px solid #818cf8;color:#3730a3;cursor:pointer">🎬 연속 동영상</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <label for="lv-hole-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
@@ -6831,7 +6839,7 @@ document.addEventListener("change", async e=>{
       const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
       for(const f of fs){
         if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
-        const d = await fileToDataUrl(f, 1920, 0.88);
+        const d = await fileToDataUrl(f, 2560, 0.92);
         if(d){
           const u = await uploadPhotoToCloud(d, rid);
           liveDraft.holePhotos[h].push(u);
@@ -6862,7 +6870,7 @@ document.addEventListener("change", async e=>{
       let added = 0;
       for(const f of fs){
         if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
-        const dataUrl = await fileToDataUrl(f, 1920, 0.88);
+        const dataUrl = await fileToDataUrl(f, 2560, 0.92);
         if(dataUrl){
           const u = await uploadPhotoToCloud(dataUrl, liveId);
           liveGuestMedia.holePhotos[h].push(u);
@@ -7438,17 +7446,15 @@ function snapBurstPhoto() {
     setTimeout(() => { if (flash) flash.style.opacity = "0"; }, 90);
   }
   const vw = video.videoWidth, vh = video.videoHeight;
-  const maxDim = 1920;
-  const scale = Math.min(1, maxDim / Math.max(vw, vh));
-  const cw = Math.max(1, Math.round(vw * scale));
-  const ch = Math.max(1, Math.round(vh * scale));
+  const cw = vw;
+  const ch = vh;
   const canvas = document.createElement("canvas");
   canvas.width = cw;
   canvas.height = ch;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.drawImage(video, 0, 0, cw, ch);
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.90);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
   saveCapturedToPhone(dataUrl, makeMediaFilename(`golf_h${burstCam.hole + 1}`, "jpg"));
   burstCam.taken++;
   const thumbs = document.getElementById("burst-thumbs");
@@ -7515,7 +7521,7 @@ function toggleBurstVideoRecord() {
   burstCam.recChunks = [];
   let rec;
   try {
-    rec = chosenMime ? new MediaRecorder(burstCam.stream, { mimeType: chosenMime, videoBitsPerSecond: 6000000 }) : new MediaRecorder(burstCam.stream, { videoBitsPerSecond: 6000000 });
+    rec = chosenMime ? new MediaRecorder(burstCam.stream, { mimeType: chosenMime, videoBitsPerSecond: 10000000 }) : new MediaRecorder(burstCam.stream, { videoBitsPerSecond: 10000000 });
   } catch {
     rec = new MediaRecorder(burstCam.stream);
   }
@@ -7572,31 +7578,40 @@ async function startBurstStream() {
     try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {}
     burstCam.stream = null;
   }
+  const vConstraintMax = { facingMode: { ideal: burstCam.facing }, width: { ideal: 3840 }, height: { ideal: 2160 } };
   const vConstraintHq = { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } };
   const vConstraint = { facingMode: { ideal: burstCam.facing } };
   let stream;
   if (burstCam.media === "video") {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraintHq, audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraintMax, audio: true });
     } catch {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: true });
+        stream = await navigator.mediaDevices.getUserMedia({ video: vConstraintHq, audio: true });
+      } catch {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: true });
+        } catch {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: false });
+          } catch {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          }
+        }
+      }
+    }
+  } else {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraintMax, audio: false });
+    } catch {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: vConstraintHq, audio: false });
       } catch {
         try {
           stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: false });
         } catch {
           stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         }
-      }
-    }
-  } else {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraintHq, audio: false });
-    } catch {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: false });
-      } catch {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
     }
   }
