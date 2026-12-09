@@ -590,7 +590,7 @@ textarea.inp{min-height:74px;resize:vertical}
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
-          <label for="tr-host-cam" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 사진 찍기</label>
+          <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 연속 사진 찍기</button>
           <label for="tr-host-vid-cam" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</label>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
@@ -723,7 +723,7 @@ textarea.inp{min-height:74px;resize:vertical}
                 </div>
               </div>` : ""}
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
-              <label for="tr-guest-cam" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 사진 찍기</label>
+              <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 연속 사진 찍기</button>
               <label for="tr-guest-vid-cam" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</label>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -1773,22 +1773,44 @@ textarea.inp{min-height:74px;resize:vertical}
     }
   }
 
-  function snapBurstPhoto() {
+  async function snapBurstPhoto() {
     if (burstCam.media !== "photo") return;
     const video = document.getElementById("burst-video");
     if (!video || !video.videoWidth || !video.videoHeight) return;
     const flash = document.getElementById("burst-flash");
     if (flash) { flash.style.opacity = "0.75"; setTimeout(() => { if (flash) flash.style.opacity = "0"; }, 90); }
-    const vw = video.videoWidth, vh = video.videoHeight;
-    const cw = vw;
-    const ch = vh;
-    const canvas = document.createElement("canvas");
-    canvas.width = cw; canvas.height = ch;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0, cw, ch);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
-    saveCapturedToPhone(dataUrl, makeMediaFilename(`travel_s${burstCam.spotIdx + 1}`, "jpg"));
+    updateBurstStatusUI();
+
+    let dataUrl = "";
+    let saveSource = null;
+    if (burstCam.imageCapture && typeof burstCam.imageCapture.takePhoto === "function") {
+      try {
+        const blob = await (burstCam.photoOpts
+          ? burstCam.imageCapture.takePhoto(burstCam.photoOpts)
+          : burstCam.imageCapture.takePhoto());
+        if (blob && blob.size > 0) {
+          saveSource = blob;
+          dataUrl = await new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => resolve(String(r.result || ""));
+            r.onerror = reject;
+            r.readAsDataURL(blob);
+          });
+        }
+      } catch {}
+    }
+    if (!dataUrl) {
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const canvas = document.createElement("canvas");
+      canvas.width = vw; canvas.height = vh;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, vw, vh);
+      dataUrl = canvas.toDataURL("image/jpeg", 0.96);
+      saveSource = dataUrl;
+    }
+
+    saveCapturedToPhone(saveSource || dataUrl, makeMediaFilename(`travel_s${burstCam.spotIdx + 1}`, "jpg"));
     const thumbs = document.getElementById("burst-thumbs");
     if (thumbs) {
       const img = document.createElement("img");
@@ -1905,6 +1927,31 @@ textarea.inp{min-height:74px;resize:vertical}
       }
     }
     burstCam.stream = stream;
+    burstCam.imageCapture = null;
+    burstCam.photoOpts = null;
+    const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+    if (track) {
+      try {
+        const caps = track.getCapabilities ? track.getCapabilities() : null;
+        if (caps && caps.width && caps.width.max && caps.height && caps.height.max) {
+          await track.applyConstraints({
+            width: { ideal: caps.width.max },
+            height: { ideal: caps.height.max },
+            advanced: [{ focusMode: "continuous" }]
+          }).catch(() => {});
+        }
+      } catch {}
+      if (typeof ImageCapture !== "undefined") {
+        try {
+          burstCam.imageCapture = new ImageCapture(track);
+          burstCam.imageCapture.getPhotoCapabilities().then((pc) => {
+            if (pc && pc.imageWidth && pc.imageWidth.max && pc.imageHeight && pc.imageHeight.max) {
+              burstCam.photoOpts = { imageWidth: pc.imageWidth.max, imageHeight: pc.imageHeight.max };
+            }
+          }).catch(() => {});
+        } catch {}
+      }
+    }
     const video = document.getElementById("burst-video");
     if (video) { video.srcObject = stream; try { await video.play(); } catch {} }
   }
