@@ -1048,6 +1048,39 @@ async function uploadVideoToCloud(file, roundId, onProgress) {
     size: file.size || 0
   };
 }
+async function uploadPhotoToCloud(dataUrl, roundId) {
+  if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) return dataUrl;
+  if (!navigator.onLine) return dataUrl;
+  try {
+    const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl);
+    if (!m) return dataUrl;
+    const mime = m[1];
+    const ext = mime.includes("png") ? "png" : (mime.includes("webp") ? "webp" : "jpg");
+    const bin = atob(m[2]);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const blob = new Blob([arr], { type: mime });
+    const uid = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? currentUser.id : "guest";
+    const rid = String(roundId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
+    const path = `photos/${uid}/${rid}/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/${path}`, {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY,
+        "Content-Type": mime,
+        "x-upsert": "true"
+      },
+      body: blob
+    });
+    if (res.ok) {
+      return `${SUPABASE_URL}/storage/v1/object/public/round-media/${path}`;
+    }
+  } catch (e) {
+    console.warn("Photo cloud upload fallback:", e);
+  }
+  return dataUrl;
+}
 async function deleteVideoFromCloud(v) {
   if (!v || !v.path) return;
   try {
@@ -1165,7 +1198,25 @@ function localLoad(){
     rounds = sorted(BASE_ROUNDS.slice());
   }
 }
-function localSave(){ try{ localStorage.setItem(LKEY, JSON.stringify(rounds)); }catch(e){} }
+function localSave(){
+  try {
+    localStorage.setItem(LKEY, JSON.stringify(rounds));
+  } catch(e) {
+    try {
+      const stripDataUrl = (arr) => Array.isArray(arr) ? arr.filter(x => typeof x !== "string" || !x.startsWith("data:image/")) : arr;
+      const lite = rounds.map(r => {
+        const c = { ...r, photos: stripDataUrl(r.photos) };
+        if (c.holePhotos && typeof c.holePhotos === "object") {
+          const hp = {};
+          for (const k of Object.keys(c.holePhotos)) hp[k] = stripDataUrl(c.holePhotos[k]);
+          c.holePhotos = hp;
+        }
+        return c;
+      });
+      localStorage.setItem(LKEY, JSON.stringify(lite));
+    } catch(_) {}
+  }
+}
 
 async function saveRound(r){
   await saveCloudRound(r);
@@ -6360,9 +6411,14 @@ document.addEventListener("change", async e=>{
       if(!liveDraft.holePhotos || typeof liveDraft.holePhotos !== "object") liveDraft.holePhotos = {};
       if(!Array.isArray(liveDraft.holePhotos[h])) liveDraft.holePhotos[h] = [];
       let added = 0;
+      const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
       for(const f of fs){
         const d = await fileToDataUrl(f, 960, 0.72);
-        if(d){ liveDraft.holePhotos[h].push(d); added++; }
+        if(d){
+          const u = await uploadPhotoToCloud(d, rid);
+          liveDraft.holePhotos[h].push(u);
+          added++;
+        }
       }
       saveLiveDraft();
       render();
@@ -6387,7 +6443,11 @@ document.addEventListener("change", async e=>{
       let added = 0;
       for(const f of fs){
         const dataUrl = await fileToDataUrl(f, 960, 0.72);
-        if(dataUrl){ liveGuestMedia.holePhotos[h].push(dataUrl); added++; }
+        if(dataUrl){
+          const u = await uploadPhotoToCloud(dataUrl, liveId);
+          liveGuestMedia.holePhotos[h].push(u);
+          added++;
+        }
       }
       if(added){
         const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
@@ -6869,7 +6929,8 @@ async function processBurstQueue() {
           if (!isLiveViewer || !liveViewerUnlocked) continue;
           if (!liveGuestMedia.holePhotos) liveGuestMedia.holePhotos = {};
           if (!Array.isArray(liveGuestMedia.holePhotos[item.hole])) liveGuestMedia.holePhotos[item.hole] = [];
-          liveGuestMedia.holePhotos[item.hole].push(item.dataUrl);
+          const photoUrl = await uploadPhotoToCloud(item.dataUrl, liveId);
+          liveGuestMedia.holePhotos[item.hole].push(photoUrl);
           const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
           if (ok) {
             if (liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
@@ -6880,7 +6941,9 @@ async function processBurstQueue() {
           if (!liveDraft || !liveDraft.active) continue;
           if (!liveDraft.holePhotos || typeof liveDraft.holePhotos !== "object") liveDraft.holePhotos = {};
           if (!Array.isArray(liveDraft.holePhotos[item.hole])) liveDraft.holePhotos[item.hole] = [];
-          liveDraft.holePhotos[item.hole].push(item.dataUrl);
+          const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
+          const photoUrl = await uploadPhotoToCloud(item.dataUrl, rid);
+          liveDraft.holePhotos[item.hole].push(photoUrl);
           saveLiveDraft();
           burstCam.uploaded++;
           render();
