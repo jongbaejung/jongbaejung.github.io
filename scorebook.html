@@ -1745,12 +1745,38 @@ function applyLiveVoiceText(rawText) {
     text = text.replace(parM[0], " ").trim();
   }
 
+  let meterChanged = [];
+  const wmM = text.match(/(?:화이트|화이트티|화이트기준)\s*(\d{2,3})\s*(?:미터|메타|m)?/);
+  if (wmM) {
+    if (!Array.isArray(liveDraft.whiteMeters) || liveDraft.whiteMeters.length !== 18) liveDraft.whiteMeters = Array(18).fill("");
+    liveDraft.whiteMeters[targetHole] = wmM[1];
+    meterChanged.push(`화이트 ${wmM[1]}m`);
+    text = text.replace(wmM[0], " ").trim();
+  }
+  const lmM = text.match(/(?:레이디|레이디티|레이디기준|레드|레드티)\s*(\d{2,3})\s*(?:미터|메타|m)?/);
+  if (lmM) {
+    if (!Array.isArray(liveDraft.ladyMeters) || liveDraft.ladyMeters.length !== 18) liveDraft.ladyMeters = Array(18).fill("");
+    liveDraft.ladyMeters[targetHole] = lmM[1];
+    meterChanged.push(`레이디 ${lmM[1]}m`);
+    text = text.replace(lmM[0], " ").trim();
+  }
+
   const par = liveDraft.par || DEFAULT_PAR;
   const curPar = par[targetHole] || 4;
   const players = liveDraft.players || [];
   if (!players.length) {
-    if (holeMoved || parChanged) { liveDraft.hole = targetHole; saveLiveDraft(); }
+    if (holeMoved || parChanged || meterChanged.length) { liveDraft.hole = targetHole; saveLiveDraft(); }
+    if (meterChanged.length) {
+      liveVoiceStatus = `✅ ${targetHole + 1}번홀 ${meterChanged.join(" · ")} 기록 완료`;
+      render(); return;
+    }
     liveVoiceStatus = `⚠️ 동반자가 없습니다. 먼저 동반자를 추가해 주세요.`;
+    render(); return;
+  }
+  if (meterChanged.length && !text) {
+    liveDraft.hole = targetHole; saveLiveDraft();
+    liveVoiceStatus = `✅ ${targetHole + 1}번홀 ${meterChanged.join(" · ")} 기록 완료`;
+    toast(`${targetHole + 1}번홀 ${meterChanged.join(" · ")} 기록!`);
     render(); return;
   }
 
@@ -2415,6 +2441,8 @@ function startLiveRound() {
     courseNames: "",
     greenFee: "",
     par: DEFAULT_PAR.slice(),
+    whiteMeters: Array(18).fill(""),
+    ladyMeters: Array(18).fill(""),
     players: [me],
     scores: { [me]: Array(18).fill("") },
     holePhotos: {}, holeVideos: {},
@@ -2514,6 +2542,10 @@ function viewLiveInput() {
   const h = Math.max(0, Math.min(17, Number(liveDraft.hole) || 0));
   const par = liveDraft.par || DEFAULT_PAR;
   const curPar = par[h] || 4;
+  const whiteMeters = Array.isArray(liveDraft.whiteMeters) && liveDraft.whiteMeters.length === 18 ? liveDraft.whiteMeters : Array(18).fill("");
+  const ladyMeters = Array.isArray(liveDraft.ladyMeters) && liveDraft.ladyMeters.length === 18 ? liveDraft.ladyMeters : Array(18).fill("");
+  const curWhiteM = whiteMeters[h] || "";
+  const curLadyM = ladyMeters[h] || "";
   const players = liveDraft.players || [];
   const meName = players[0] || "";
   const isOff = !navigator.onLine;
@@ -2571,9 +2603,23 @@ function viewLiveInput() {
   let tableHtml = "";
   if (liveDraft.showTable) {
     const H = [...Array(18).keys()];
+    const hasWhiteM = whiteMeters.some(v => v !== "" && v !== null && v !== undefined && Number(v) > 0);
+    const hasLadyM = ladyMeters.some(v => v !== "" && v !== null && v !== undefined && Number(v) > 0);
+    const meterRow = (label, arr, bgStyle) => {
+      const mCell = i => {
+        const v = arr[i];
+        return `<td style="font-size:11px;color:#475569">${(v !== "" && Number(v) > 0) ? Number(v) : "·"}</td>`;
+      };
+      const outM = sum(arr.slice(0,9).map(v => Number(v) || 0));
+      const inM = sum(arr.slice(9,18).map(v => Number(v) || 0));
+      const totM = outM + inM;
+      return `<tr style="${bgStyle}"><td class="name" style="font-size:11px;font-weight:700">${label}</td>${H.slice(0,9).map(mCell).join("")}<td class="sub" style="font-size:11px">${outM||""}</td>${H.slice(9).map(mCell).join("")}<td class="sub" style="font-size:11px">${inM||""}</td><td class="sub" style="font-size:11px"><b>${totM||""}</b></td></tr>`;
+    };
     tableHtml = `<div class="sc-scroll"><table class="sc">
       <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">OUT</th>${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">IN</th><th class="sub">합계</th></tr>
       <tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(0,9))}</td>${H.slice(9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(9))}</td><td class="sub">${sum(par)}</td></tr>
+      ${hasWhiteM ? meterRow("화이트(m)", whiteMeters, "background:#f8fafc;") : ""}
+      ${hasLadyM ? meterRow("레이디(m)", ladyMeters, "background:#fdf2f8;") : ""}
       ${players.map(n => {
         const sc = liveDraft.scores?.[n] || [];
         const info = livePlayerSummary(n);
@@ -2633,6 +2679,19 @@ function viewLiveInput() {
         <button class="live-par-pill" data-act="live-cycle-par">PAR ${curPar} (터치해 변경)</button>
       </div>
       <button class="live-nav-btn" data-act="live-hole" data-h="${h+1}" ${h>=17?"disabled":""}>다음 ▶</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label style="display:flex;align-items:center;gap:6px;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:10px;background:#ffffff">
+        <span style="font-size:12.5px;font-weight:800;color:#334155;white-space:nowrap">🤍 화이트</span>
+        <input id="lv-white-m" type="number" inputmode="numeric" min="1" max="999" placeholder="미터" value="${esc(curWhiteM)}" style="width:100%;min-width:0;border:0;outline:0;background:transparent;font-size:15px;font-weight:800;color:#0f172a;text-align:right">
+        <span style="font-size:12px;color:#64748b;font-weight:700">m</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;padding:8px 10px;border:1.5px solid #fbcfe8;border-radius:10px;background:#fdf2f8">
+        <span style="font-size:12.5px;font-weight:800;color:#be185d;white-space:nowrap">❤️ 레이디</span>
+        <input id="lv-lady-m" type="number" inputmode="numeric" min="1" max="999" placeholder="미터" value="${esc(curLadyM)}" style="width:100%;min-width:0;border:0;outline:0;background:transparent;font-size:15px;font-weight:800;color:#9d174d;text-align:right">
+        <span style="font-size:12px;color:#be185d;font-weight:700">m</span>
+      </label>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:6px">
@@ -4007,6 +4066,8 @@ function liveDraftAsRound(){
     teeTime: liveDraft.teeTime || "",
     course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", livePin: String(liveDraft.livePin || "").trim(), holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {},
     par,
+    whiteMeters: Array.isArray(liveDraft.whiteMeters) && liveDraft.whiteMeters.length === 18 ? liveDraft.whiteMeters : Array(18).fill(""),
+    ladyMeters: Array.isArray(liveDraft.ladyMeters) && liveDraft.ladyMeters.length === 18 ? liveDraft.ladyMeters : Array(18).fill(""),
     players,
     memo: "",
     _forceHoles: true
@@ -4525,11 +4586,17 @@ function scorecardView(r,open){
   ];
   const totalSummary = ps.map(p => ({ n: p.name, t: sum(p.holes) })).sort((a,b) => a.t - b.t)
     .map((x, idx) => `<div style="flex:1;min-width:0;padding:7px 6px;border-radius:8px;text-align:center;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${pastelCss[idx%pastelCss.length]}">${idx===0?"🏆":`${idx+1}위`} ${esc(x.n)} ${x.t}(${relStr(x.t - pt)})</div>`).join("");
+  const hasWm = Array.isArray(r.whiteMeters) && r.whiteMeters.some(v => Number(v) > 0);
+  const hasLm = Array.isArray(r.ladyMeters) && r.ladyMeters.some(v => Number(v) > 0);
   const half=off=>{
     const idx=H.slice(off,off+9), last=off===9;
+    const wmHalf = hasWm ? sum(idx.map(i => Number(r.whiteMeters[i]) || 0)) : 0;
+    const lmHalf = hasLm ? sum(idx.map(i => Number(r.ladyMeters[i]) || 0)) : 0;
     return `<div class="sx-scroll"><table class="sx" style="min-width:440px"><colgroup><col class="l">${idx.map(()=>"<col>").join("")}<col class="t"><col class="g"></colgroup>
       <tr><th class="l">${esc(halfName(r,last?1:0,"HOLE"))}</th>${idx.map(i=>`<th>${i+1}</th>`).join("")}<th class="t">T</th><th class="g">타수</th></tr>
       <tr class="par"><td class="l">Par</td>${idx.map(i=>`<td>${r.par[i]}</td>`).join("")}<td class="t">${sum(r.par.slice(off,off+9))}</td><td class="g">${sum(r.par.slice(off,off+9))}</td></tr>
+      ${hasWm ? `<tr style="background:#f8fafc;color:#475569;font-size:11px"><td class="l">화이트(m)</td>${idx.map(i=>`<td>${Number(r.whiteMeters[i])>0?Number(r.whiteMeters[i]):"·"}</td>`).join("")}<td class="t">-</td><td class="g">${wmHalf||""}</td></tr>` : ""}
+      ${hasLm ? `<tr style="background:#fdf2f8;color:#9d174d;font-size:11px"><td class="l">레이디(m)</td>${idx.map(i=>`<td>${Number(r.ladyMeters[i])>0?Number(r.ladyMeters[i]):"·"}</td>`).join("")}<td class="t">-</td><td class="g">${lmHalf||""}</td></tr>` : ""}
       ${ps.map(p=>`<tr class="sc"><td class="l">${esc(p.name)}</td>${idx.map(i=>cell(p.holes[i],r.par[i])).join("")}<td class="t">${sum(p.holes.slice(off,off+9))-sum(r.par.slice(off,off+9))}</td><td class="g">${sum(p.holes.slice(off,off+9))}</td></tr>`).join("")}
     </table></div>`;
   };
@@ -6100,6 +6167,8 @@ document.addEventListener("click", async e=>{
       course: r.course || "",
       greenFee: r.greenFee || null,
       par,
+      whiteMeters: Array.isArray(r.whiteMeters) && r.whiteMeters.length === 18 ? r.whiteMeters.slice() : Array(18).fill(""),
+      ladyMeters: Array.isArray(r.ladyMeters) && r.ladyMeters.length === 18 ? r.ladyMeters.slice() : Array(18).fill(""),
       players,
       scores,
       holePhotos: (r.holePhotos && typeof r.holePhotos === "object") ? JSON.parse(JSON.stringify(r.holePhotos)) : {}, holeVideos: (r.holeVideos && typeof r.holeVideos === "object") ? JSON.parse(JSON.stringify(r.holeVideos)) : {},
@@ -6458,6 +6527,8 @@ document.addEventListener("click", async e=>{
     }
     const savedPin = String(liveDraft.livePin || orig?.livePin || "").trim();
     const savedShareId = liveDraft.liveShareId || orig?.liveShareId || null;
+    const whiteMeters = Array.isArray(liveDraft.whiteMeters) && liveDraft.whiteMeters.length === 18 ? liveDraft.whiteMeters.slice() : Array(18).fill("");
+    const ladyMeters = Array.isArray(liveDraft.ladyMeters) && liveDraft.ladyMeters.length === 18 ? liveDraft.ladyMeters.slice() : Array(18).fill("");
     const r = orig ? {
       ...orig,
       date,
@@ -6465,6 +6536,8 @@ document.addEventListener("click", async e=>{
       course: normCourse(course),
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
       par,
+      whiteMeters,
+      ladyMeters,
       players,
       holePhotos,
       livePin: savedPin,
@@ -6482,6 +6555,8 @@ document.addEventListener("click", async e=>{
       liveShareId: savedShareId,
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
       par,
+      whiteMeters,
+      ladyMeters,
       players,
       createdAt: Date.now()
     };
@@ -6513,6 +6588,18 @@ document.addEventListener("input", e=>{
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-live-pin"){ liveDraft.livePin = String(e.target.value || "").trim(); saveLiveDraft(); }
+  if(e.target.id==="lv-white-m"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    if(!Array.isArray(liveDraft.whiteMeters) || liveDraft.whiteMeters.length !== 18) liveDraft.whiteMeters = Array(18).fill("");
+    liveDraft.whiteMeters[h] = String(e.target.value || "").replace(/\D/g, "").slice(0, 3);
+    saveLiveDraft();
+  }
+  if(e.target.id==="lv-lady-m"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    if(!Array.isArray(liveDraft.ladyMeters) || liveDraft.ladyMeters.length !== 18) liveDraft.ladyMeters = Array(18).fill("");
+    liveDraft.ladyMeters[h] = String(e.target.value || "").replace(/\D/g, "").slice(0, 3);
+    saveLiveDraft();
+  }
 });
 document.addEventListener("keydown", e=>{
   if(e.key==="Enter" && e.target.id==="lv-player"){ e.preventDefault(); addLivePlayer(e.target.value); }
