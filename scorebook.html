@@ -2496,7 +2496,7 @@ function startLiveRound() {
     ladyMeters: Array(18).fill(""),
     players: [me],
     scores: { [me]: Array(18).fill("") },
-    holePhotos: {}, holeVideos: {},
+    holePhotos: {}, holeVideos: {}, holeMemos: {},
     showSetup: true,
     showTable: false
   };
@@ -2694,6 +2694,7 @@ function viewLiveInput() {
   }
 
   const curHolePhotos = (liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : []; const curHoleVideos = (liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
+  const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
 
   return `<div class="card live-card">
     <div class="live-topbar">
@@ -2778,6 +2779,14 @@ function viewLiveInput() {
           <button class="btn small danger" data-act="live-del-hole-photo" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="사진 삭제">✕</button>
         </div>`).join("")}
       </div>` : ""}
+    </div>
+
+    <div style="border:1px solid #fde047;border-radius:10px;padding:10px 12px;background:#fefce8;display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <b style="font-size:13.5px;color:#854d0e">📝 ${h+1}번 홀 메모</b>
+        <span style="font-size:11px;color:#a16207">입력하면 자동 저장돼요</span>
+      </div>
+      <textarea id="lv-hole-memo" rows="2" placeholder="특이사항, 바람, OB, 퍼팅 등 이 홀 기록을 남겨 보세요" style="width:100%;box-sizing:border-box;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.45;background:#fff;color:#0f172a;resize:vertical;font-family:inherit">${esc(curHoleMemo)}</textarea>
     </div>
 
     <div style="display:flex;gap:10px;margin:2px 0">
@@ -4118,7 +4127,7 @@ function liveDraftAsRound(){
   return {
     date: liveDraft.date || nowKst().slice(0, 10),
     teeTime: liveDraft.teeTime || "",
-    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", livePin: String(liveDraft.livePin || "").trim(), holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {},
+    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", livePin: String(liveDraft.livePin || "").trim(), holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {}, holeMemos: (liveDraft.holeMemos && typeof liveDraft.holeMemos === "object") ? liveDraft.holeMemos : {},
     par,
     whiteMeters: Array.isArray(liveDraft.whiteMeters) && liveDraft.whiteMeters.length === 18 ? liveDraft.whiteMeters : Array(18).fill(""),
     ladyMeters: Array.isArray(liveDraft.ladyMeters) && liveDraft.ladyMeters.length === 18 ? liveDraft.ladyMeters : Array(18).fill(""),
@@ -4558,8 +4567,13 @@ function roundPhotos(r, allowHoleDel){
         (Array.isArray(r.holePhotos[k]) ? r.holePhotos[k] : []).map((pid, idx) => ({ k, h: Number(k)+1, idx, pid }))
       )
     : [];
-  const hvEntries = (r.holeVideos && typeof r.holeVideos === "object") ? Object.keys(r.holeVideos).sort((a,b)=>Number(a)-Number(b)).flatMap(k => (Array.isArray(r.holeVideos[k]) ? r.holeVideos[k] : []).map((v, idx) => ({ k, h: Number(k)+1, idx, v }))) : []; if(!ph.length && !vs.length && !hpEntries.length && !hvEntries.length) return "";
+  const hvEntries = (r.holeVideos && typeof r.holeVideos === "object") ? Object.keys(r.holeVideos).sort((a,b)=>Number(a)-Number(b)).flatMap(k => (Array.isArray(r.holeVideos[k]) ? r.holeVideos[k] : []).map((v, idx) => ({ k, h: Number(k)+1, idx, v }))) : [];
+  const hmEntries = (r.holeMemos && typeof r.holeMemos === "object")
+    ? Object.keys(r.holeMemos).sort((a,b)=>Number(a)-Number(b)).map(k => ({ k, h: Number(k)+1, text: String(r.holeMemos[k] || "").trim() })).filter(x => x.text)
+    : [];
+  if(!ph.length && !vs.length && !hpEntries.length && !hvEntries.length && !hmEntries.length) return "";
   return `<div class="memories" style="display:flex;flex-direction:column;gap:8px">
+    ${hmEntries.length ? `<div style="padding:10px 12px;border-radius:10px;background:#fefce8;border:1px solid #fde047;display:flex;flex-direction:column;gap:5px"><span class="label" style="color:#854d0e;margin:0">📝 홀별 메모 (${hmEntries.length}개)</span>${hmEntries.map(m=>`<div style="font-size:13px;line-height:1.45;color:#1e293b;display:flex;gap:6px;align-items:flex-start"><span style="flex:0 0 auto;background:#facc15;color:#713f12;font-size:11px;font-weight:800;padding:1px 6px;border-radius:4px;margin-top:2px">${m.h}H</span><span style="white-space:pre-wrap;word-break:break-word">${esc(m.text)}</span></div>`).join("")}</div>` : ""}
     ${(ph.length || vs.length) ? `<span class="label">추억 사진 ${ph.length}장${vs.length?` · 동영상 ${vs.length}편`:""}</span>
     <div class="gallery">
       ${ph.map(id=>`<div class="ph"><button class="open" data-act="view-photo" data-pid="${esc(id)}" aria-label="사진 크게 보기"><img src="${photoUrl(esc(id))}" alt="추억 사진" loading="lazy"></button></div>`).join("")}
@@ -6234,7 +6248,7 @@ document.addEventListener("click", async e=>{
       ladyMeters: Array.isArray(r.ladyMeters) && r.ladyMeters.length === 18 ? r.ladyMeters.slice() : Array(18).fill(""),
       players,
       scores,
-      holePhotos: (r.holePhotos && typeof r.holePhotos === "object") ? JSON.parse(JSON.stringify(r.holePhotos)) : {}, holeVideos: (r.holeVideos && typeof r.holeVideos === "object") ? JSON.parse(JSON.stringify(r.holeVideos)) : {},
+      holePhotos: (r.holePhotos && typeof r.holePhotos === "object") ? JSON.parse(JSON.stringify(r.holePhotos)) : {}, holeVideos: (r.holeVideos && typeof r.holeVideos === "object") ? JSON.parse(JSON.stringify(r.holeVideos)) : {}, holeMemos: (r.holeMemos && typeof r.holeMemos === "object") ? JSON.parse(JSON.stringify(r.holeMemos)) : {},
       hole: 0,
       showSetup: false,
       showTable: false
@@ -6592,6 +6606,13 @@ document.addEventListener("click", async e=>{
     const savedShareId = liveDraft.liveShareId || orig?.liveShareId || null;
     const whiteMeters = Array.isArray(liveDraft.whiteMeters) && liveDraft.whiteMeters.length === 18 ? liveDraft.whiteMeters.slice() : Array(18).fill("");
     const ladyMeters = Array.isArray(liveDraft.ladyMeters) && liveDraft.ladyMeters.length === 18 ? liveDraft.ladyMeters.slice() : Array(18).fill("");
+    const holeMemos = {};
+    if(liveDraft.holeMemos && typeof liveDraft.holeMemos === "object"){
+      for(const k of Object.keys(liveDraft.holeMemos)){
+        const txt = String(liveDraft.holeMemos[k] || "").trim();
+        if(txt) holeMemos[k] = txt;
+      }
+    }
     const r = orig ? {
       ...orig,
       date,
@@ -6603,6 +6624,7 @@ document.addEventListener("click", async e=>{
       ladyMeters,
       players,
       holePhotos,
+      holeMemos,
       livePin: savedPin,
       liveShareId: savedShareId
     } : {
@@ -6614,6 +6636,7 @@ document.addEventListener("click", async e=>{
       photos: [],
       videos: [],
       holePhotos,
+      holeMemos,
       livePin: savedPin,
       liveShareId: savedShareId,
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
@@ -6661,6 +6684,14 @@ document.addEventListener("input", e=>{
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     if(!Array.isArray(liveDraft.ladyMeters) || liveDraft.ladyMeters.length !== 18) liveDraft.ladyMeters = Array(18).fill("");
     liveDraft.ladyMeters[h] = String(e.target.value || "").replace(/\D/g, "").slice(0, 3);
+    saveLiveDraft();
+  }
+  if(e.target.id==="lv-hole-memo"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    if(!liveDraft.holeMemos || typeof liveDraft.holeMemos !== "object") liveDraft.holeMemos = {};
+    const val = String(e.target.value || "");
+    if(val.trim()) liveDraft.holeMemos[h] = val;
+    else delete liveDraft.holeMemos[h];
     saveLiveDraft();
   }
 });
