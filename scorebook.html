@@ -2545,9 +2545,10 @@ function viewLiveViewer() {
             </div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
-            <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 연속 사진 찍기</button>
-            <label for="lv-guest-vid-cam" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</label>
+            <label for="lv-guest-cam" class="btn" style="min-height:48px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 기본 카메라</label>
+            <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo" class="btn" style="min-height:48px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer">⚡ 연속 사진</button>
           </div>
+          <label for="lv-guest-vid-cam" class="btn" style="width:100%;min-height:46px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer;margin-bottom:6px">🎥 동영상 찍기</label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             <label for="lv-guest-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
             <label for="lv-guest-vid-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
@@ -2862,9 +2863,10 @@ function viewLiveInput() {
         <span style="font-size:11.5px;color:var(--muted)">최고화질 · 자동 업로드 & 폰 저장</span>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="min-height:52px;justify-content:center;font-size:15.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer">📷 연속 사진 찍기</button>
-        <label for="lv-hole-vid-cam" class="btn" style="min-height:52px;justify-content:center;font-size:15.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</label>
+        <label for="lv-hole-cam" class="btn" style="min-height:50px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 기본 카메라</label>
+        <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="min-height:50px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer">⚡ 연속 사진</button>
       </div>
+      <label for="lv-hole-vid-cam" class="btn" style="width:100%;min-height:46px;justify-content:center;font-size:14.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</label>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <label for="lv-hole-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
         <label for="lv-hole-vid-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
