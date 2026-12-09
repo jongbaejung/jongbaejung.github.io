@@ -4638,8 +4638,12 @@ function scorecardView(r,open){
     "background:#f3e8ff;border:1px solid #d8b4fe;color:#6b21a8",
     "background:#ffe4e6;border:1px solid #fda4af;color:#9f1239",
   ];
-  const totalSummary = ps.map(p => ({ n: p.name, t: sum(p.holes) })).sort((a,b) => a.t - b.t)
-    .map((x, idx) => `<div style="flex:1;min-width:0;padding:7px 6px;border-radius:8px;text-align:center;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${pastelCss[idx%pastelCss.length]}">${idx===0?"🏆":`${idx+1}위`} ${esc(x.n)} ${x.t}(${relStr(x.t - pt)})</div>`).join("");
+  const totalSummary = ps.map(p => {
+    const t = sum(p.holes);
+    const pPar = (r.par || DEFAULT_PAR).reduce((a, pv, i) => a + (p.holes[i] > 0 ? (pv || 4) : 0), 0);
+    return { n: p.name, t, pPar };
+  }).sort((a,b) => (a.t || 999) - (b.t || 999))
+    .map((x, idx) => `<div style="flex:1;min-width:0;padding:7px 6px;border-radius:8px;text-align:center;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${pastelCss[idx%pastelCss.length]}">${idx===0?"🏆":`${idx+1}위`} ${esc(x.n)} ${x.t ? `${x.t}(${relStr(x.t - x.pPar)})` : "-"}</div>`).join("");
   const hasWm = Array.isArray(r.whiteMeters) && r.whiteMeters.some(v => Number(v) > 0);
   const hasLm = Array.isArray(r.ladyMeters) && r.ladyMeters.some(v => Number(v) > 0);
   const half=off=>{
@@ -4651,7 +4655,12 @@ function scorecardView(r,open){
       <tr class="par"><td class="l">Par</td>${idx.map(i=>`<td>${r.par[i]}</td>`).join("")}<td class="t">${sum(r.par.slice(off,off+9))}</td><td class="g">${sum(r.par.slice(off,off+9))}</td></tr>
       ${hasWm ? `<tr style="background:#f8fafc;color:#475569;font-size:11px"><td class="l">화이트(m)</td>${idx.map(i=>`<td>${Number(r.whiteMeters[i])>0?Number(r.whiteMeters[i]):"·"}</td>`).join("")}<td class="t">-</td><td class="g">${wmHalf||""}</td></tr>` : ""}
       ${hasLm ? `<tr style="background:#fdf2f8;color:#9d174d;font-size:11px"><td class="l">레이디(m)</td>${idx.map(i=>`<td>${Number(r.ladyMeters[i])>0?Number(r.ladyMeters[i]):"·"}</td>`).join("")}<td class="t">-</td><td class="g">${lmHalf||""}</td></tr>` : ""}
-      ${ps.map(p=>`<tr class="sc"><td class="l">${esc(p.name)}</td>${idx.map(i=>cell(p.holes[i],r.par[i])).join("")}<td class="t">${sum(p.holes.slice(off,off+9))-sum(r.par.slice(off,off+9))}</td><td class="g">${sum(p.holes.slice(off,off+9))}</td></tr>`).join("")}
+      ${ps.map(p=>{
+        const pi = idx.filter(i => p.holes[i] > 0);
+        const hs = sum(pi.map(i => p.holes[i]));
+        const pSum = sum(pi.map(i => r.par[i] || 4));
+        return `<tr class="sc"><td class="l">${esc(p.name)}</td>${idx.map(i=>cell(p.holes[i],r.par[i])).join("")}<td class="t">${pi.length ? relStr(hs - pSum) : "-"}</td><td class="g">${pi.length ? hs : "-"}</td></tr>`;
+      }).join("")}
     </table></div>`;
   };
   const body=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${totalSummary}</div><div class="sx-list">${half(0)}${half(9)}</div>`;
@@ -6564,8 +6573,8 @@ document.addEventListener("click", async e=>{
       const holes = [];
       for(let i=0;i<18;i++){
         const v = sc[i];
-        const ov = (v === "" || v === undefined || v === null || isNaN(v)) ? 0 : Number(v);
-        holes.push((par[i]||4) + ov);
+        if(v === "" || v === undefined || v === null || isNaN(v)) holes.push(0);
+        else holes.push(Math.max(1, (par[i]||4) + Number(v)));
       }
       return { ...prevP, name: n, holes, total: sum(holes) };
     });
