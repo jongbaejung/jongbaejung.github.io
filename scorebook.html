@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1e5330">
 <meta name="mobile-web-app-capable" content="yes">
@@ -11,8 +11,8 @@
 </head><body>
 <title>정종배 스코어북</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <style>
 /* Layout: 스코어카드 한 장처럼 — 짙은 그린 헤더 밴드, 아래 탭, 카드 종이 위 표 */
 :root{
@@ -618,6 +618,18 @@ let authMode = "login"; // "login" | "signup"
 
 if (isGroupViewer || isLiveViewer) {
   if (isGroupViewer) tab = "group";
+  if (isLiveViewer) {
+    try {
+      const cached = localStorage.getItem("jjb_live_cache_" + liveId);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && (parsed.id || parsed.players)) {
+          parsed._forceHoles = true;
+          liveViewerRound = parsed;
+        }
+      }
+    } catch(_) {}
+  }
   authModalOpen = false;
 } else {
   try {
@@ -1856,15 +1868,21 @@ async function loadLiveViewerRound(force) {
   try {
     let foundItem = null;
     try {
-      const [stRes, gm] = await Promise.all([
-        fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}.json?t=${Date.now()}`, { cache: "no-store" }),
-        fetchGuestMedia(liveUid, liveId)
-      ]);
-      liveGuestMedia = gm;
+      const stPromise = fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}.json?t=${Date.now()}`, { cache: "no-store" });
+      const gmPromise = fetchGuestMedia(liveUid, liveId);
+      const stRes = await stPromise;
       if (stRes && stRes.ok) {
         const d = await stRes.json();
         if (d && (d.id || d.players)) foundItem = d;
       }
+      if (foundItem && !liveViewerRound) {
+        const fastItem = JSON.parse(JSON.stringify(foundItem));
+        fastItem._forceHoles = true;
+        liveViewerRound = fastItem;
+        liveViewerLastAt = Date.now();
+        render();
+      }
+      liveGuestMedia = await gmPromise;
     } catch(_) {}
     if (!foundItem) {
       const res = await suRpc("sb_get_rounds", { p_user_id: liveUid, p_include_all: false });
@@ -1885,6 +1903,7 @@ async function loadLiveViewerRound(force) {
       let savedPin = "";
       try { savedPin = localStorage.getItem("jjb_live_unlock_" + liveId) || ""; } catch(_) {}
       liveViewerUnlocked = !!(pin && savedPin === pin);
+      try { localStorage.setItem("jjb_live_cache_" + liveId, JSON.stringify(foundItem)); } catch(_) {}
     }
     const sig = (foundItem ? JSON.stringify(foundItem) : "NONE") + "|" + (liveViewerUnlocked ? "1" : "0");
     if (foundItem) {
@@ -1893,6 +1912,7 @@ async function loadLiveViewerRound(force) {
       liveViewerLastAt = Date.now();
     } else {
       liveViewerRound = null;
+      if (!liveViewerLastAt) liveViewerLastAt = Date.now();
     }
     if (force || sig !== liveViewerLastSig) {
       liveViewerLastSig = sig;
@@ -1949,12 +1969,12 @@ function viewLiveViewer() {
     ? new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
     : "불러오는 중…";
   if (!liveViewerRound) {
+    const isInitialLoading = !liveViewerLastAt;
     return `<div class="card" style="text-align:center;padding:36px 20px">
       <div style="font-size:40px;margin-bottom:10px">⛳</div>
-      <h2 style="margin:0 0 8px 0">실시간 스코어카드 대기 중</h2>
+      <h2 style="margin:0 0 8px 0">${isInitialLoading ? "실시간 스코어카드 불러오는 중…" : "실시간 스코어카드 대기 중"}</h2>
       <p style="color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 18px 0">
-        아직 라운드가 시작되지 않았거나 이미 저장·종료되었습니다.<br>
-        1.5초마다 자동으로 확인하고 있어요.
+        ${isInitialLoading ? "스코어 정보를 가져오고 있어요. 잠시만 기다려 주세요." : "아직 라운드가 시작되지 않았거나 이미 저장·종료되었습니다.<br>1.5초마다 자동으로 확인하고 있어요."}
       </p>
       <button class="btn primary" data-act="live-viewer-refresh" style="min-height:44px;padding:0 20px">🔄 지금 새로고침</button>
     </div>`;
