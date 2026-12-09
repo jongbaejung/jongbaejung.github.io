@@ -2000,11 +2000,13 @@ function viewLiveViewer() {
               <button class="btn small" data-act="lv-viewer-hole-next">▶</button>
             </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <label for="lv-guest-cam" class="btn small" style="cursor:pointer;background:#fef2f2;border-color:#fca5a5;color:#b91c1c;font-weight:700">📷 사진 찍기</label>
-            <label for="lv-guest-file" class="btn small" style="cursor:pointer">🖼️ 앨범</label>
-            <label for="lv-guest-vid-cam" class="btn small" style="cursor:pointer;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700">🎥 동영상 찍기</label>
-            <label for="lv-guest-vid-file" class="btn small" style="cursor:pointer">🎬 동영상 올리기</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+            <button type="button" data-act="open-burst-cam" data-mode="guest" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer">📷 연속 사진 찍기</button>
+            <label for="lv-guest-vid-cam" class="btn" style="min-height:50px;justify-content:center;font-size:15px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <label for="lv-guest-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
+            <label for="lv-guest-vid-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
           </div>
           <div id="lv-guest-upload-status" style="display:${(liveGuestUploadMsg||liveGuestUploadErr)?"block":"none"};margin-top:8px;padding:7px 10px;border-radius:8px;border:1px solid ${liveGuestUploadErr?"#fecaca":"#bfdbfe"};background:${liveGuestUploadErr?"#fef2f2":"#eff6ff"};color:${liveGuestUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveGuestUploadErr || liveGuestUploadMsg)}</div>
         </div>`);
@@ -2304,16 +2306,23 @@ function viewLiveInput() {
 
     <!-- moved -->
 
-    <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#f8fafc;display:flex;flex-direction:column;gap:8px">
+    <div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <b style="font-size:13.5px;color:var(--ink)">📷 ${h+1}번 홀 사진·동영상 (${curHolePhotos.length}장 · ${curHoleVideos.length}편)</b>
-        <div style="display:flex;gap:6px">
-          <label for="lv-hole-cam" class="btn small" style="cursor:pointer;background:#eef6ee;border-color:#a5d6a7;color:#1b5e20;font-weight:700">📷 사진 찍기</label>
-          <input id="lv-hole-cam" class="cam-input" type="file" accept="image/*" capture="environment">
-          <label for="lv-hole-file" class="btn small" style="cursor:pointer">🖼️ 앨범</label>
-          <input id="lv-hole-file" class="cam-input" type="file" accept="image/*" multiple><label for="lv-hole-vid-cam" class="btn small" style="cursor:pointer;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700">🎥 동영상 찍기</label><input id="lv-hole-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment"><label for="lv-hole-vid-file" class="btn small" style="cursor:pointer">🎬 동영상 올리기</label><input id="lv-hole-vid-file" class="cam-input" type="file" accept="video/*" multiple>
-        </div>
+        <b style="font-size:14px;color:var(--ink)">📷 ${h+1}번 홀 사진·동영상 (${curHolePhotos.length}장 · ${curHoleVideos.length}편)</b>
+        <span style="font-size:11.5px;color:var(--muted)">연속 촬영 시 확인 없이 자동 업로드</span>
       </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button type="button" data-act="open-burst-cam" data-mode="host" class="btn" style="min-height:52px;justify-content:center;font-size:15.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer">📷 연속 사진 찍기</button>
+        <label for="lv-hole-vid-cam" class="btn" style="min-height:52px;justify-content:center;font-size:15.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer">🎥 동영상 찍기</label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label for="lv-hole-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
+        <label for="lv-hole-vid-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
+      </div>
+      <input id="lv-hole-cam" class="cam-input" type="file" accept="image/*" capture="environment">
+      <input id="lv-hole-file" class="cam-input" type="file" accept="image/*" multiple>
+      <input id="lv-hole-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">
+      <input id="lv-hole-vid-file" class="cam-input" type="file" accept="video/*" multiple>
       ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="live-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
         ${curHolePhotos.map((pid, idx) => `<div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
           <img src="${photoUrl(pid)}" alt="${h+1}번 홀 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer" data-act="view-photo" data-pid="${esc(pid)}">
@@ -5880,7 +5889,8 @@ document.addEventListener("click", async e=>{
     }
     return;
   }
-  if(a==="viewer-del-hole-photo"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 사진을 삭제할까요?")) return; const k = String(t.dataset.k), pid = t.dataset.pid; if(liveGuestMedia?.holePhotos && Array.isArray(liveGuestMedia.holePhotos[k])){ liveGuestMedia.holePhotos[k] = liveGuestMedia.holePhotos[k].filter(x => x !== pid); if(!liveGuestMedia.holePhotos[k].length) delete liveGuestMedia.holePhotos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holePhotos && Array.isArray(liveViewerRound.holePhotos[k])){ liveViewerRound.holePhotos[k] = liveViewerRound.holePhotos[k].filter(x => x !== pid); if(!liveViewerRound.holePhotos[k].length) delete liveViewerRound.holePhotos[k]; } render(); toast("사진을 삭제했어요"); return; } if(a==="viewer-del-hole-vid"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 동영상을 삭제할까요?")) return; const k = String(t.dataset.k), vurl = t.dataset.vurl; let removedObj = null; if(liveGuestMedia?.holeVideos && Array.isArray(liveGuestMedia.holeVideos[k])){ removedObj = liveGuestMedia.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveGuestMedia.holeVideos[k] = liveGuestMedia.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveGuestMedia.holeVideos[k].length) delete liveGuestMedia.holeVideos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holeVideos && Array.isArray(liveViewerRound.holeVideos[k])){ if(!removedObj) removedObj = liveViewerRound.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveViewerRound.holeVideos[k] = liveViewerRound.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveViewerRound.holeVideos[k].length) delete liveViewerRound.holeVideos[k]; } if(removedObj && removedObj.path) deleteVideoFromCloud(removedObj); render(); toast("동영상을 삭제했어요"); return; } if(a==="live-del-hole-vid"){ const h = String(t.dataset.h); const idx = Number(t.dataset.i); if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){ const removed = liveDraft.holeVideos[h].splice(idx, 1)[0]; if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h]; if(removed && removed.path) deleteVideoFromCloud(removed); saveLiveDraft(); render(); } return; } if(a==="live-voice"){ toggleLiveVoiceInput(); return; } if(a==="live-all-par"){
+  if(a==="viewer-del-hole-photo"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 사진을 삭제할까요?")) return; const k = String(t.dataset.k), pid = t.dataset.pid; if(liveGuestMedia?.holePhotos && Array.isArray(liveGuestMedia.holePhotos[k])){ liveGuestMedia.holePhotos[k] = liveGuestMedia.holePhotos[k].filter(x => x !== pid); if(!liveGuestMedia.holePhotos[k].length) delete liveGuestMedia.holePhotos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holePhotos && Array.isArray(liveViewerRound.holePhotos[k])){ liveViewerRound.holePhotos[k] = liveViewerRound.holePhotos[k].filter(x => x !== pid); if(!liveViewerRound.holePhotos[k].length) delete liveViewerRound.holePhotos[k]; } render(); toast("사진을 삭제했어요"); return; } if(a==="viewer-del-hole-vid"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 동영상을 삭제할까요?")) return; const k = String(t.dataset.k), vurl = t.dataset.vurl; let removedObj = null; if(liveGuestMedia?.holeVideos && Array.isArray(liveGuestMedia.holeVideos[k])){ removedObj = liveGuestMedia.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveGuestMedia.holeVideos[k] = liveGuestMedia.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveGuestMedia.holeVideos[k].length) delete liveGuestMedia.holeVideos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holeVideos && Array.isArray(liveViewerRound.holeVideos[k])){ if(!removedObj) removedObj = liveViewerRound.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveViewerRound.holeVideos[k] = liveViewerRound.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveViewerRound.holeVideos[k].length) delete liveViewerRound.holeVideos[k]; } if(removedObj && removedObj.path) deleteVideoFromCloud(removedObj); render(); toast("동영상을 삭제했어요"); return; } if(a==="live-del-hole-vid"){ const h = String(t.dataset.h); const idx = Number(t.dataset.i); if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){ const removed = liveDraft.holeVideos[h].splice(idx, 1)[0]; if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h]; if(removed && removed.path) deleteVideoFromCloud(removed); saveLiveDraft(); render(); } return; } if(a==="live-voice"){ toggleLiveVoiceInput(); return; }
+  if(a==="open-burst-cam"){ openBurstCamera(t.dataset.mode || "host"); return; } if(a==="live-all-par"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     (liveDraft.players||[]).forEach(n => {
       if(!liveDraft.scores) liveDraft.scores = {};
@@ -6614,6 +6624,189 @@ render();
     }, ()=>{});
   }
 })();
+/* ===== 연속 사진 찍기 (확인 없이 즉시 자동 업로드) ===== */
+const burstCam = { open: false, mode: "host", facing: "environment", stream: null, queue: [], processing: false, taken: 0, uploaded: 0, hole: 0 };
+
+function updateBurstStatusUI() {
+  const badge = document.getElementById("burst-status-badge");
+  if (!badge) return;
+  const pending = burstCam.queue.length + (burstCam.processing ? 1 : 0);
+  if (pending > 0) {
+    badge.style.background = "rgba(37,99,235,0.88)";
+    badge.textContent = `⏳ 올리는 중 ${pending}장 · 완료 ${burstCam.uploaded}장`;
+  } else if (burstCam.uploaded > 0) {
+    badge.style.background = "rgba(22,163,74,0.9)";
+    badge.textContent = `✅ ${burstCam.uploaded}장 자동 저장 완료`;
+  } else {
+    badge.style.background = "rgba(0,0,0,0.6)";
+    badge.textContent = `셔터를 누르면 확인 없이 바로 올라가요`;
+  }
+}
+
+async function processBurstQueue() {
+  if (burstCam.processing) return;
+  burstCam.processing = true;
+  updateBurstStatusUI();
+  try {
+    while (burstCam.queue.length > 0) {
+      const item = burstCam.queue.shift();
+      updateBurstStatusUI();
+      if (item.mode === "guest") {
+        if (!isLiveViewer || !liveViewerUnlocked) continue;
+        if (!liveGuestMedia.holePhotos) liveGuestMedia.holePhotos = {};
+        if (!Array.isArray(liveGuestMedia.holePhotos[item.hole])) liveGuestMedia.holePhotos[item.hole] = [];
+        liveGuestMedia.holePhotos[item.hole].push(item.dataUrl);
+        const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+        if (ok) {
+          if (liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+          burstCam.uploaded++;
+          render();
+        }
+      } else {
+        if (!liveDraft || !liveDraft.active) continue;
+        if (!liveDraft.holePhotos || typeof liveDraft.holePhotos !== "object") liveDraft.holePhotos = {};
+        if (!Array.isArray(liveDraft.holePhotos[item.hole])) liveDraft.holePhotos[item.hole] = [];
+        liveDraft.holePhotos[item.hole].push(item.dataUrl);
+        saveLiveDraft();
+        burstCam.uploaded++;
+        render();
+      }
+      updateBurstStatusUI();
+    }
+  } catch (err) {
+    console.warn("Burst upload err:", err);
+    toast("사진 자동 저장 중 오류가 났어요");
+  } finally {
+    burstCam.processing = false;
+    updateBurstStatusUI();
+    if (!burstCam.open && burstCam.uploaded > 0) {
+      toast(`${burstCam.hole + 1}번 홀 사진 ${burstCam.uploaded}장이 자동 저장됐어요! 📷`);
+    }
+  }
+}
+
+function snapBurstPhoto() {
+  const video = document.getElementById("burst-video");
+  if (!video || !video.videoWidth || !video.videoHeight) return;
+  const flash = document.getElementById("burst-flash");
+  if (flash) {
+    flash.style.opacity = "0.75";
+    setTimeout(() => { if (flash) flash.style.opacity = "0"; }, 90);
+  }
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const maxDim = 960;
+  const scale = Math.min(1, maxDim / Math.max(vw, vh));
+  const cw = Math.max(1, Math.round(vw * scale));
+  const ch = Math.max(1, Math.round(vh * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.drawImage(video, 0, 0, cw, ch);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+  burstCam.taken++;
+  const thumbs = document.getElementById("burst-thumbs");
+  if (thumbs) {
+    const img = document.createElement("img");
+    img.src = dataUrl;
+    img.style.cssText = "width:48px;height:48px;border-radius:6px;object-fit:cover;border:1.5px solid #4ade80;flex-shrink:0";
+    thumbs.insertBefore(img, thumbs.firstChild);
+  }
+  burstCam.queue.push({ mode: burstCam.mode, hole: burstCam.hole, dataUrl });
+  processBurstQueue();
+}
+
+function closeBurstCamera() {
+  burstCam.open = false;
+  if (burstCam.stream) {
+    try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {}
+    burstCam.stream = null;
+  }
+  const ov = document.getElementById("burst-cam-overlay");
+  if (ov) ov.remove();
+}
+
+async function startBurstStream() {
+  if (burstCam.stream) {
+    try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {}
+    burstCam.stream = null;
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+    audio: false
+  });
+  burstCam.stream = stream;
+  const video = document.getElementById("burst-video");
+  if (video) {
+    video.srcObject = stream;
+    try { await video.play(); } catch {}
+  }
+}
+
+async function openBurstCamera(mode) {
+  const m = mode === "guest" ? "guest" : "host";
+  if (m === "guest" && (!isLiveViewer || !liveViewerUnlocked)) return;
+  if (m === "host" && (!liveDraft || !liveDraft.active)) return;
+  const h = m === "guest"
+    ? Math.max(0, Math.min(17, Number(liveViewerHole) || 0))
+    : Math.max(0, Math.min(17, Number(liveDraft.hole) || 0));
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    document.getElementById(m === "guest" ? "lv-guest-cam" : "lv-hole-cam")?.click();
+    return;
+  }
+  closeBurstCamera();
+  burstCam.open = true;
+  burstCam.mode = m;
+  burstCam.hole = h;
+  burstCam.taken = 0;
+  burstCam.uploaded = 0;
+
+  const ov = document.createElement("div");
+  ov.id = "burst-cam-overlay";
+  ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";
+  ov.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(0,0,0,0.75);color:#fff">
+      <div>
+        <div style="font-size:15px;font-weight:800">📷 ${h + 1}번 홀 연속 촬영</div>
+        <div style="font-size:11.5px;color:#cbd5e1">찍을 때마다 확인 없이 자동 업로드</div>
+      </div>
+      <button type="button" id="burst-close-top" style="min-height:38px;padding:0 14px;border-radius:8px;border:0;background:#16a34a;color:#fff;font-size:14px;font-weight:800;cursor:pointer">완료</button>
+    </div>
+    <div style="position:relative;flex:1;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center">
+      <video id="burst-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+      <div id="burst-flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.08s"></div>
+      <div id="burst-status-badge" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(0,0,0,0.6);color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap">셔터를 누르면 확인 없이 바로 올라가요</div>
+    </div>
+    <div style="background:rgba(0,0,0,0.88);padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px">
+      <div id="burst-thumbs" style="display:flex;gap:6px;overflow-x:auto;min-height:50px;align-items:center"></div>
+      <div style="display:flex;align-items:center;justify-content:space-around">
+        <button type="button" id="burst-flip" style="min-width:68px;min-height:44px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:13px;font-weight:700;cursor:pointer">🔄 전환</button>
+        <button type="button" id="burst-snap" aria-label="사진 찍기" style="width:74px;height:74px;border-radius:999px;border:4px solid #fff;background:#ef4444;box-shadow:0 0 0 3px rgba(255,255,255,0.28);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px">📸</button>
+        <button type="button" id="burst-close-btm" style="min-width:68px;min-height:44px;border-radius:10px;border:0;background:#16a34a;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer">닫기</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(ov);
+
+  ov.querySelector("#burst-close-top").addEventListener("click", closeBurstCamera);
+  ov.querySelector("#burst-close-btm").addEventListener("click", closeBurstCamera);
+  ov.querySelector("#burst-snap").addEventListener("click", snapBurstPhoto);
+  ov.querySelector("#burst-video").addEventListener("click", snapBurstPhoto);
+  ov.querySelector("#burst-flip").addEventListener("click", async () => {
+    burstCam.facing = burstCam.facing === "environment" ? "user" : "environment";
+    try { await startBurstStream(); } catch { toast("카메라 전환에 실패했어요"); }
+  });
+
+  try {
+    await startBurstStream();
+  } catch (err) {
+    closeBurstCamera();
+    toast("연속 카메라 권한이 없어 기본 카메라로 열어요");
+    document.getElementById(m === "guest" ? "lv-guest-cam" : "lv-hole-cam")?.click();
+  }
+}
+
 })();
 </script>
 
