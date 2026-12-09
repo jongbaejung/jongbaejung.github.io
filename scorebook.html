@@ -2643,9 +2643,10 @@ function viewLiveViewer() {
       <img id="live-viewer-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
     </div>
     <button class="btn primary" data-act="live-viewer-download" style="width:100%;min-height:46px;justify-content:center">💾 스코어카드 이미지 저장</button>
+    ${renderHoleMemosCard(liveViewerRound)}
     ${reqBox}
     ${guestBox}
-    ${roundPhotos(liveViewerRound, liveViewerUnlocked)}
+    ${roundPhotos(liveViewerRound, liveViewerUnlocked, true)}
   </div>`;
 }
 
@@ -4733,7 +4734,14 @@ function shareOut(text){
   box.addEventListener("click",e=>{ if(e.target===box||e.target.closest("[data-x]")) box.remove(); else if(e.target.closest("[data-c]")) copy(); });
   document.body.appendChild(box); copy();
 }
-function roundPhotos(r, allowHoleDel){
+function renderHoleMemosCard(r){
+  const hmEntries = (r && r.holeMemos && typeof r.holeMemos === "object")
+    ? Object.keys(r.holeMemos).sort((a,b)=>Number(a)-Number(b)).map(k => ({ k, h: Number(k)+1, text: String(r.holeMemos[k] || "").trim() })).filter(x => x.text)
+    : [];
+  if(!hmEntries.length) return "";
+  return `<div style="margin-top:12px;padding:12px;border-radius:10px;background:#fefce8;border:1px solid #fde047;display:flex;flex-direction:column;gap:6px"><span class="label" style="color:#854d0e;margin:0">📝 홀별 특이사항 · 메모 (${hmEntries.length}개)</span>${hmEntries.map(m=>`<div style="font-size:13.5px;line-height:1.45;color:#1e293b;display:flex;gap:7px;align-items:flex-start"><span style="flex:0 0 auto;background:#facc15;color:#713f12;font-size:11.5px;font-weight:800;padding:1px 7px;border-radius:4px;margin-top:2px">${m.h}H</span><span style="white-space:pre-wrap;word-break:break-word">${esc(m.text)}</span></div>`).join("")}</div>`;
+}
+function roundPhotos(r, allowHoleDel, hideMemos){
   const ph=Array.isArray(r.photos)?r.photos:[];
   const vs=Array.isArray(r.videos)?r.videos:[];
   const hpEntries = (r.holePhotos && typeof r.holePhotos === "object")
@@ -4742,12 +4750,10 @@ function roundPhotos(r, allowHoleDel){
       )
     : [];
   const hvEntries = (r.holeVideos && typeof r.holeVideos === "object") ? Object.keys(r.holeVideos).sort((a,b)=>Number(a)-Number(b)).flatMap(k => (Array.isArray(r.holeVideos[k]) ? r.holeVideos[k] : []).map((v, idx) => ({ k, h: Number(k)+1, idx, v }))) : [];
-  const hmEntries = (r.holeMemos && typeof r.holeMemos === "object")
-    ? Object.keys(r.holeMemos).sort((a,b)=>Number(a)-Number(b)).map(k => ({ k, h: Number(k)+1, text: String(r.holeMemos[k] || "").trim() })).filter(x => x.text)
-    : [];
-  if(!ph.length && !vs.length && !hpEntries.length && !hvEntries.length && !hmEntries.length) return "";
+  const hmHtml = hideMemos ? "" : renderHoleMemosCard(r);
+  if(!ph.length && !vs.length && !hpEntries.length && !hvEntries.length && !hmHtml) return "";
   return `<div class="memories" style="display:flex;flex-direction:column;gap:8px">
-    ${hmEntries.length ? `<div style="padding:10px 12px;border-radius:10px;background:#fefce8;border:1px solid #fde047;display:flex;flex-direction:column;gap:5px"><span class="label" style="color:#854d0e;margin:0">📝 홀별 메모 (${hmEntries.length}개)</span>${hmEntries.map(m=>`<div style="font-size:13px;line-height:1.45;color:#1e293b;display:flex;gap:6px;align-items:flex-start"><span style="flex:0 0 auto;background:#facc15;color:#713f12;font-size:11px;font-weight:800;padding:1px 6px;border-radius:4px;margin-top:2px">${m.h}H</span><span style="white-space:pre-wrap;word-break:break-word">${esc(m.text)}</span></div>`).join("")}</div>` : ""}
+    ${hmHtml}
     ${(ph.length || vs.length) ? `<span class="label">추억 사진 ${ph.length}장${vs.length?` · 동영상 ${vs.length}편`:""}</span>
     <div class="gallery">
       ${ph.map(id=>`<div class="ph"><button class="open" data-act="view-photo" data-pid="${esc(id)}" aria-label="사진 크게 보기"><img src="${photoUrl(esc(id))}" alt="추억 사진" loading="lazy"></button></div>`).join("")}
