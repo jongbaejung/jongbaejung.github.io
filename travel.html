@@ -1098,6 +1098,7 @@ textarea.inp{min-height:74px;resize:vertical}
         <div style="width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff">
           <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${galleryIdx+1} / ${galleryItems.length} · ${esc(cur.label)}</div>
           <div style="display:flex;gap:6px;flex-shrink:0">
+            <button class="btn small" data-act="gal-dl" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">⬇️ 저장</button>
             ${multi ? `<button class="btn small" data-act="gal-auto" style="background:${galleryAuto?"#16a34a":"rgba(255,255,255,.16)"};color:#fff;border-color:rgba(255,255,255,.35)">${galleryAuto?"⏸ 연속 중":"▶ 연속보기"}</button>` : ""}
             <button class="btn small" data-act="gal-close" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">✕ 닫기</button>
           </div>
@@ -1166,6 +1167,30 @@ textarea.inp{min-height:74px;resize:vertical}
     if (a === "gal-prev") { galleryIdx--; renderMediaModal(); return; }
     if (a === "gal-next") { galleryIdx++; renderMediaModal(); return; }
     if (a === "gal-close") { closeMediaModal(); return; }
+    if (a === "gal-dl") {
+      const cur = galleryItems[galleryIdx];
+      if (!cur || !cur.src) return;
+      const ext = cur.type === "video" ? "mp4" : "jpg";
+      const fname = `travel_${cur.type}_${galleryIdx + 1}.${ext}`;
+      toast("파일을 저장하고 있어요...");
+      try {
+        const res = await fetch(cur.src);
+        if (!res.ok) throw new Error("fetch failed");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fname;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast("저장이 시작됐어요!");
+      } catch (_) {
+        window.open(cur.src, "_blank");
+      }
+      return;
+    }
     if (a === "gal-auto") {
       galleryAuto = !galleryAuto;
       renderMediaModal();
