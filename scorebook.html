@@ -1660,6 +1660,12 @@ let liveShareSyncTimer = null;
 let liveVoiceRec = null;
 let liveVoiceListening = false;
 let liveVoiceStatus = "";
+let liveMemoVoiceListening = false;
+let liveMemoVoiceRec = null;
+let liveMemoVoiceAudioRec = null;
+let liveMemoVoiceAudioStream = null;
+let liveMemoVoiceAudioTimer = null;
+let liveMemoVoiceStatus = "";
 
 function normalizeVoiceText(raw) {
   let s = String(raw || "").trim();
@@ -2109,6 +2115,173 @@ function toggleLiveVoiceInput() {
     startGeminiVoiceFallback();
   }
 }
+function applyLiveMemoVoice(spokenText) {
+  if (!liveDraft || !liveDraft.active) return;
+  const txt = String(spokenText || "").trim();
+  if (!txt) {
+    liveMemoVoiceStatus = "⚠️ 인식된 내용이 없어요. 다시 말씀해 주세요.";
+    render(); return;
+  }
+  const h = Math.max(0, Math.min(17, Number(liveDraft.hole) || 0));
+  if (!liveDraft.holeMemos || typeof liveDraft.holeMemos !== "object") liveDraft.holeMemos = {};
+  const prev = String(liveDraft.holeMemos[h] || "").trim();
+  liveDraft.holeMemos[h] = prev ? `${prev}\n${txt}` : txt;
+  saveLiveDraft();
+  liveMemoVoiceStatus = `✅ 메모 추가: "${txt}"`;
+  render();
+}
+
+async function startGeminiMemoVoiceFallback() {
+  if (liveMemoVoiceAudioRec && liveMemoVoiceListening) {
+    try { liveMemoVoiceAudioRec.stop(); } catch(_) {}
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+    liveMemoVoiceStatus = "⚠️ 이 브라우저는 마이크 녹음을 지원하지 않아요.";
+    render(); return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    liveMemoVoiceAudioStream = stream;
+    const chunks = [];
+    const rec = new MediaRecorder(stream);
+    liveMemoVoiceAudioRec = rec;
+    liveMemoVoiceListening = true;
+    liveMemoVoiceStatus = "🎙️ 메모 녹음 중... 말씀 후 버튼을 다시 누르면 저장돼요";
+    render();
+
+    rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+    rec.onstop = async () => {
+      if (liveMemoVoiceAudioTimer) { clearTimeout(liveMemoVoiceAudioTimer); liveMemoVoiceAudioTimer = null; }
+      liveMemoVoiceListening = false;
+      liveMemoVoiceAudioRec = null;
+      try { stream.getTracks().forEach(t => t.stop()); } catch(_) {}
+      liveMemoVoiceAudioStream = null;
+      const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+      if (!blob.size) {
+        liveMemoVoiceStatus = "⚠️ 녹음된 소리가 없어요. 다시 시도해 주세요.";
+        render(); return;
+      }
+      liveMemoVoiceStatus = "⏳ 말씀하신 메모를 정리하고 있어요...";
+      render();
+      try {
+        const key = await getGeminiKey();
+        const b64 = await new Promise((res, rej) => {
+          const fr = new FileReader();
+          fr.onload = () => res(String(fr.result || "").split(",")[1] || "");
+          fr.onerror = rej;
+          fr.readAsDataURL(blob);
+        });
+        const prompt = "다음 한국어 골프 라운드 홀 메모 음성을 자연스럽게 띄어쓰기와 문장부호만 맞춰 한국어 텍스트로 그대로 받아적어 주세요. 부가 설명 없이 받아쓴 내용만 출력하세요.";
+        let heard = "";
+        for (const model of ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]) {
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: blob.type || "audio/webm", data: b64 } }] }]
+            })
+          });
+          if (resp.ok) {
+            const j = await resp.json();
+            heard = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+            if (heard) break;
+          }
+        }
+        if (heard) applyLiveMemoVoice(heard);
+        else { liveMemoVoiceStatus = "⚠️ 음성을 알아듣지 못했어요. 다시 말씀해 주세요."; render(); }
+      } catch (err) {
+        liveMemoVoiceStatus = `⚠️ 음성 분석 실패: ${err?.message || "다시 시도해 주세요"}`;
+        render();
+      }
+    };
+    rec.start();
+    liveMemoVoiceAudioTimer = setTimeout(() => {
+      if (liveMemoVoiceAudioRec && liveMemoVoiceListening) { try { liveMemoVoiceAudioRec.stop(); } catch(_) {} }
+    }, 15000);
+  } catch (err) {
+    liveMemoVoiceListening = false;
+    liveMemoVoiceStatus = "⚠️ 마이크 권한이 필요해요. 브라우저 설정에서 마이크를 허용해 주세요.";
+    render();
+  }
+}
+
+function toggleLiveMemoVoiceInput() {
+  if (liveMemoVoiceAudioRec && liveMemoVoiceListening) {
+    try { liveMemoVoiceAudioRec.stop(); } catch(_) {}
+    return;
+  }
+  if (liveMemoVoiceListening && liveMemoVoiceRec) {
+    try { liveMemoVoiceRec.stop(); } catch(_) {}
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    startGeminiMemoVoiceFallback();
+    return;
+  }
+  try {
+    const rec = new SR();
+    liveMemoVoiceRec = rec;
+    rec.lang = "ko-KR";
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.continuous = false;
+    liveMemoVoiceListening = true;
+    liveMemoVoiceStatus = "🎙️ 메모 듣고 있어요... 말씀하시면 바로 적혀요";
+    render();
+
+    let finalStr = "";
+    let latestStr = "";
+    let fellBack = false;
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) finalStr += (finalStr ? " " : "") + res[0].transcript;
+        else interim += res[0].transcript;
+      }
+      latestStr = (finalStr + " " + interim).trim();
+      const el = document.getElementById("lv-memo-voice-status");
+      if (el && latestStr) el.textContent = `🎙️ 듣는 중: "${latestStr}"`;
+    };
+    rec.onerror = (e) => {
+      liveMemoVoiceListening = false;
+      liveMemoVoiceRec = null;
+      if (e.error === "service-not-allowed" || e.error === "network" || e.error === "audio-capture") {
+        fellBack = true;
+        startGeminiMemoVoiceFallback();
+        return;
+      } else if (e.error === "not-allowed") {
+        liveMemoVoiceStatus = "⚠️ 마이크 권한이 필요해요. 브라우저 설정에서 마이크를 허용해 주세요.";
+      } else if (e.error === "no-speech") {
+        liveMemoVoiceStatus = "⚠️ 목소리가 들리지 않았어요. 다시 눌러 말씀해 주세요.";
+      } else if (e.error !== "aborted") {
+        liveMemoVoiceStatus = `⚠️ 음성 인식 오류(${e.error}). 다시 시도해 주세요.`;
+      }
+      render();
+    };
+    rec.onend = () => {
+      if (fellBack) return;
+      const wasListening = liveMemoVoiceListening;
+      liveMemoVoiceListening = false;
+      liveMemoVoiceRec = null;
+      const spoken = (finalStr.trim() || latestStr.trim());
+      if (spoken) {
+        applyLiveMemoVoice(spoken);
+      } else if (wasListening && liveMemoVoiceStatus.startsWith("🎙️ 메모 듣고 있어요")) {
+        liveMemoVoiceStatus = "⚠️ 인식된 내용이 없어요. 다시 눌러서 말씀해 주세요.";
+        render();
+      }
+    };
+    rec.start();
+  } catch (err) {
+    liveMemoVoiceListening = false;
+    liveMemoVoiceRec = null;
+    startGeminiMemoVoiceFallback();
+  }
+}
+
 function ensureLiveShareId() {
   if (!liveDraft) return "";
   if (!liveDraft.liveShareId) {
@@ -2782,10 +2955,11 @@ function viewLiveInput() {
     </div>
 
     <div style="border:1px solid #fde047;border-radius:10px;padding:10px 12px;background:#fefce8;display:flex;flex-direction:column;gap:6px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <b style="font-size:13.5px;color:#854d0e">📝 ${h+1}번 홀 메모</b>
-        <span style="font-size:11px;color:#a16207">입력하면 자동 저장돼요</span>
+        <button type="button" class="btn small" data-act="live-memo-voice" style="min-height:32px;padding:4px 10px;font-size:12.5px;font-weight:800;border-radius:999px;${liveMemoVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":"background:#fef08a;color:#713f12;border:1px solid #eab308"}">${liveMemoVoiceListening?"🔴 듣는 중... (중지)":"🎙️ 말로 메모 입력"}</button>
       </div>
+      ${liveMemoVoiceStatus ? `<div id="lv-memo-voice-status" style="padding:6px 8px;border-radius:6px;background:${liveMemoVoiceStatus.startsWith("✅")?"#f0fdf4":(liveMemoVoiceStatus.startsWith("⚠️")?"#fff7ed":"#eff6ff")};border:1px solid ${liveMemoVoiceStatus.startsWith("✅")?"#bbf7d0":(liveMemoVoiceStatus.startsWith("⚠️")?"#fed7aa":"#bfdbfe")};font-size:12px;color:${liveMemoVoiceStatus.startsWith("✅")?"#166534":(liveMemoVoiceStatus.startsWith("⚠️")?"#9a3412":"#1e40af")};line-height:1.35">${esc(liveMemoVoiceStatus)}</div>` : ""}
       <textarea id="lv-hole-memo" rows="2" placeholder="특이사항, 바람, OB, 퍼팅 등 이 홀 기록을 남겨 보세요" style="width:100%;box-sizing:border-box;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.45;background:#fff;color:#0f172a;resize:vertical;font-family:inherit">${esc(curHoleMemo)}</textarea>
     </div>
 
@@ -6376,6 +6550,7 @@ document.addEventListener("click", async e=>{
     return;
   }
   if(a==="viewer-del-hole-photo"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 사진을 삭제할까요?")) return; const k = String(t.dataset.k), pid = t.dataset.pid; if(liveGuestMedia?.holePhotos && Array.isArray(liveGuestMedia.holePhotos[k])){ liveGuestMedia.holePhotos[k] = liveGuestMedia.holePhotos[k].filter(x => x !== pid); if(!liveGuestMedia.holePhotos[k].length) delete liveGuestMedia.holePhotos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holePhotos && Array.isArray(liveViewerRound.holePhotos[k])){ liveViewerRound.holePhotos[k] = liveViewerRound.holePhotos[k].filter(x => x !== pid); if(!liveViewerRound.holePhotos[k].length) delete liveViewerRound.holePhotos[k]; } render(); toast("사진을 삭제했어요"); return; } if(a==="viewer-del-hole-vid"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 동영상을 삭제할까요?")) return; const k = String(t.dataset.k), vurl = t.dataset.vurl; let removedObj = null; if(liveGuestMedia?.holeVideos && Array.isArray(liveGuestMedia.holeVideos[k])){ removedObj = liveGuestMedia.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveGuestMedia.holeVideos[k] = liveGuestMedia.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveGuestMedia.holeVideos[k].length) delete liveGuestMedia.holeVideos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holeVideos && Array.isArray(liveViewerRound.holeVideos[k])){ if(!removedObj) removedObj = liveViewerRound.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveViewerRound.holeVideos[k] = liveViewerRound.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveViewerRound.holeVideos[k].length) delete liveViewerRound.holeVideos[k]; } if(removedObj && removedObj.path) deleteVideoFromCloud(removedObj); render(); toast("동영상을 삭제했어요"); return; } if(a==="live-del-hole-vid"){ const h = String(t.dataset.h); const idx = Number(t.dataset.i); if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){ const removed = liveDraft.holeVideos[h].splice(idx, 1)[0]; if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h]; if(removed && removed.path) deleteVideoFromCloud(removed); saveLiveDraft(); render(); } return; } if(a==="live-voice"){ toggleLiveVoiceInput(); return; }
+  if(a==="live-memo-voice"){ toggleLiveMemoVoiceInput(); return; }
   if(a==="open-burst-cam"){ openBurstCamera(t.dataset.mode || "host", t.dataset.media || "photo"); return; } if(a==="live-all-par"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     (liveDraft.players||[]).forEach(n => {
