@@ -1438,6 +1438,247 @@ let liveDraft = (() => {
 })();
 
 let liveShareSyncTimer = null;
+let liveVoiceRec = null;
+let liveVoiceListening = false;
+let liveVoiceStatus = "";
+
+function normalizeVoiceText(raw) {
+  let s = String(raw || "").trim();
+  const numMap = [
+    [/한\s*타/g, "1타"], [/두\s*타/g, "2타"], [/세\s*타/g, "3타"], [/네\s*타/g, "4타"],
+    [/다섯\s*타/g, "5타"], [/여섯\s*타/g, "6타"], [/일곱\s*타/g, "7타"], [/여덟\s*타/g, "8타"],
+    [/아홉\s*타/g, "9타"], [/열\s*타/g, "10타"],
+    [/일\s*타/g, "1타"], [/이\s*타/g, "2타"], [/삼\s*타/g, "3타"], [/사\s*타/g, "4타"],
+    [/오\s*타/g, "5타"], [/육\s*타/g, "6타"], [/칠\s*타/g, "7타"], [/팔\s*타/g, "8타"], [/구\s*타/g, "9타"], [/십\s*타/g, "10타"],
+    [/마이너스\s*(?:1|일|원)/g, "-1"], [/마이너스\s*(?:2|이|투)/g, "-2"], [/마이너스\s*(?:3|삼|쓰리)/g, "-3"],
+    [/플러스\s*(?:1|일|원)/g, "+1"], [/플러스\s*(?:2|이|투)/g, "+2"], [/플러스\s*(?:3|삼|쓰리)/g, "+3"], [/플러스\s*(?:4|사|포)/g, "+4"],
+    [/원\s*오버|1\s*오버|일\s*오버/g, "+1"], [/투\s*오버|2\s*오버|이\s*오버/g, "+2"],
+    [/쓰리\s*오버|3\s*오버|삼\s*오버/g, "+3"], [/포\s*오버|4\s*오버|사\s*오버/g, "+4"],
+    [/(\d+)\s*번\s*홀/g, "$1번홀"]
+  ];
+  numMap.forEach(([re, rep]) => { s = s.replace(re, rep); });
+  return s;
+}
+
+function parseVoiceScoreTokens(chunk, curPar) {
+  const results = [];
+  const re = /(홀인원|알바트로스|이글|버디|더블\s*파|양파|이븐\s*파|이븐|쿼드러플(?:\s*보기)?|쿼드|트리플(?:\s*보기)?|더블(?:\s*보기)?|따블|보기|파|제로|빵|[+-]\s*\d+|\d+\s*(?:타|개)|\d+)/g;
+  let m;
+  while ((m = re.exec(chunk)) !== null) {
+    const tok = m[1].replace(/\s+/g, "");
+    let rel = null;
+    if (tok === "홀인원") rel = 1 - curPar;
+    else if (tok === "알바트로스") rel = -3;
+    else if (tok === "이글") rel = -2;
+    else if (tok === "버디") rel = -1;
+    else if (tok === "이븐파" || tok === "이븐" || tok === "파" || tok === "제로" || tok === "빵") rel = 0;
+    else if (tok === "더블파" || tok === "양파") rel = curPar;
+    else if (tok === "쿼드러플보기" || tok === "쿼드러플" || tok === "쿼드") rel = 4;
+    else if (tok === "트리플보기" || tok === "트리플") rel = 3;
+    else if (tok === "더블보기" || tok === "더블" || tok === "따블") rel = 2;
+    else if (tok === "보기") rel = 1;
+    else if (/^[+-]\d+$/.test(tok)) rel = Number(tok);
+    else if (/^\d+(?:타|개)$/.test(tok)) rel = parseInt(tok, 10) - curPar;
+    else if (/^\d+$/.test(tok)) {
+      const n = Number(tok);
+      if (n === 0) rel = 0;
+      else if (n === 1 || n === 2) rel = n;
+      else if (n >= 3 && n <= 15) rel = n - curPar;
+    }
+    if (rel !== null && !isNaN(rel)) results.push(rel);
+  }
+  return results;
+}
+
+function voiceEditDist1(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1 || a.length < 2 || b.length < 2) return false;
+  if (a.length === b.length) {
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && ++diff > 1) return false;
+    return diff === 1;
+  }
+  const [sh, lg] = a.length < b.length ? [a, b] : [b, a];
+  let i = 0, j = 0, diff = 0;
+  while (i < sh.length && j < lg.length) {
+    if (sh[i] !== lg[j]) { if (++diff > 1) return false; j++; }
+    else { i++; j++; }
+  }
+  return true;
+}
+
+function applyLiveVoiceText(rawText) {
+  if (!liveDraft || !liveDraft.active) return;
+  let text = normalizeVoiceText(rawText);
+  let targetHole = Math.max(0, Math.min(17, Number(liveDraft.hole) || 0));
+
+  const holeM = text.match(/(\d{1,2})\s*번?\s*홀/);
+  if (holeM) {
+    const hn = Number(holeM[1]);
+    if (hn >= 1 && hn <= 18) {
+      targetHole = hn - 1;
+      text = text.replace(holeM[0], " ").trim();
+    }
+  }
+
+  const par = liveDraft.par || DEFAULT_PAR;
+  const curPar = par[targetHole] || 4;
+  const players = liveDraft.players || [];
+  if (!players.length) {
+    liveVoiceStatus = `⚠️ 동반자가 없습니다. 먼저 동반자를 추가해 주세요.`;
+    render(); return;
+  }
+
+  const mentions = [];
+  const usedRanges = [];
+  const isOverlapping = (start, end) => usedRanges.some(([s, e]) => start < e && end > s);
+
+  const candidates = [];
+  players.forEach(p => {
+    const clean = p.trim();
+    if (!clean) return;
+    candidates.push({ player: p, alias: clean, prio: 2 });
+    if (clean.length >= 3) candidates.push({ player: p, alias: clean.slice(1), prio: 1 });
+  });
+  candidates.sort((a, b) => b.alias.length - a.alias.length || b.prio - a.prio);
+
+  candidates.forEach(c => {
+    let idx = 0;
+    while ((idx = text.indexOf(c.alias, idx)) !== -1) {
+      const end = idx + c.alias.length;
+      if (!isOverlapping(idx, end) && !mentions.some(m => m.player === c.player && Math.abs(m.idx - idx) < 4)) {
+        mentions.push({ player: c.player, idx, end });
+        usedRanges.push([idx, end]);
+      }
+      idx = end;
+    }
+  });
+
+  if (!mentions.length) {
+    const words = text.split(/[\s,./]+/).filter(Boolean);
+    let pos = 0;
+    words.forEach(w => {
+      const wIdx = text.indexOf(w, pos);
+      pos = wIdx + w.length;
+      for (const p of players) {
+        const clean = p.trim();
+        const shortName = clean.length >= 3 ? clean.slice(1) : clean;
+        if (voiceEditDist1(w, clean) || (shortName.length >= 2 && voiceEditDist1(w, shortName))) {
+          if (!mentions.some(m => m.player === p)) {
+            mentions.push({ player: p, idx: wIdx, end: wIdx + w.length });
+            break;
+          }
+        }
+      }
+    });
+  }
+
+  mentions.sort((a, b) => a.idx - b.idx);
+  const applied = [];
+
+  if (mentions.length) {
+    for (let i = 0; i < mentions.length; i++) {
+      const cur = mentions[i];
+      const nextIdx = i + 1 < mentions.length ? mentions[i + 1].idx : text.length;
+      const chunk = text.slice(cur.end, nextIdx);
+      const scores = parseVoiceScoreTokens(chunk, curPar);
+      if (scores.length) {
+        if (!liveDraft.scores) liveDraft.scores = {};
+        if (!Array.isArray(liveDraft.scores[cur.player])) liveDraft.scores[cur.player] = Array(18).fill("");
+        liveDraft.scores[cur.player][targetHole] = String(scores[0]);
+        applied.push({ name: cur.player, rel: scores[0] });
+      }
+    }
+  } else {
+    const scores = parseVoiceScoreTokens(text, curPar);
+    if (scores.length) {
+      scores.slice(0, players.length).forEach((rel, i) => {
+        const p = players[i];
+        if (!liveDraft.scores) liveDraft.scores = {};
+        if (!Array.isArray(liveDraft.scores[p])) liveDraft.scores[p] = Array(18).fill("");
+        liveDraft.scores[p][targetHole] = String(rel);
+        applied.push({ name: p, rel });
+      });
+    }
+  }
+
+  if (applied.length) {
+    liveDraft.hole = targetHole;
+    saveLiveDraft();
+    const summary = applied.map(x => `${x.name}(${x.rel === 0 ? "0" : (x.rel > 0 ? `+${x.rel}` : x.rel)})`).join(", ");
+    liveVoiceStatus = `✅ ${targetHole + 1}번홀 반영: "${rawText}" → ${summary}`;
+    toast(`${applied.length}명 타수를 반영했어요!`);
+  } else {
+    liveVoiceStatus = `⚠️ 인식은 됐지만 타수를 찾지 못했어요: "${rawText}" (예: "${players[0]} 파")`;
+  }
+  render();
+}
+
+function toggleLiveVoiceInput() {
+  if (liveVoiceListening && liveVoiceRec) {
+    try { liveVoiceRec.stop(); } catch(_) {}
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    toast("이 브라우저는 음성 인식을 지원하지 않아요 (크롬/사파리 권장)");
+    return;
+  }
+  try {
+    const rec = new SR();
+    liveVoiceRec = rec;
+    rec.lang = "ko-KR";
+    rec.interimResults = true;
+    rec.maxAlternatives = 3;
+    rec.continuous = false;
+    liveVoiceListening = true;
+    liveVoiceStatus = `🎙️ 듣고 있어요... 예: "${(liveDraft?.players?.[0]||"정종배")} 파, ${(liveDraft?.players?.[1]||"동반자")} 보기"`;
+    render();
+
+    let finalStr = "";
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) finalStr += (finalStr ? " " : "") + res[0].transcript;
+        else interim += res[0].transcript;
+      }
+      const el = document.getElementById("lv-voice-status");
+      if (el && (interim || finalStr)) {
+        el.textContent = `🎙️ 듣는 중: "${(finalStr + " " + interim).trim()}"`;
+      }
+    };
+    rec.onerror = (e) => {
+      liveVoiceListening = false;
+      liveVoiceRec = null;
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        liveVoiceStatus = "⚠️ 마이크 권한이 필요해요. 브라우저 설정에서 마이크를 허용해 주세요.";
+      } else if (e.error === "no-speech") {
+        liveVoiceStatus = "⚠️ 목소리가 들리지 않았어요. 버튼을 다시 눌러 말씀해 주세요.";
+      } else if (e.error !== "aborted") {
+        liveVoiceStatus = `⚠️ 음성 인식 오류(${e.error}). 다시 시도해 주세요.`;
+      }
+      render();
+    };
+    rec.onend = () => {
+      const wasListening = liveVoiceListening;
+      liveVoiceListening = false;
+      liveVoiceRec = null;
+      if (finalStr.trim()) {
+        applyLiveVoiceText(finalStr.trim());
+      } else if (wasListening && liveVoiceStatus.startsWith("🎙️ 듣고 있어요")) {
+        liveVoiceStatus = "⚠️ 인식된 내용이 없어요. 다시 눌러서 말씀해 주세요.";
+        render();
+      }
+    };
+    rec.start();
+  } catch (err) {
+    liveVoiceListening = false;
+    liveVoiceRec = null;
+    liveVoiceStatus = `⚠️ 음성 인식을 시작할 수 없어요: ${err?.message || err}`;
+    render();
+  }
+}
 function ensureLiveShareId() {
   if (!liveDraft) return "";
   if (!liveDraft.liveShareId) {
@@ -2034,6 +2275,11 @@ function viewLiveInput() {
     <div style="display:flex;gap:8px">
       <button class="btn small" data-act="live-all-par" style="flex:1;justify-content:center;font-weight:700">⭕ 전원 파(0)</button>
       <button class="btn small" data-act="live-all-bogey" style="flex:1;justify-content:center;font-weight:700">🟦 전원 보기(+1)</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <button class="btn${liveVoiceListening?" danger":" primary"}" data-act="live-voice" style="width:100%;min-height:46px;justify-content:center;font-size:15px;font-weight:800;${liveVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":""}">${liveVoiceListening?"🔴 듣는 중... (누르면 중지)":"🎙️ 말로 타수 입력 (예: 종배 파, 철수 보기)"}</button>
+      ${liveVoiceStatus ? `<div id="lv-voice-status" style="padding:8px 10px;border-radius:8px;background:${liveVoiceStatus.startsWith("✅")?"#f0fdf4":(liveVoiceStatus.startsWith("⚠️")?"#fff7ed":"#eff6ff")};border:1px solid ${liveVoiceStatus.startsWith("✅")?"#bbf7d0":(liveVoiceStatus.startsWith("⚠️")?"#fed7aa":"#bfdbfe")};font-size:12.5px;color:${liveVoiceStatus.startsWith("✅")?"#166534":(liveVoiceStatus.startsWith("⚠️")?"#9a3412":"#1e40af")};line-height:1.4">${esc(liveVoiceStatus)}</div>` : ""}
     </div>
 
     <!-- moved -->
@@ -5614,7 +5860,7 @@ document.addEventListener("click", async e=>{
     }
     return;
   }
-  if(a==="viewer-del-hole-photo"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 사진을 삭제할까요?")) return; const k = String(t.dataset.k), pid = t.dataset.pid; if(liveGuestMedia?.holePhotos && Array.isArray(liveGuestMedia.holePhotos[k])){ liveGuestMedia.holePhotos[k] = liveGuestMedia.holePhotos[k].filter(x => x !== pid); if(!liveGuestMedia.holePhotos[k].length) delete liveGuestMedia.holePhotos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holePhotos && Array.isArray(liveViewerRound.holePhotos[k])){ liveViewerRound.holePhotos[k] = liveViewerRound.holePhotos[k].filter(x => x !== pid); if(!liveViewerRound.holePhotos[k].length) delete liveViewerRound.holePhotos[k]; } render(); toast("사진을 삭제했어요"); return; } if(a==="viewer-del-hole-vid"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 동영상을 삭제할까요?")) return; const k = String(t.dataset.k), vurl = t.dataset.vurl; let removedObj = null; if(liveGuestMedia?.holeVideos && Array.isArray(liveGuestMedia.holeVideos[k])){ removedObj = liveGuestMedia.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveGuestMedia.holeVideos[k] = liveGuestMedia.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveGuestMedia.holeVideos[k].length) delete liveGuestMedia.holeVideos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holeVideos && Array.isArray(liveViewerRound.holeVideos[k])){ if(!removedObj) removedObj = liveViewerRound.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveViewerRound.holeVideos[k] = liveViewerRound.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveViewerRound.holeVideos[k].length) delete liveViewerRound.holeVideos[k]; } if(removedObj && removedObj.path) deleteVideoFromCloud(removedObj); render(); toast("동영상을 삭제했어요"); return; } if(a==="live-del-hole-vid"){ const h = String(t.dataset.h); const idx = Number(t.dataset.i); if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){ const removed = liveDraft.holeVideos[h].splice(idx, 1)[0]; if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h]; if(removed && removed.path) deleteVideoFromCloud(removed); saveLiveDraft(); render(); } return; } if(a==="live-all-par"){
+  if(a==="viewer-del-hole-photo"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 사진을 삭제할까요?")) return; const k = String(t.dataset.k), pid = t.dataset.pid; if(liveGuestMedia?.holePhotos && Array.isArray(liveGuestMedia.holePhotos[k])){ liveGuestMedia.holePhotos[k] = liveGuestMedia.holePhotos[k].filter(x => x !== pid); if(!liveGuestMedia.holePhotos[k].length) delete liveGuestMedia.holePhotos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holePhotos && Array.isArray(liveViewerRound.holePhotos[k])){ liveViewerRound.holePhotos[k] = liveViewerRound.holePhotos[k].filter(x => x !== pid); if(!liveViewerRound.holePhotos[k].length) delete liveViewerRound.holePhotos[k]; } render(); toast("사진을 삭제했어요"); return; } if(a==="viewer-del-hole-vid"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 동영상을 삭제할까요?")) return; const k = String(t.dataset.k), vurl = t.dataset.vurl; let removedObj = null; if(liveGuestMedia?.holeVideos && Array.isArray(liveGuestMedia.holeVideos[k])){ removedObj = liveGuestMedia.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveGuestMedia.holeVideos[k] = liveGuestMedia.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveGuestMedia.holeVideos[k].length) delete liveGuestMedia.holeVideos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holeVideos && Array.isArray(liveViewerRound.holeVideos[k])){ if(!removedObj) removedObj = liveViewerRound.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveViewerRound.holeVideos[k] = liveViewerRound.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveViewerRound.holeVideos[k].length) delete liveViewerRound.holeVideos[k]; } if(removedObj && removedObj.path) deleteVideoFromCloud(removedObj); render(); toast("동영상을 삭제했어요"); return; } if(a==="live-del-hole-vid"){ const h = String(t.dataset.h); const idx = Number(t.dataset.i); if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){ const removed = liveDraft.holeVideos[h].splice(idx, 1)[0]; if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h]; if(removed && removed.path) deleteVideoFromCloud(removed); saveLiveDraft(); render(); } return; } if(a==="live-voice"){ toggleLiveVoiceInput(); return; } if(a==="live-all-par"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     (liveDraft.players||[]).forEach(n => {
       if(!liveDraft.scores) liveDraft.scores = {};
