@@ -280,7 +280,7 @@ textarea.inp{min-height:74px;resize:vertical}
     return null;
   }
 
-  async function fileToDataUrl(file, maxDim = 1280, quality = 0.78) {
+  async function fileToDataUrl(file, maxDim = 1920, quality = 0.88) {
     return new Promise((resolve, reject) => {
       const fr = new FileReader();
       fr.onload = () => {
@@ -1104,16 +1104,15 @@ textarea.inp{min-height:74px;resize:vertical}
           </div>
         </div>
         <div id="tr-modal-stage" style="position:relative;width:100%;max-width:760px;flex:1;display:flex;align-items:center;justify-content:center;min-height:0">
-          ${multi ? `<button class="btn" data-act="gal-prev" aria-label="이전" style="position:absolute;left:6px;z-index:5;width:40px;height:48px;padding:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:18px">◀</button>` : ""}
+          ${multi ? `<button class="btn" data-act="gal-prev" aria-label="이전" style="position:absolute;left:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">◀</button>` : ""}
           ${cur.type === "photo"
             ? `<img src="${esc(cur.src)}" style="max-width:100%;max-height:78dvh;object-fit:contain;border-radius:10px">`
             : `<video id="tr-modal-vid" src="${esc(cur.src)}" controls autoplay playsinline style="max-width:100%;max-height:78dvh;border-radius:10px"></video>`}
-          ${multi ? `<button class="btn" data-act="gal-next" aria-label="다음" style="position:absolute;right:6px;z-index:5;width:40px;height:48px;padding:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:18px">▶</button>` : ""}
+          ${multi ? `<button class="btn" data-act="gal-next" aria-label="다음" style="position:absolute;right:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">▶</button>` : ""}
         </div>
       </div>`;
     const bg = document.getElementById("tr-modal-bg");
     if (bg) {
-      bg.onclick = (ev) => { if (ev.target === bg || ev.target.id === "tr-modal-stage") closeMediaModal(); };
       let sx = 0, sy = 0;
       bg.ontouchstart = (ev) => { if (ev.touches?.[0]) { sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; } };
       bg.ontouchend = (ev) => {
@@ -1514,7 +1513,7 @@ textarea.inp{min-height:74px;resize:vertical}
             const gps = await extractExifGps(f);
             if (gps) { geoHint = await reverseGeocode(gps.lat, gps.lon); if (geoHint) sp._geoHint = geoHint; }
           }
-          const d = await fileToDataUrl(f, 1280, 0.78);
+          const d = await fileToDataUrl(f, 1920, 0.88);
           if (d) { sp.photos.push(d); added++; }
         }
         saveLiveDraft(); scheduleLivePush();
@@ -1569,7 +1568,7 @@ textarea.inp{min-height:74px;resize:vertical}
         let added = 0;
         for (const f of fs) {
           if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "jpg"));
-          const d = await fileToDataUrl(f, 960, 0.72);
+          const d = await fileToDataUrl(f, 1920, 0.88);
           if (d) { liveGuestMedia.spots[s].photos.push(d); added++; }
         }
         if (added) {
@@ -1781,7 +1780,7 @@ textarea.inp{min-height:74px;resize:vertical}
     const flash = document.getElementById("burst-flash");
     if (flash) { flash.style.opacity = "0.75"; setTimeout(() => { if (flash) flash.style.opacity = "0"; }, 90); }
     const vw = video.videoWidth, vh = video.videoHeight;
-    const scale = Math.min(1, 960 / Math.max(vw, vh));
+    const scale = Math.min(1, 1920 / Math.max(vw, vh));
     const cw = Math.max(1, Math.round(vw * scale));
     const ch = Math.max(1, Math.round(vh * scale));
     const canvas = document.createElement("canvas");
@@ -1789,7 +1788,7 @@ textarea.inp{min-height:74px;resize:vertical}
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, cw, ch);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.90);
     saveCapturedToPhone(dataUrl, makeMediaFilename(`travel_s${burstCam.spotIdx + 1}`, "jpg"));
     const thumbs = document.getElementById("burst-thumbs");
     if (thumbs) {
@@ -1843,7 +1842,7 @@ textarea.inp{min-height:74px;resize:vertical}
     for (const m of mimes) { try { if (MediaRecorder.isTypeSupported(m)) { chosen = m; break; } } catch {} }
     burstCam.recChunks = [];
     let rec;
-    try { rec = chosen ? new MediaRecorder(burstCam.stream, { mimeType: chosen, videoBitsPerSecond: 2500000 }) : new MediaRecorder(burstCam.stream); }
+    try { rec = chosen ? new MediaRecorder(burstCam.stream, { mimeType: chosen, videoBitsPerSecond: 6000000 }) : new MediaRecorder(burstCam.stream, { videoBitsPerSecond: 6000000 }); }
     catch { rec = new MediaRecorder(burstCam.stream); }
     burstCam.recorder = rec;
     burstCam.recording = true;
@@ -1891,8 +1890,11 @@ textarea.inp{min-height:74px;resize:vertical}
     if (burstCam.stream) { try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {} burstCam.stream = null; }
     let stream;
     if (burstCam.media === "video") {
-      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true }); }
-      catch { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true }); }
+      catch {
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+        catch { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing } }, audio: false }); }
+      }
     } else {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
     }

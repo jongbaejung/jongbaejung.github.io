@@ -1124,7 +1124,7 @@ function openMediaLightbox(clickedEl) {
     }
   });
   lb.querySelector(".lb-close").addEventListener("click", e => { e.stopPropagation(); close(); });
-  lb.addEventListener("click", e => { if (e.target === lb || e.target === stage) close(); });
+  lb.addEventListener("click", e => { e.stopPropagation(); });
   let sx = 0, sy = 0;
   lb.addEventListener("touchstart", e => {
     if (e.touches.length !== 1) return;
@@ -1242,7 +1242,7 @@ async function deleteVideoFromCloud(v) {
   } catch (e) { console.warn("Video delete err:", e); }
 }
 
-async function fileToDataUrl(file, maxDim = 1400, quality = 0.82) {
+async function fileToDataUrl(file, maxDim = 1920, quality = 0.88) {
   let blob = file;
   if ((file.type === "image/heic" || file.type === "image/heif" || /\.hei[cf]$/i.test(file.name||"")) && typeof heic2any === "function") {
     try {
@@ -6831,7 +6831,7 @@ document.addEventListener("change", async e=>{
       const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
       for(const f of fs){
         if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
-        const d = await fileToDataUrl(f, 960, 0.72);
+        const d = await fileToDataUrl(f, 1920, 0.88);
         if(d){
           const u = await uploadPhotoToCloud(d, rid);
           liveDraft.holePhotos[h].push(u);
@@ -6862,7 +6862,7 @@ document.addEventListener("change", async e=>{
       let added = 0;
       for(const f of fs){
         if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
-        const dataUrl = await fileToDataUrl(f, 960, 0.72);
+        const dataUrl = await fileToDataUrl(f, 1920, 0.88);
         if(dataUrl){
           const u = await uploadPhotoToCloud(dataUrl, liveId);
           liveGuestMedia.holePhotos[h].push(u);
@@ -7438,7 +7438,7 @@ function snapBurstPhoto() {
     setTimeout(() => { if (flash) flash.style.opacity = "0"; }, 90);
   }
   const vw = video.videoWidth, vh = video.videoHeight;
-  const maxDim = 960;
+  const maxDim = 1920;
   const scale = Math.min(1, maxDim / Math.max(vw, vh));
   const cw = Math.max(1, Math.round(vw * scale));
   const ch = Math.max(1, Math.round(vh * scale));
@@ -7448,7 +7448,7 @@ function snapBurstPhoto() {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.drawImage(video, 0, 0, cw, ch);
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.90);
   saveCapturedToPhone(dataUrl, makeMediaFilename(`golf_h${burstCam.hole + 1}`, "jpg"));
   burstCam.taken++;
   const thumbs = document.getElementById("burst-thumbs");
@@ -7515,7 +7515,7 @@ function toggleBurstVideoRecord() {
   burstCam.recChunks = [];
   let rec;
   try {
-    rec = chosenMime ? new MediaRecorder(burstCam.stream, { mimeType: chosenMime, videoBitsPerSecond: 2500000 }) : new MediaRecorder(burstCam.stream);
+    rec = chosenMime ? new MediaRecorder(burstCam.stream, { mimeType: chosenMime, videoBitsPerSecond: 6000000 }) : new MediaRecorder(burstCam.stream, { videoBitsPerSecond: 6000000 });
   } catch {
     rec = new MediaRecorder(burstCam.stream);
   }
@@ -7572,23 +7572,32 @@ async function startBurstStream() {
     try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {}
     burstCam.stream = null;
   }
+  const vConstraintHq = { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } };
   const vConstraint = { facingMode: { ideal: burstCam.facing } };
   let stream;
   if (burstCam.media === "video") {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraintHq, audio: true });
+    } catch {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: true });
+      } catch {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: false });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+      }
+    }
+  } else {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraintHq, audio: false });
     } catch {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: false });
       } catch {
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
-    }
-  } else {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: vConstraint, audio: false });
-    } catch {
-      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
     }
   }
   burstCam.stream = stream;
