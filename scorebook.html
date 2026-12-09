@@ -2635,11 +2635,6 @@ function viewLiveInput() {
       <button class="live-nav-btn" data-act="live-hole" data-h="${h+1}" ${h>=17?"disabled":""}>다음 ▶</button>
     </div>
 
-    <div style="display:flex;gap:8px">
-      <button class="btn small" data-act="live-all-par" style="flex:1;justify-content:center;font-weight:700">⭕ 전원 파(0)</button>
-      <button class="btn small" data-act="live-all-bogey" style="flex:1;justify-content:center;font-weight:700">🟦 전원 보기(+1)</button>
-    </div>
-
     <div style="display:flex;flex-direction:column;gap:6px">
       <button class="btn${liveVoiceListening?" danger":" primary"}" data-act="live-voice" style="width:100%;min-height:46px;justify-content:center;font-size:15px;font-weight:800;${liveVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":""}">${liveVoiceListening?"🔴 듣는 중... (누르면 중지)":"🎙️ 말로 타수 입력 (예: 종배 파, 철수 보기)"}</button>
       ${liveVoiceStatus ? `<div id="lv-voice-status" style="padding:8px 10px;border-radius:8px;background:${liveVoiceStatus.startsWith("✅")?"#f0fdf4":(liveVoiceStatus.startsWith("⚠️")?"#fff7ed":"#eff6ff")};border:1px solid ${liveVoiceStatus.startsWith("✅")?"#bbf7d0":(liveVoiceStatus.startsWith("⚠️")?"#fed7aa":"#bfdbfe")};font-size:12.5px;color:${liveVoiceStatus.startsWith("✅")?"#166534":(liveVoiceStatus.startsWith("⚠️")?"#9a3412":"#1e40af")};line-height:1.4">${esc(liveVoiceStatus)}</div>` : ""}
@@ -2670,6 +2665,11 @@ function viewLiveInput() {
           <button class="btn small danger" data-act="live-del-hole-photo" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="사진 삭제">✕</button>
         </div>`).join("")}
       </div>` : ""}
+    </div>
+
+    <div style="display:flex;gap:10px;margin:2px 0">
+      <button type="button" class="btn" data-act="live-all-par" style="flex:1;min-height:52px;border-radius:999px;justify-content:center;font-size:16px;font-weight:800;background:#dcfce7;border:2px solid #4ade80;color:#166534;box-shadow:0 2px 6px rgba(22,163,74,0.14)">⭕ 전원 파 (0)</button>
+      <button type="button" class="btn" data-act="live-all-bogey" style="flex:1;min-height:52px;border-radius:999px;justify-content:center;font-size:16px;font-weight:800;background:#dbeafe;border:2px solid #60a5fa;color:#1d4ed8;box-shadow:0 2px 6px rgba(37,99,235,0.14)">🟦 전원 보기 (+1)</button>
     </div>
 
     ${playerCards} <div style="display:flex;justify-content:flex-start;align-items:center;gap:8px">
