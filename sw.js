@@ -1,4 +1,4 @@
-const CACHE_NAME = "jjb-hub-v1209nometer";
+const CACHE_NAME = "jjb-hub-v1209phonesave";
 const PRECACHE = [
   "./",
   "./index.html",

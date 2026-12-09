@@ -6819,6 +6819,7 @@ document.addEventListener("keydown", e=>{
 document.addEventListener("change", async e=>{
   if((e.target.id==="lv-hole-cam" || e.target.id==="lv-hole-file") && e.target.files?.length){
     if(!liveDraft || !liveDraft.active) return;
+    const isCamShot = e.target.id === "lv-hole-cam";
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     const fs = [...e.target.files].slice(0, 10);
     e.target.value = "";
@@ -6829,6 +6830,7 @@ document.addEventListener("change", async e=>{
       let added = 0;
       const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
       for(const f of fs){
+        if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
         const d = await fileToDataUrl(f, 960, 0.72);
         if(d){
           const u = await uploadPhotoToCloud(d, rid);
@@ -6847,6 +6849,7 @@ document.addEventListener("change", async e=>{
   }
   if((e.target.id==="lv-guest-cam" || e.target.id==="lv-guest-file") && e.target.files?.length){
     if(!isLiveViewer || !liveViewerUnlocked) return;
+    const isCamShot = e.target.id === "lv-guest-cam";
     const h = Math.max(0, Math.min(17, Number(liveViewerHole)||0));
     const fs = [...e.target.files].slice(0, 6);
     e.target.value = "";
@@ -6858,6 +6861,7 @@ document.addEventListener("change", async e=>{
       if(!Array.isArray(liveGuestMedia.holePhotos[h])) liveGuestMedia.holePhotos[h] = [];
       let added = 0;
       for(const f of fs){
+        if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
         const dataUrl = await fileToDataUrl(f, 960, 0.72);
         if(dataUrl){
           const u = await uploadPhotoToCloud(dataUrl, liveId);
@@ -6883,6 +6887,7 @@ document.addEventListener("change", async e=>{
   }
   if((e.target.id==="lv-guest-vid-cam" || e.target.id==="lv-guest-vid-file") && e.target.files?.length){
     if(!isLiveViewer || !liveViewerUnlocked) return;
+    const isCamShot = e.target.id === "lv-guest-vid-cam";
     const h = Math.max(0, Math.min(17, Number(liveViewerHole)||0));
     const fs = [...e.target.files].slice(0, 5);
     e.target.value = "";
@@ -6895,6 +6900,7 @@ document.addEventListener("change", async e=>{
       let added = 0;
       for(let fi=0; fi<fs.length; fi++){
         const f = fs[fi];
+        if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "mp4"));
         const mb = (f.size / (1024 * 1024)).toFixed(1);
         try {
           const uploaded = await uploadVideoToCloud(f, liveId, (pct) => {
@@ -6926,7 +6932,7 @@ document.addEventListener("change", async e=>{
     return;
   }
   if(e.target.id==="lv-viewer-hole-sel"){ liveViewerHole = Math.max(0, Math.min(17, Number(e.target.value)||0)); return; }
-  if((e.target.id==="lv-hole-vid-cam" || e.target.id==="lv-hole-vid-file") && e.target.files?.length){ if(!liveDraft || !liveDraft.active) return; const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0)); const fs = [...e.target.files].slice(0, 5); e.target.value = ""; toast(`${h+1}번 홀 동영상 올리는 중... 🎬`); try { if(!liveDraft.holeVideos || typeof liveDraft.holeVideos !== "object") liveDraft.holeVideos = {}; if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = []; let added = 0; const rid = liveDraft.editingId || liveDraft.liveShareId || "live"; for(const f of fs){ try { const uploaded = await uploadVideoToCloud(f, rid); if(uploaded){ liveDraft.holeVideos[h].push(uploaded); added++; } } catch(upErr) { if(f.size <= 1500000){ const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); }); if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); added++; } } else { throw upErr; } } } saveLiveDraft(); render(); if(added) toast(`${h+1}번 홀 동영상 ${added}편을 첨부했어요! 🎬`); } catch(err) { console.warn("Hole video err:", err); toast(err.message || "동영상을 올리지 못했어요. 50MB 이하로 시도해 주세요"); } return; } if(e.target.id==="grp-bulk-files" && e.target.files?.length){
+  if((e.target.id==="lv-hole-vid-cam" || e.target.id==="lv-hole-vid-file") && e.target.files?.length){ if(!liveDraft || !liveDraft.active) return; const isCamShot = e.target.id === "lv-hole-vid-cam"; const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0)); const fs = [...e.target.files].slice(0, 5); e.target.value = ""; toast(`${h+1}번 홀 동영상 올리는 중... 🎬`); try { if(!liveDraft.holeVideos || typeof liveDraft.holeVideos !== "object") liveDraft.holeVideos = {}; if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = []; let added = 0; const rid = liveDraft.editingId || liveDraft.liveShareId || "live"; for(const f of fs){ if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "mp4")); try { const uploaded = await uploadVideoToCloud(f, rid); if(uploaded){ liveDraft.holeVideos[h].push(uploaded); added++; } } catch(upErr) { if(f.size <= 1500000){ const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); }); if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); added++; } } else { throw upErr; } } } saveLiveDraft(); render(); if(added) toast(`${h+1}번 홀 동영상 ${added}편을 첨부했어요! 🎬`); } catch(err) { console.warn("Hole video err:", err); toast(err.message || "동영상을 올리지 못했어요. 50MB 이하로 시도해 주세요"); } return; } if(e.target.id==="grp-bulk-files" && e.target.files?.length){
     const fs = [...e.target.files].slice(0, 20);
     const nm = String($("#grp-bulk-name")?.value || "").trim();
     e.target.value = "";
@@ -7381,6 +7387,47 @@ async function processBurstQueue() {
   }
 }
 
+function isPhoneAutoSaveEnabled() {
+  try { return localStorage.getItem("hub_auto_save_phone") !== "0"; } catch { return true; }
+}
+function makeMediaFilename(prefix, ext) {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  const stamp = `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_${String(d.getMilliseconds()).padStart(3,"0")}`;
+  const cleanExt = String(ext || "jpg").replace(/[^a-zA-Z0-9]/g, "").toLowerCase() || "jpg";
+  return `${prefix}_${stamp}.${cleanExt}`;
+}
+function saveCapturedToPhone(source, filename) {
+  if (!isPhoneAutoSaveEnabled() || !source) return;
+  try {
+    let blob;
+    if (typeof source === "string" && source.startsWith("data:")) {
+      const parts = source.split(",");
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const bin = atob(parts[1] || "");
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      blob = new Blob([arr], { type: mime });
+    } else if (source instanceof Blob) {
+      blob = source;
+    } else {
+      return;
+    }
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = filename || makeMediaFilename("media", "jpg");
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch {} }, 60000);
+  } catch (e) {
+    console.warn("Phone auto-save err:", e);
+  }
+}
+
 function snapBurstPhoto() {
   if (burstCam.media !== "photo") return;
   const video = document.getElementById("burst-video");
@@ -7402,6 +7449,7 @@ function snapBurstPhoto() {
   if (!ctx) return;
   ctx.drawImage(video, 0, 0, cw, ch);
   const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+  saveCapturedToPhone(dataUrl, makeMediaFilename(`golf_h${burstCam.hole + 1}`, "jpg"));
   burstCam.taken++;
   const thumbs = document.getElementById("burst-thumbs");
   if (thumbs) {
@@ -7484,7 +7532,8 @@ function toggleBurstVideoRecord() {
     const blob = new Blob(burstCam.recChunks, { type: actualType });
     burstCam.recChunks = [];
     if (blob.size > 0) {
-      const file = new File([blob], `hole${burstCam.hole + 1}_${Date.now()}.${ext}`, { type: actualType });
+      const file = new File([blob], makeMediaFilename(`golf_h${burstCam.hole + 1}`, ext), { type: actualType });
+      saveCapturedToPhone(file, file.name);
       const thumbs = document.getElementById("burst-thumbs");
       if (thumbs) {
         const badge = document.createElement("div");
@@ -7616,9 +7665,10 @@ async function openBurstCamera(mode, mediaType = "photo") {
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(0,0,0,0.78);color:#fff">
       <div>
         <div style="font-size:15px;font-weight:800">📷 ${h + 1}번 홀 자동 촬영</div>
-        <div style="font-size:11.5px;color:#cbd5e1">찍는 즉시 확인 없이 자동 업로드</div>
+        <div style="font-size:11.5px;color:#cbd5e1">찍는 즉시 업로드 · 폰 자동 저장</div>
       </div>
       <div style="display:flex;align-items:center;gap:6px">
+        <button type="button" id="burst-autosave-btn" style="min-height:34px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:${isPhoneAutoSaveEnabled() ? "#0f766e" : "#1e293b"};color:#fff;font-size:11.5px;font-weight:800;cursor:pointer">💾 폰저장 ${isPhoneAutoSaveEnabled() ? "ON" : "OFF"}</button>
         <button type="button" id="burst-mode-photo" style="min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #475569;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">사진</button>
         <button type="button" id="burst-mode-video" style="min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #475569;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">동영상</button>
         <button type="button" id="burst-close-top" style="min-height:34px;padding:0 12px;border-radius:8px;border:0;background:#16a34a;color:#fff;font-size:13px;font-weight:800;cursor:pointer">완료</button>
@@ -7644,6 +7694,16 @@ async function openBurstCamera(mode, mediaType = "photo") {
 
   ov.querySelector("#burst-close-top").addEventListener("click", closeBurstCamera);
   ov.querySelector("#burst-close-btm").addEventListener("click", closeBurstCamera);
+  ov.querySelector("#burst-autosave-btn")?.addEventListener("click", () => {
+    const next = !isPhoneAutoSaveEnabled();
+    try { localStorage.setItem("hub_auto_save_phone", next ? "1" : "0"); } catch {}
+    const btn = document.getElementById("burst-autosave-btn");
+    if (btn) {
+      btn.style.background = next ? "#0f766e" : "#1e293b";
+      btn.textContent = `💾 폰저장 ${next ? "ON" : "OFF"}`;
+    }
+    toast(next ? "찍을 때 내 폰에도 자동 저장해요" : "내 폰 자동 저장을 껐어요");
+  });
   ov.querySelector("#burst-snap").addEventListener("click", () => {
     if (burstCam.media === "video") toggleBurstVideoRecord();
     else snapBurstPhoto();

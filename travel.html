@@ -1499,6 +1499,7 @@ textarea.inp{min-height:74px;resize:vertical}
     if (id === "lv-spot-sel") { liveViewerSpotIdx = Number(e.target.value) || 0; return; }
 
     if ((id === "tr-host-cam" || id === "tr-host-file") && e.target.files?.length && liveDraft) {
+      const isCamShot = id === "tr-host-cam";
       const fs = [...e.target.files].slice(0, 8);
       e.target.value = "";
       const sp = liveDraft.spots[liveDraft.spotIdx || 0];
@@ -1508,6 +1509,7 @@ textarea.inp{min-height:74px;resize:vertical}
         let added = 0;
         let geoHint = sp._geoHint || "";
         for (const f of fs) {
+          if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${(liveDraft.spotIdx || 0) + 1}`, (f.name||"").split(".").pop() || "jpg"));
           if (!geoHint) {
             const gps = await extractExifGps(f);
             if (gps) { geoHint = await reverseGeocode(gps.lat, gps.lon); if (geoHint) sp._geoHint = geoHint; }
@@ -1529,6 +1531,7 @@ textarea.inp{min-height:74px;resize:vertical}
     }
 
     if ((id === "tr-host-vid-cam" || id === "tr-host-vid-file") && e.target.files?.length && liveDraft) {
+      const isCamShot = id === "tr-host-vid-cam";
       const fs = [...e.target.files].slice(0, 5);
       e.target.value = "";
       const sp = liveDraft.spots[liveDraft.spotIdx || 0];
@@ -1537,6 +1540,7 @@ textarea.inp{min-height:74px;resize:vertical}
         sp.videos = sp.videos || [];
         let added = 0;
         for (const f of fs) {
+          if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${(liveDraft.spotIdx || 0) + 1}`, (f.name||"").split(".").pop() || "mp4"));
           const mb = (f.size / (1024 * 1024)).toFixed(1);
           const up = await uploadVideoToCloud(f, liveDraft.id, pct => {
             setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... ${pct}% (${mb}MB)`, false, true);
@@ -1554,6 +1558,7 @@ textarea.inp{min-height:74px;resize:vertical}
     }
 
     if ((id === "tr-guest-cam" || id === "tr-guest-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
+      const isCamShot = id === "tr-guest-cam";
       const fs = [...e.target.files].slice(0, 6);
       e.target.value = "";
       const s = liveViewerSpotIdx || 0;
@@ -1563,6 +1568,7 @@ textarea.inp{min-height:74px;resize:vertical}
         if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
         let added = 0;
         for (const f of fs) {
+          if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "jpg"));
           const d = await fileToDataUrl(f, 960, 0.72);
           if (d) { liveGuestMedia.spots[s].photos.push(d); added++; }
         }
@@ -1583,6 +1589,7 @@ textarea.inp{min-height:74px;resize:vertical}
     }
 
     if ((id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
+      const isCamShot = id === "tr-guest-vid-cam";
       const fs = [...e.target.files].slice(0, 5);
       e.target.value = "";
       const s = liveViewerSpotIdx || 0;
@@ -1592,6 +1599,7 @@ textarea.inp{min-height:74px;resize:vertical}
         if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
         let added = 0;
         for (const f of fs) {
+          if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "mp4"));
           const mb = (f.size / (1024 * 1024)).toFixed(1);
           const up = await uploadVideoToCloud(f, liveId, pct => {
             setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... ${pct}% (${mb}MB)`, false, false);
@@ -1725,6 +1733,47 @@ textarea.inp{min-height:74px;resize:vertical}
     }
   }
 
+  function isPhoneAutoSaveEnabled() {
+    try { return localStorage.getItem("hub_auto_save_phone") !== "0"; } catch { return true; }
+  }
+  function makeMediaFilename(prefix, ext) {
+    const d = new Date();
+    const p = n => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_${String(d.getMilliseconds()).padStart(3,"0")}`;
+    const cleanExt = String(ext || "jpg").replace(/[^a-zA-Z0-9]/g, "").toLowerCase() || "jpg";
+    return `${prefix}_${stamp}.${cleanExt}`;
+  }
+  function saveCapturedToPhone(source, filename) {
+    if (!isPhoneAutoSaveEnabled() || !source) return;
+    try {
+      let blob;
+      if (typeof source === "string" && source.startsWith("data:")) {
+        const parts = source.split(",");
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        const bin = atob(parts[1] || "");
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        blob = new Blob([arr], { type: mime });
+      } else if (source instanceof Blob) {
+        blob = source;
+      } else {
+        return;
+      }
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = filename || makeMediaFilename("travel", "jpg");
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch {} }, 60000);
+    } catch (e) {
+      console.warn("Phone auto-save err:", e);
+    }
+  }
+
   function snapBurstPhoto() {
     if (burstCam.media !== "photo") return;
     const video = document.getElementById("burst-video");
@@ -1741,6 +1790,7 @@ textarea.inp{min-height:74px;resize:vertical}
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, cw, ch);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+    saveCapturedToPhone(dataUrl, makeMediaFilename(`travel_s${burstCam.spotIdx + 1}`, "jpg"));
     const thumbs = document.getElementById("burst-thumbs");
     if (thumbs) {
       const img = document.createElement("img");
@@ -1808,7 +1858,8 @@ textarea.inp{min-height:74px;resize:vertical}
       const blob = new Blob(burstCam.recChunks, { type: actualType });
       burstCam.recChunks = [];
       if (blob.size > 0) {
-        const file = new File([blob], `travel_s${burstCam.spotIdx + 1}_${Date.now()}.${ext}`, { type: actualType });
+        const file = new File([blob], makeMediaFilename(`travel_s${burstCam.spotIdx + 1}`, ext), { type: actualType });
+        saveCapturedToPhone(file, file.name);
         const thumbs = document.getElementById("burst-thumbs");
         if (thumbs) {
           const b = document.createElement("div");
@@ -1872,9 +1923,10 @@ textarea.inp{min-height:74px;resize:vertical}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(0,0,0,0.78);color:#fff">
         <div>
           <div style="font-size:15px;font-weight:800">📷 장면 #${s + 1} 자동 촬영</div>
-          <div style="font-size:11.5px;color:#cbd5e1">찍는 즉시 확인 없이 자동 업로드</div>
+          <div style="font-size:11.5px;color:#cbd5e1">찍는 즉시 업로드 · 폰 자동 저장</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
+          <button type="button" id="burst-autosave-btn" style="min-height:34px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:${isPhoneAutoSaveEnabled() ? "#0f766e" : "#1e293b"};color:#fff;font-size:11.5px;font-weight:800;cursor:pointer">💾 폰저장 ${isPhoneAutoSaveEnabled() ? "ON" : "OFF"}</button>
           <button type="button" id="burst-mode-photo" style="min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #475569;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">사진</button>
           <button type="button" id="burst-mode-video" style="min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #475569;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">동영상</button>
           <button type="button" id="burst-close-top" style="min-height:34px;padding:0 12px;border-radius:8px;border:0;background:#16a34a;color:#fff;font-size:13px;font-weight:800;cursor:pointer">완료</button>
@@ -1900,6 +1952,16 @@ textarea.inp{min-height:74px;resize:vertical}
 
     ov.querySelector("#burst-close-top").addEventListener("click", closeBurstCamera);
     ov.querySelector("#burst-close-btm").addEventListener("click", closeBurstCamera);
+    ov.querySelector("#burst-autosave-btn")?.addEventListener("click", () => {
+      const next = !isPhoneAutoSaveEnabled();
+      try { localStorage.setItem("hub_auto_save_phone", next ? "1" : "0"); } catch {}
+      const btn = document.getElementById("burst-autosave-btn");
+      if (btn) {
+        btn.style.background = next ? "#0f766e" : "#1e293b";
+        btn.textContent = `💾 폰저장 ${next ? "ON" : "OFF"}`;
+      }
+      toast(next ? "찍을 때 내 폰에도 자동 저장해요" : "내 폰 자동 저장을 껐어요");
+    });
     ov.querySelector("#burst-snap").addEventListener("click", () => {
       if (burstCam.media === "video") toggleBurstVideoRecord();
       else snapBurstPhoto();
