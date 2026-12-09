@@ -1662,6 +1662,13 @@ function normalizeVoiceText(raw) {
     [/(\d+)\s*번?\s*홀/g, "$1번홀"]
   ];
   numMap.forEach(([re, rep]) => { s = s.replace(re, rep); });
+  const kDigit = { "일": 1, "이": 2, "삼": 3, "사": 4, "오": 5, "육": 6, "칠": 7, "팔": 8, "구": 9 };
+  s = s.replace(/([일이삼사오육칠팔구])?\s*백\s*(?:([일이삼사오육칠팔구])?\s*십\s*)?([일이삼사오육칠팔구])?/g, (_, h, t, o) => {
+    const hv = h ? kDigit[h] : 1;
+    const tv = t ? kDigit[t] : (/십/.test(_) ? 1 : 0);
+    const ov = o ? kDigit[o] : 0;
+    return String(hv * 100 + tv * 10 + ov);
+  });
   return s;
 }
 
@@ -1746,19 +1753,34 @@ function applyLiveVoiceText(rawText) {
   }
 
   let meterChanged = [];
-  const wmM = text.match(/(?:화이트|화이트티|화이트기준)\s*(\d{2,3})\s*(?:미터|메타|m)?/);
+  const wmRe = /(?:화이트|하이트)(?:\s*(?:티|기준|거리))?\s*(?:은|는|이|가|:)?\s*(\d{2,3})\s*(?:미터|메타|야드|m)?/i;
+  const wmM = text.match(wmRe);
   if (wmM) {
     if (!Array.isArray(liveDraft.whiteMeters) || liveDraft.whiteMeters.length !== 18) liveDraft.whiteMeters = Array(18).fill("");
     liveDraft.whiteMeters[targetHole] = wmM[1];
     meterChanged.push(`화이트 ${wmM[1]}m`);
     text = text.replace(wmM[0], " ").trim();
   }
-  const lmM = text.match(/(?:레이디|레이디티|레이디기준|레드|레드티)\s*(\d{2,3})\s*(?:미터|메타|m)?/);
+  const lmRe = /(?:레이디|레드|여자)(?:\s*(?:티|기준|거리))?\s*(?:은|는|이|가|:)?\s*(\d{2,3})\s*(?:미터|메타|야드|m)?/i;
+  const lmM = text.match(lmRe);
   if (lmM) {
     if (!Array.isArray(liveDraft.ladyMeters) || liveDraft.ladyMeters.length !== 18) liveDraft.ladyMeters = Array(18).fill("");
     liveDraft.ladyMeters[targetHole] = lmM[1];
     meterChanged.push(`레이디 ${lmM[1]}m`);
     text = text.replace(lmM[0], " ").trim();
+  }
+  if (!wmM) {
+    const genM = text.match(/(?:거리\s*(\d{2,3})\s*(?:미터|메타|야드|m)?|(\d{2,3})\s*(?:미터|메타|m))/i);
+    const genVal = genM ? (genM[1] || genM[2]) : "";
+    if (genVal && Number(genVal) >= 50 && Number(genVal) <= 750) {
+      if (!Array.isArray(liveDraft.whiteMeters) || liveDraft.whiteMeters.length !== 18) liveDraft.whiteMeters = Array(18).fill("");
+      liveDraft.whiteMeters[targetHole] = genVal;
+      meterChanged.push(`화이트 ${genVal}m`);
+      text = text.replace(genM[0], " ").trim();
+    }
+  }
+  if (meterChanged.length) {
+    text = text.replace(/[,./·]+/g, " ").replace(/\b(?:하고|이랑|랑|그리고|및|은|는|이|가)\b/g, " ").trim();
   }
 
   const par = liveDraft.par || DEFAULT_PAR;
@@ -1885,18 +1907,20 @@ function applyLiveVoiceText(rawText) {
     liveDraft.hole = targetHole;
     saveLiveDraft();
     const summary = applied.map(x => `${x.name}(${x.rel === "삭제" ? "삭제" : (x.rel === 0 ? "0" : (x.rel > 0 ? `+${x.rel}` : x.rel))})`).join(", ");
-    liveVoiceStatus = `✅ ${targetHole + 1}번홀 반영: "${rawText}" → ${summary}`;
-    toast(`${targetHole + 1}번홀 ${applied.length}명 타수를 반영했어요!`);
-  } else if (holeMoved || parChanged) {
+    const meterPrefix = meterChanged.length ? `${meterChanged.join(" · ")} · ` : "";
+    liveVoiceStatus = `✅ ${targetHole + 1}번홀 반영: "${rawText}" → ${meterPrefix}${summary}`;
+    toast(`${targetHole + 1}번홀 ${meterChanged.length ? "거리 및 " : ""}${applied.length}명 타수를 반영했어요!`);
+  } else if (holeMoved || parChanged || meterChanged.length) {
     liveDraft.hole = targetHole;
     saveLiveDraft();
     const parts = [];
     if (holeMoved) parts.push(`${targetHole + 1}번홀 이동`);
     if (parChanged) parts.push(`PAR ${parChanged} 변경`);
+    if (meterChanged.length) parts.push(`${meterChanged.join(" · ")} 기록`);
     liveVoiceStatus = `✅ ${parts.join(" · ")} 완료`;
     toast(parts.join(" · "));
   } else {
-    liveVoiceStatus = `⚠️ 인식은 됐지만 타수·홀을 찾지 못했어요: "${rawText}" (예: "3번홀 ${players[0]} 파")`;
+    liveVoiceStatus = `⚠️ 인식은 됐지만 타수·홀·거리를 찾지 못했어요: "${rawText}" (예: "화이트 345미터", "${players[0]} 파")`;
   }
   render();
 }
@@ -1947,7 +1971,7 @@ async function startGeminiVoiceFallback() {
           fr.readAsDataURL(blob);
         });
         const players = (liveDraft?.players || []).join(", ");
-        const prompt = `다음 한국어 골프 스코어 음성을 그대로 받아적어 한 줄 텍스트로만 출력하세요. 동반자 이름 목록: [${players}]. 홀 번호(예: 3번홀), 이름, 타수(버디, 파, 보기, 더블, 트리플, 양파, N타 등)를 정확히 한국어로 적어주세요. 부가 설명 없이 받아쓴 문장만 출력하세요.`;
+        const prompt = `다음 한국어 골프 스코어 음성을 그대로 받아적어 한 줄 텍스트로만 출력하세요. 동반자 이름 목록: [${players}]. 홀 번호(예: 3번홀), 화이트/레이디 거리(예: 화이트 345미터, 레이디 280미터), 이름, 타수(버디, 파, 보기, 더블, 트리플, 양파, N타 등)를 정확히 한국어로 적어주세요. 부가 설명 없이 받아쓴 문장만 출력하세요.`;
         let heard = "";
         for (const model of ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]) {
           const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
@@ -2695,7 +2719,7 @@ function viewLiveInput() {
     </div>
 
     <div style="display:flex;flex-direction:column;gap:6px">
-      <button class="btn${liveVoiceListening?" danger":" primary"}" data-act="live-voice" style="width:100%;min-height:46px;justify-content:center;font-size:15px;font-weight:800;${liveVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":""}">${liveVoiceListening?"🔴 듣는 중... (누르면 중지)":"🎙️ 말로 타수 입력 (예: 종배 파, 철수 보기)"}</button>
+      <button class="btn${liveVoiceListening?" danger":" primary"}" data-act="live-voice" style="width:100%;min-height:46px;justify-content:center;font-size:15px;font-weight:800;${liveVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":""}">${liveVoiceListening?"🔴 듣는 중... (누르면 중지)":"🎙️ 말로 타수·거리 입력 (예: 종배 파 · 화이트 345m)"}</button>
       ${liveVoiceStatus ? `<div id="lv-voice-status" style="padding:8px 10px;border-radius:8px;background:${liveVoiceStatus.startsWith("✅")?"#f0fdf4":(liveVoiceStatus.startsWith("⚠️")?"#fff7ed":"#eff6ff")};border:1px solid ${liveVoiceStatus.startsWith("✅")?"#bbf7d0":(liveVoiceStatus.startsWith("⚠️")?"#fed7aa":"#bfdbfe")};font-size:12.5px;color:${liveVoiceStatus.startsWith("✅")?"#166534":(liveVoiceStatus.startsWith("⚠️")?"#9a3412":"#1e40af")};line-height:1.4">${esc(liveVoiceStatus)}</div>` : ""}
     </div>
 
