@@ -347,7 +347,7 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .live-launch p{margin:0;font-size:14px;opacity:.92;line-height:1.45}
 .live-launch-btn{width:100%;padding:16px 18px;font-size:18px;font-weight:800;border-radius:10px;border:0;background:#fde047;color:#143d27;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;gap:8px}
 .live-launch-btn:active{transform:scale(.99)}
-.live-card{border:2px solid var(--green);border-radius:12px;padding:14px;gap:14px}
+.live-card{border:2px solid var(--green);border-radius:12px;padding:10px;gap:6px}
 .live-topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .live-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#dcfce7;color:#166534}
 .live-badge.off{background:#fef3c7;color:#92400e}
@@ -369,20 +369,20 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .live-par-chip{min-height:38px;padding:6px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
 .live-par-chip.on{background:var(--green);color:#fff;border-color:var(--green)}
 .live-allpar-btn{min-height:38px;padding:6px 12px;border-radius:8px;border:1.5px solid #22c55e;background:#f0fdf4;color:#166534;font-weight:800;font-size:13px;cursor:pointer}
-.live-player{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper);display:flex;flex-direction:column;gap:8px}
-.live-player-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.live-pname{font-size:18px;font-weight:800;color:var(--ink)}
-.live-pstat{font-size:13px;color:var(--muted);font-family:var(--num);font-weight:600}
-.live-pcur{font-family:var(--num);font-size:16px;font-weight:800;padding:4px 10px;border-radius:8px;background:var(--bg);color:var(--ink);white-space:nowrap}
+.live-player{border:1.5px solid var(--line);border-radius:9px;padding:6px 8px;background:var(--paper);display:flex;flex-direction:column;gap:4px}
+.live-player-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.live-pname{font-size:15px;font-weight:800;color:var(--ink)}
+.live-pstat{font-size:11.5px;color:var(--muted);font-family:var(--num);font-weight:600}
+.live-pcur{font-family:var(--num);font-size:13px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--bg);color:var(--ink);white-space:nowrap}
 .live-pcur.egl{background:#f3e8ff;color:#7e22ce}
 .live-pcur.brd{background:#fee2e2;color:#b91c1c}
 .live-pcur.par{background:#dcfce7;color:#15803d}
 .live-pcur.bgy{background:#dbeafe;color:#1d4ed8}
 .live-pcur.dbl{background:#e0e7ff;color:#1e3a8a}
-.live-btns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
-.live-sbtn{min-height:54px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:4px 2px;font-family:var(--num)}
-.live-sbtn b{font-size:20px;font-weight:800}
-.live-sbtn small{font-size:11px;font-weight:600;opacity:.82;margin-top:2px}
+.live-btns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.live-sbtn{min-height:38px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:2px 1px;font-family:var(--num)}
+.live-sbtn b{font-size:16px;font-weight:800}
+.live-sbtn small{font-size:10px;font-weight:600;opacity:.82;margin-top:0}
 .live-sbtn.par-btn{border-color:#86efac;background:#f0fdf4;color:#166534}
 .live-sbtn.on{border-width:2.5px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .live-sbtn.on.egl{background:#8a2b9e;border-color:#6b21a8;color:#fff}
@@ -2894,9 +2894,9 @@ function viewLiveInput() {
       <textarea id="lv-hole-memo" rows="2" placeholder="특이사항, 바람, OB, 퍼팅 등 이 홀 기록을 남겨 보세요" style="width:100%;box-sizing:border-box;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.45;background:#fff;color:#0f172a;resize:vertical;font-family:inherit">${esc(curHoleMemo)}</textarea>
     </div>
 
-    <div style="display:flex;gap:10px;margin:2px 0">
-      <button type="button" class="btn" data-act="live-all-par" style="flex:1;min-height:52px;border-radius:999px;justify-content:center;font-size:16px;font-weight:800;background:#dcfce7;border:2px solid #4ade80;color:#166534;box-shadow:0 2px 6px rgba(22,163,74,0.14)">⭕ 전원 파 (0)</button>
-      <button type="button" class="btn" data-act="live-all-bogey" style="flex:1;min-height:52px;border-radius:999px;justify-content:center;font-size:16px;font-weight:800;background:#dbeafe;border:2px solid #60a5fa;color:#1d4ed8;box-shadow:0 2px 6px rgba(37,99,235,0.14)">🟦 전원 보기 (+1)</button>
+    <div style="display:flex;gap:8px;margin:2px 0">
+      <button type="button" class="btn" data-act="live-all-par" style="flex:1;min-height:38px;border-radius:999px;justify-content:center;font-size:14px;font-weight:800;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;box-shadow:0 1px 4px rgba(22,163,74,0.12)">⭕ 전원 파 (0)</button>
+      <button type="button" class="btn" data-act="live-all-bogey" style="flex:1;min-height:38px;border-radius:999px;justify-content:center;font-size:14px;font-weight:800;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;box-shadow:0 1px 4px rgba(37,99,235,0.12)">🟦 전원 보기 (+1)</button>
     </div>
 
     ${playerCards} <div style="display:flex;justify-content:flex-start;align-items:center;gap:8px">
