@@ -1,4 +1,4 @@
-const CACHE_NAME = "jjb-hub-v1209burst";
+const CACHE_NAME = "jjb-hub-v1209burst2";
 const PRECACHE = [
   "./",
   "./index.html",
