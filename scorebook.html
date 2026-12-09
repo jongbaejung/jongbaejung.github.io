@@ -1535,6 +1535,8 @@ async function syncGuestMediaToRound(r, force) {
   return changed;
 }
 let _liveGuestSyncBusy = false;
+let liveScoreRequests = [];
+let liveViewerReqOpen = false;
 async function syncGuestMediaToLiveDraft() {
   if (_liveGuestSyncBusy || !currentUser || !navigator.onLine || !liveDraft || !liveDraft.active || !liveDraft.liveShareId) return;
   _liveGuestSyncBusy = true;
@@ -1542,6 +1544,14 @@ async function syncGuestMediaToLiveDraft() {
     const gm = await fetchGuestMedia(currentUser.id, liveDraft.liveShareId);
     const before = countHoleMedia(liveDraft);
     mergeLiveMedia(liveDraft, gm);
+    const pendingReqs = (gm.scoreRequests || []).filter(x => x && x.status === "pending");
+    const reqChanged = JSON.stringify(pendingReqs.map(x=>x.id)) !== JSON.stringify(liveScoreRequests.map(x=>x.id));
+    if (reqChanged) {
+      const hadMore = pendingReqs.length > liveScoreRequests.length;
+      liveScoreRequests = pendingReqs;
+      if (hadMore) toast(`🔔 동반자 타수 수정 요청 ${pendingReqs.length}건이 왔어요!`);
+      render();
+    }
     if (countHoleMedia(liveDraft) > before) {
       saveLiveDraft();
       render();
@@ -1561,15 +1571,15 @@ async function syncRecentGuestMedia() {
   }
 }
 async function fetchGuestMedia(uid, sid) {
-  if (!uid || !sid) return { holePhotos: {}, holeVideos: {} };
+  if (!uid || !sid) return { holePhotos: {}, holeVideos: {}, scoreRequests: [] };
   try {
     const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/live/${encodeURIComponent(uid)}/${encodeURIComponent(sid)}_guest_media.json?t=${Date.now()}`, { cache: "no-store" });
     if (res && res.ok) {
       const d = await res.json();
-      if (d && typeof d === "object") return { holePhotos: d.holePhotos || {}, holeVideos: d.holeVideos || {} };
+      if (d && typeof d === "object") return { holePhotos: d.holePhotos || {}, holeVideos: d.holeVideos || {}, scoreRequests: Array.isArray(d.scoreRequests) ? d.scoreRequests : [] };
     }
   } catch(_) {}
-  return { holePhotos: {}, holeVideos: {} };
+  return { holePhotos: {}, holeVideos: {}, scoreRequests: [] };
 }
 async function pushGuestMedia(uid, sid, gm) {
   if (!uid || !sid) return false;
@@ -1577,7 +1587,7 @@ async function pushGuestMedia(uid, sid, gm) {
     const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${encodeURIComponent(uid)}/${encodeURIComponent(sid)}_guest_media.json`, {
       method: "POST",
       headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
-      body: JSON.stringify(gm || { holePhotos: {}, holeVideos: {} })
+      body: JSON.stringify(gm || { holePhotos: {}, holeVideos: {}, scoreRequests: [] })
     });
     return !!(res && res.ok);
   } catch(_) { return false; }
@@ -1739,6 +1749,29 @@ function viewLiveViewer() {
         </div>`);
   ensureGuestMediaInputs();
   const isSavedRound = !!(liveViewerRound && liveViewerRound._savedRound);
+  const vPlayers = Array.isArray(liveViewerRound.players) ? liveViewerRound.players : [];
+  const pOpts = vPlayers.map(p => {
+    const nm = typeof p === "string" ? p : (p?.name || "");
+    return `<option value="${esc(nm)}">${esc(nm)}</option>`;
+  }).join("");
+  const reqBox = isSavedRound ? "" : `
+    <div style="margin-top:10px">
+      <button class="btn small" data-act="lv-req-toggle" style="width:100%;min-height:40px;justify-content:center;border-color:#fdba74;background:#fff7ed;color:#c2410c;font-weight:800">✏️ 타수 수정 요청하기</button>
+      ${liveViewerReqOpen ? `
+        <div style="margin-top:8px;padding:12px;border-radius:10px;background:#fff7ed;border:1.5px solid #fdba74">
+          <div style="font-size:13px;font-weight:800;color:#9a3412;margin-bottom:8px">✏️ 호스트에게 타수 수정 요청 보내기</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+            <select id="lv-req-player" style="min-height:38px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px">${pOpts}</select>
+            <select id="lv-req-hole" style="min-height:38px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px">${holeOpts}</select>
+          </div>
+          <div style="display:grid;grid-template-columns:100px 1fr;gap:8px;margin-bottom:8px">
+            <input id="lv-req-gross" type="number" min="1" max="15" placeholder="수정 타수(예:4)" style="min-height:38px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px">
+            <input id="lv-req-note" type="text" placeholder="메모 (예: 파 했어요)" style="min-height:38px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px">
+          </div>
+          <button class="btn primary" data-act="lv-req-send" style="width:100%;min-height:40px;justify-content:center;background:#ea580c;border-color:#ea580c">📩 수정 요청 보내기</button>
+        </div>
+      ` : ""}
+    </div>`;
   return `<div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <div>
@@ -1756,6 +1789,7 @@ function viewLiveViewer() {
       <img id="live-viewer-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
     </div>
     <button class="btn primary" data-act="live-viewer-download" style="width:100%;min-height:46px;justify-content:center">💾 스코어카드 이미지 저장</button>
+    ${reqBox}
     ${guestBox}
     ${roundPhotos(liveViewerRound, liveViewerUnlocked)}
   </div>`;
@@ -2044,6 +2078,23 @@ function viewLiveInput() {
         <span style="font-size:12px;font-weight:700;color:#475569;white-space:nowrap">🔐 동반자 업로드 비번</span>
         <input id="lv-live-pin" type="text" placeholder="비밀번호 설정 (예: 1234)" value="${esc(liveDraft.livePin || "")}" style="flex:1;min-height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
       </div>
+      ${liveScoreRequests.length ? `
+        <div style="margin-bottom:10px;padding:10px 12px;border-radius:10px;background:#fff7ed;border:1.5px solid #fdba74">
+          <div style="font-size:13px;font-weight:800;color:#c2410c;margin-bottom:6px">🔔 동반자 타수 수정 요청 (${liveScoreRequests.length}건)</div>
+          ${liveScoreRequests.map(rq => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px dashed #fed7aa;font-size:13px">
+              <div>
+                <b>${esc(rq.playerName)}</b> · ${(Number(rq.hole)||0)+1}번홀 <b>${esc(rq.newGross)}타</b>
+                ${rq.note ? `<span style="color:#7c2d12">("${esc(rq.note)}")</span>` : ""}
+              </div>
+              <div style="display:flex;gap:4px;flex-shrink:0">
+                <button class="btn small primary" data-act="host-req-apply" data-id="${esc(rq.id)}">✅ 반영</button>
+                <button class="btn small" data-act="host-req-dismiss" data-id="${esc(rq.id)}">무시</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      ` : ""}
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn primary" data-act="live-download-card" style="flex:1 1 130px;min-height:44px;justify-content:center">💾 이미지 저장</button>
         <button class="btn" data-act="live-share-card" style="flex:1 1 130px;min-height:44px;justify-content:center">💬 카톡 / 공유</button>
@@ -5651,6 +5702,62 @@ document.addEventListener("click", async e=>{
   }
   if(a==="lv-viewer-hole-prev"){ liveViewerHole = Math.max(0, liveViewerHole - 1); render(); return; }
   if(a==="lv-viewer-hole-next"){ liveViewerHole = Math.min(17, liveViewerHole + 1); render(); return; }
+  if(a==="lv-req-toggle"){ liveViewerReqOpen = !liveViewerReqOpen; render(); return; }
+  if(a==="lv-req-send"){
+    const playerName = String(document.getElementById("lv-req-player")?.value || "").trim();
+    const hole = Number(document.getElementById("lv-req-hole")?.value || 0);
+    const newGross = Number(document.getElementById("lv-req-gross")?.value || 0);
+    const note = String(document.getElementById("lv-req-note")?.value || "").trim();
+    if(!playerName){ toast("선수를 선택해 주세요."); return; }
+    if(!newGross || newGross < 1 || newGross > 15){ toast("수정할 타수(1~15)를 입력해 주세요."); return; }
+    t.disabled = true;
+    const gm = await fetchGuestMedia(liveUid, liveId);
+    if(!Array.isArray(gm.scoreRequests)) gm.scoreRequests = [];
+    gm.scoreRequests.push({
+      id: "rq_" + Date.now() + "_" + Math.random().toString(36).slice(2,6),
+      playerName, hole, newGross, note, status: "pending", createdAt: Date.now()
+    });
+    const ok = await pushGuestMedia(liveUid, liveId, gm);
+    t.disabled = false;
+    if(!ok){ toast("전송 실패! 잠시 후 다시 눌러 주세요."); return; }
+    liveViewerReqOpen = false;
+    render();
+    toast("📩 호스트에게 타수 수정 요청을 보냈어요!");
+    return;
+  }
+  if(a==="host-req-apply" && liveDraft && liveDraft.active){
+    const rid = t.dataset.id;
+    const rq = liveScoreRequests.find(x => x.id === rid);
+    if(!rq) return;
+    const hIdx = Math.max(0, Math.min(17, Number(rq.hole) || 0));
+    const parArr = liveDraft.par || DEFAULT_PAR;
+    const hPar = Number(parArr[hIdx] || 4);
+    if(!liveDraft.scores) liveDraft.scores = {};
+    if(!Array.isArray(liveDraft.scores[rq.playerName])) liveDraft.scores[rq.playerName] = Array(18).fill("");
+    liveDraft.scores[rq.playerName][hIdx] = Number(rq.newGross) - hPar;
+    saveLiveDraft();
+    scheduleLiveSharePush();
+    liveScoreRequests = liveScoreRequests.filter(x => x.id !== rid);
+    if(currentUser && liveDraft.liveShareId){
+      const gm = await fetchGuestMedia(currentUser.id, liveDraft.liveShareId);
+      gm.scoreRequests = (gm.scoreRequests || []).map(x => x.id === rid ? { ...x, status: "applied" } : x);
+      await pushGuestMedia(currentUser.id, liveDraft.liveShareId, gm);
+    }
+    render();
+    toast(`✅ ${rq.playerName} ${hIdx+1}번홀 ${rq.newGross}타로 반영했어요!`);
+    return;
+  }
+  if(a==="host-req-dismiss" && liveDraft && liveDraft.active){
+    const rid = t.dataset.id;
+    liveScoreRequests = liveScoreRequests.filter(x => x.id !== rid);
+    if(currentUser && liveDraft.liveShareId){
+      const gm = await fetchGuestMedia(currentUser.id, liveDraft.liveShareId);
+      gm.scoreRequests = (gm.scoreRequests || []).map(x => x.id === rid ? { ...x, status: "dismissed" } : x);
+      await pushGuestMedia(currentUser.id, liveDraft.liveShareId, gm);
+    }
+    render();
+    return;
+  }
   if(a==="live-viewer-refresh"){
     loadLiveViewerRound(true);
     toast("새로고침했어요");
