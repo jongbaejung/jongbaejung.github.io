@@ -2754,6 +2754,7 @@ function liveScoreLabel(v, parVal) {
 }
 
 function viewLiveInput() {
+  ensureGuestMediaInputs();
   if (!liveDraft || !liveDraft.active) {
     return `<div class="live-launch">
       <h2>⛳ 플레이 중 바로 입력 (스마트스코어 모드)</h2>
