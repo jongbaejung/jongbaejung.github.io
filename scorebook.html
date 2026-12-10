@@ -905,7 +905,7 @@ const nowTee = () => { const t=nowKst(); let h=+t.slice(11,13), m=Math.round(+t.
 let openRound = null;
 const draft = {
   date: nowKst().slice(0,10), teeTime: nowTee(), greenFee: "",
-  course: "", courseNames: "", mode: "holes", par: DEFAULT_PAR.slice(), players: [], scores: {}, totals: {}
+  course: "", courseNames: "", mode: "holes", holeCount: 18, par: DEFAULT_PAR.slice(), players: [], scores: {}, totals: {}
 };
 let pendingDelete = null;
 let editScore = null, editDraft = null, editingRoundId = null;
@@ -1317,7 +1317,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sum = a => a.reduce((x,y)=>x+(+y||0),0);
 const H18 = a => Array.from({length:18},(_,i)=>+a[i]>0?+a[i]:"");
-const parTotal = r => r.par ? sum(r.par) : 72;
+const roundHoleCount = r => (Number(r?.holeCount) === 9 || (Array.isArray(r?.par) && r.par.length === 9) || (Array.isArray(r?.players) && r.players.some(p => Array.isArray(p.holes) && p.holes.length === 9))) ? 9 : 18;
+const parTotal = r => r.par ? sum(r.par) : (roundHoleCount(r) === 9 ? 36 : 72);
 const playerTotal = p => Array.isArray(p.holes) && p.holes.every(v=>v>0) ? sum(p.holes) : (+p.total||null);
 const halfName = (r,i,fb) => (Array.isArray(r.courses) && r.courses[i]) ? String(r.courses[i]) : (fb || (i ? "후반" : "전반"));
 const draftHalf = (i,fb) => String(draft.courseNames||"").split(/[\/,·]/).map(x=>x.trim()).filter(Boolean)[i] || fb;
@@ -2661,6 +2662,7 @@ function startLiveRound() {
   liveDraft = {
     active: true,
     hole: 0,
+    holeCount: 18,
     date: nowKst().slice(0, 10),
     teeTime: nowTee(),
     course: "",
@@ -2703,8 +2705,9 @@ function setLiveScore(name, holeIdx, val) {
 function livePlayerSummary(name) {
   const sc = (liveDraft.scores && liveDraft.scores[name]) || [];
   const par = liveDraft.par || DEFAULT_PAR;
+  const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
   let played = 0, plusSum = 0, grossSum = 0;
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < hc; i++) {
     if (sc[i] !== "" && sc[i] !== undefined && sc[i] !== null && !isNaN(sc[i])) {
       const ov = Number(sc[i]);
       played++;
@@ -2766,7 +2769,8 @@ function viewLiveInput() {
     </div>`;
   }
 
-  const h = Math.max(0, Math.min(17, Number(liveDraft.hole) || 0));
+  const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
+  const h = Math.max(0, Math.min(hc - 1, Number(liveDraft.hole) || 0));
   if (liveDraft.course && !liveDraft._presetApplied) {
     if (applyCoursePreset(liveDraft.course, true)) saveLiveDraft();
   }
@@ -2832,15 +2836,16 @@ function viewLiveInput() {
   }).sort((a,b) => (b.played ? 1 : 0) - (a.played ? 1 : 0) || a.plusSum - b.plusSum);
 
   const totalFilled = players.reduce((acc, n) => acc + ((liveDraft.scores?.[n]||[]).filter(v => v !== "" && !isNaN(v)).length), 0);
-  const totalNeeded = players.length * 18;
+  const totalFilled = players.reduce((acc, n) => acc + ((liveDraft.scores?.[n]||[]).slice(0, hc).filter(v => v !== "" && !isNaN(v)).length), 0);
+  const totalNeeded = players.length * hc;
   const all18Done = players.length > 0 && totalFilled === totalNeeded;
 
   let tableHtml = "";
   if (liveDraft.showTable) {
-    const H = [...Array(18).keys()];
+    const H = [...Array(hc).keys()];
     tableHtml = `<div class="sc-scroll"><table class="sc">
-      <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">OUT</th>${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">IN</th><th class="sub">합계</th></tr>
-      <tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(0,9))}</td>${H.slice(9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(9))}</td><td class="sub">${sum(par)}</td></tr>
+      <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">OUT</th>${hc>9?`${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">IN</th>`:""}<th class="sub">합계</th></tr>
+      <tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(0,9))}</td>${hc>9?`${H.slice(9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(9))}</td>`:""}<td class="sub">${sum(par.slice(0,hc))}</td></tr>
       ${players.map(n => {
         const sc = liveDraft.scores?.[n] || [];
         const info = livePlayerSummary(n);
@@ -2851,11 +2856,11 @@ function viewLiveInput() {
           return `<td class="${cls(d)}">${d===0?"0":(d>0?`+${d}`:d)}</td>`;
         };
         const outVals = sc.slice(0,9).filter(v=>v!==""&&!isNaN(v)).map(Number);
-        const inVals = sc.slice(9,18).filter(v=>v!==""&&!isNaN(v)).map(Number);
+        const inVals = hc>9 ? sc.slice(9,18).filter(v=>v!==""&&!isNaN(v)).map(Number) : [];
         const outStr = outVals.length ? `${sum(outVals)>=0?"+":""}${sum(outVals)}` : "";
         const inStr = inVals.length ? `${sum(inVals)>=0?"+":""}${sum(inVals)}` : "";
         const totStr = info.played ? `${info.plusSum>=0?"+":""}${info.plusSum} (${info.grossSum})` : "";
-        return `<tr><td class="name">${esc(n)}</td>${H.slice(0,9).map(cell).join("")}<td class="sub">${outStr}</td>${H.slice(9).map(cell).join("")}<td class="sub">${inStr}</td><td class="sub"><b>${totStr}</b></td></tr>`;
+        return `<tr><td class="name">${esc(n)}</td>${H.slice(0,9).map(cell).join("")}<td class="sub">${outStr}</td>${hc>9?`${H.slice(9).map(cell).join("")}<td class="sub">${inStr}</td>`:""}<td class="sub"><b>${totStr}</b></td></tr>`;
       }).join("")}
     </table></div>`;
   }
@@ -2865,17 +2870,18 @@ function viewLiveInput() {
 
   return `<div class="card live-card">
     <div class="live-actions">
-      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? "💾 18홀 저장하기" : "💾 저장하기")}</button>
+      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? `💾 ${hc}홀 저장하기` : "💾 저장하기")}</button>
       <button class="btn" data-act="live-cancel" style="flex:0 0 110px;color:#b91c1c;border-color:#fca5a5;background:#fef2f2">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 삭제하기"}</button>
     </div>
 
     <div class="live-topbar">
       <div>
         <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
-        <div class="label" style="text-transform:none">${esc(liveDraft.date)} · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력</div>
+        <div class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력</div>
       </div>
-      <div style="display:flex;gap:6px;align-items:center">
-        <span class="live-badge${isOff?" off":""}">${isOff?"📡 오프라인 저장됨":"💾 자동 저장됨"}</span>
+      <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+        <button class="btn small${hc===18?" primary":""}" data-act="live-hole-count" data-hc="18" style="padding:5px 9px">18홀</button>
+        <button class="btn small${hc===9?" primary":""}" data-act="live-hole-count" data-hc="9" style="padding:5px 9px">9홀만</button>
         <button class="btn small" data-act="live-toggle-setup">${liveDraft.showSetup?"▲ 설정 닫기":"⚙️ 구장·동반자"}</button>
       </div>
     </div>
@@ -2905,7 +2911,7 @@ function viewLiveInput() {
         <div class="hnum">${h+1}번 홀</div>
         <button class="live-par-pill" data-act="live-cycle-par">PAR ${curPar} (터치해 변경)</button>
       </div>
-      <button class="live-nav-btn" data-act="live-hole" data-h="${h+1}" ${h>=17?"disabled":""}>다음 ▶</button>
+      <button class="live-nav-btn" data-act="live-hole" data-h="${h+1}" ${h>=hc-1?"disabled":""}>다음 ▶</button>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:4px">
@@ -2952,7 +2958,7 @@ function viewLiveInput() {
     </div>
 
     ${playerCards} <div style="display:flex;justify-content:flex-start;align-items:center;gap:8px">
-      <button class="btn small" data-act="live-toggle-table">${liveDraft.showTable?"▲ 전체 표 접기":"📋 전체 18홀 표 보기"}</button>
+      <button class="btn small" data-act="live-toggle-table">${liveDraft.showTable?"▲ 전체 표 접기":`📋 전체 ${hc}홀 표 보기`}</button>
     </div>
     ${tableHtml}
 
@@ -3044,7 +3050,7 @@ function viewInput(){
   ${memoryCard()}
   <div class="card">
     <h2>스코어</h2>
-    <div class="chips"><button class="btn small${draft.mode==="holes"?" primary":""}" data-act="mode" data-m="holes">홀별 타수</button><button class="btn small${draft.mode==="holes"?"":" primary"}" data-act="mode" data-m="total">총타수만</button></div>
+    <div class="chips"><button class="btn small${draft.mode==="holes"?" primary":""}" data-act="mode" data-m="holes">홀별 타수</button><button class="btn small${draft.mode==="holes"?"":" primary"}" data-act="mode" data-m="total">총타수만</button><span style="width:1px;background:var(--line);margin:0 4px"></span><button class="btn small${(Number(draft.holeCount)||18)===18?" primary":""}" data-act="draft-hole-count" data-hc="18">18홀</button><button class="btn small${Number(draft.holeCount)===9?" primary":""}" data-act="draft-hole-count" data-hc="9">9홀만</button></div>
     ${draft.mode==="holes" ? holesEditor() : totalsEditor()}
     <div class="row" style="justify-content:flex-end">
       <button class="btn" data-act="reset">다시 찍기</button>
@@ -3452,20 +3458,21 @@ function feeHint(course){
   return prev.length ? `<div class="label" style="text-transform:none">지난번 ${esc(nc)} 그린피: ${prev.map(x=>`${esc(x.date)} ${won(x.greenFee)}`).join(" / ")}</div>` : "";
 }
 function holesEditor(){
-  const H = [...Array(18).keys()];
-  const head = `<tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(draftHalf(0,"OUT"))}</th>${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(draftHalf(1,"IN"))}</th><th class="sub">총타수</th></tr>`;
-  const parRow = `<tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td><input inputmode="numeric" data-par="${i}" value="${draft.par[i]||""}" aria-label="${i+1}번 홀 파"></td>`).join("")}<td class="sub" data-psub="out">${sum(draft.par.slice(0,9))}</td>${H.slice(9).map(i=>`<td><input inputmode="numeric" data-par="${i}" value="${draft.par[i]||""}" aria-label="${i+1}번 홀 파"></td>`).join("")}<td class="sub" data-psub="in">${sum(draft.par.slice(9))}</td><td class="sub" data-psub="tot">${sum(draft.par)}</td></tr>`;
+  const hc = Number(draft.holeCount) === 9 ? 9 : 18;
+  const H = [...Array(hc).keys()];
+  const head = `<tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(draftHalf(0,"OUT"))}</th>${hc>9?`${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(draftHalf(1,"IN"))}</th>`:""}<th class="sub">총타수</th></tr>`;
+  const parRow = `<tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td><input inputmode="numeric" data-par="${i}" value="${draft.par[i]||""}" aria-label="${i+1}번 홀 파"></td>`).join("")}<td class="sub" data-psub="out">${sum(draft.par.slice(0,9))}</td>${hc>9?`${H.slice(9).map(i=>`<td><input inputmode="numeric" data-par="${i}" value="${draft.par[i]||""}" aria-label="${i+1}번 홀 파"></td>`).join("")}<td class="sub" data-psub="in">${sum(draft.par.slice(9))}</td>`:""}<td class="sub" data-psub="tot">${sum(draft.par.slice(0,hc))}</td></tr>`;
   const rows = draft.players.map((n,pi)=>{
     const s = draft.scores[n] || (draft.scores[n]=Array(18).fill(""));
     const cell = i=>`<td><input inputmode="text" data-score="${esc(n)}" data-h="${i}" value="${esc(s[i]||"")}" aria-label="${esc(n)} ${i+1}번 홀 플러스 타수" style="text-align:center;font-weight:600;font-size:13px;"></td>`;
 
     const outPar = sum(draft.par.slice(0, 9));
-    const inPar = sum(draft.par.slice(9, 18));
-    const totPar = sum(draft.par);
+    const inPar = hc > 9 ? sum(draft.par.slice(9, 18)) : 0;
+    const totPar = sum(draft.par.slice(0, hc));
 
     const outVals = s.slice(0, 9).filter(v=>v!==""&&!isNaN(v)).map(Number);
-    const inVals = s.slice(9, 18).filter(v=>v!==""&&!isNaN(v)).map(Number);
-    const totVals = s.filter(v=>v!==""&&!isNaN(v)).map(Number);
+    const inVals = hc > 9 ? s.slice(9, 18).filter(v=>v!==""&&!isNaN(v)).map(Number) : [];
+    const totVals = s.slice(0, hc).filter(v=>v!==""&&!isNaN(v)).map(Number);
 
     const outPlus = sum(outVals);
     const inPlus = sum(inVals);
@@ -3479,8 +3486,7 @@ function holesEditor(){
       <td class="name" data-nm="${pi}">${esc(n)}</td>
       ${H.slice(0,9).map(cell).join("")}
       <td class="sub" data-sub="${esc(n)}-out" style="font-size:11px;white-space:nowrap;">${outStr}</td>
-      ${H.slice(9).map(cell).join("")}
-      <td class="sub" data-sub="${esc(n)}-in" style="font-size:11px;white-space:nowrap;">${inStr}</td>
+      ${hc>9?`${H.slice(9).map(cell).join("")}<td class="sub" data-sub="${esc(n)}-in" style="font-size:11px;white-space:nowrap;">${inStr}</td>`:""}
       <td class="sub" data-sub="${esc(n)}-tot" style="font-size:12px;font-weight:700;white-space:nowrap;color:#1b5e20;">${totStr}</td>
     </tr>`;
   }).join("");
@@ -3716,6 +3722,7 @@ function roundBadges(r){
   const topCount = totals.filter(x => x.t === best).length;
   
   const badges = [];
+  if(roundHoleCount(r) === 9) badges.push('<span class="chip" style="background:#e0f2fe;color:#0369a1;font-weight:700">⛳ 9홀</span>');
   // 1. 순위 배지
   if(isWinner){
     if(topCount > 1) {
@@ -3977,12 +3984,13 @@ function roundDetail(r,hasHoles){
     </div>`;
   if(!hasHoles) return `<div class="detail">${info}${editBlock}${editScore===r.id?scoreEditor(r):`<div class="notice">이 라운드는 총타수만 기록돼 있어서 홀별 타수가 없어요.</div>${scoreEditBtn(r)}`}${funBlock(r)}${roundPhotos(r)}</div>`;
   const labels={eagle:"이글+",birdie:"버디",par:"파",bogey:"보기",dbl:"더블+"};
+  const hc = roundHoleCount(r);
   const cells=r.players.filter(p=>Array.isArray(p.holes)).map(p=>{
     const d={eagle:0,birdie:0,par:0,bogey:0,dbl:0};
     p.holes.forEach((v,i)=>{ if(!v) return; const k=v-r.par[i]; d[k<=-2?"eagle":k===-1?"birdie":k===0?"par":k===1?"bogey":"dbl"]++; });
     const t=sum(p.holes);
     return `<div class="dcell"><b>${esc(p.name)}<br>${relStr(t-pt)} (${t})</b>
-      <div class="dist"><span>${esc(halfName(r,0))} <em>${sum(p.holes.slice(0,9))}</em></span><span>${esc(halfName(r,1))} <em>${sum(p.holes.slice(9))}</em></span></div>
+      <div class="dist"><span>${esc(halfName(r,0))} <em>${sum(p.holes.slice(0,9))}</em></span>${hc>9?`<span>${esc(halfName(r,1))} <em>${sum(p.holes.slice(9))}</em></span>`:""}</div>
       <div class="dist">${Object.keys(labels).filter(k=>d[k]).map(k=>`<span>${labels[k]} <em>${d[k]}</em></span>`).join("")}</div></div>`;
   }).join("");
   const n=Math.max(1,r.players.filter(p=>Array.isArray(p.holes)).length);
@@ -4272,10 +4280,12 @@ function drawScoreCell(ctx, cx, cy, val, diff){
 
 function liveDraftAsRound(){
   if(!liveDraft || !liveDraft.active) return null;
-  const par = Array.isArray(liveDraft.par) && liveDraft.par.length === 18 ? liveDraft.par : DEFAULT_PAR;
+  const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
+  const fullPar = Array.isArray(liveDraft.par) && liveDraft.par.length >= 9 ? liveDraft.par : DEFAULT_PAR;
+  const par = fullPar.slice(0, hc);
   const players = (liveDraft.players || []).map(n => {
     const sc = (liveDraft.scores && liveDraft.scores[n]) || [];
-    const holes = Array.from({ length: 18 }, (_, i) => {
+    const holes = Array.from({ length: hc }, (_, i) => {
       const v = sc[i];
       if (v === "" || v === undefined || v === null || isNaN(v)) return 0;
       return Math.max(1, (par[i] || 4) + Number(v));
@@ -4283,6 +4293,7 @@ function liveDraftAsRound(){
     return { name: n, holes };
   });
   return {
+    holeCount: hc,
     date: liveDraft.date || nowKst().slice(0, 10),
     teeTime: liveDraft.teeTime || "",
     course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", livePin: String(liveDraft.livePin || "").trim(), holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {}, holeMemos: (liveDraft.holeMemos && typeof liveDraft.holeMemos === "object") ? liveDraft.holeMemos : {}, holePenalties: (liveDraft.holePenalties && typeof liveDraft.holePenalties === "object") ? liveDraft.holePenalties : {},
@@ -4311,12 +4322,13 @@ function renderScorecardToCanvas(r){
   const scale = 2; // 레티나 고해상도
   const W = 760;
   
+  const hc = roundHoleCount(r);
   const pt = parTotal(r);
   const totals = r.players.map(p => ({ n: p.name, t: playerTotal(p) }));
   const validTotals = totals.filter(x => x.t > 0);
   const best = validTotals.length ? Math.min(...validTotals.map(x => x.t)) : 999;
-  const hasHoles = !!r._forceHoles || (r.par && r.players.some(p => Array.isArray(p.holes) && p.holes.length === 18 && p.holes.some(v => v > 0)));
-  const hp = hasHoles ? r.players.filter(p => Array.isArray(p.holes) && p.holes.length === 18) : r.players;
+  const hasHoles = !!r._forceHoles || (r.par && r.players.some(p => Array.isArray(p.holes) && p.holes.length === hc && p.holes.some(v => v > 0)));
+  const hp = hasHoles ? r.players.filter(p => Array.isArray(p.holes) && p.holes.length === hc) : r.players;
   const sortedPlayers = r.players.map(p => {
     const t = playerTotal(p);
     const playedPar = (r.par && Array.isArray(p.holes) && p.holes.some(v => v > 0))
@@ -4329,7 +4341,7 @@ function renderScorecardToCanvas(r){
   let H = 84; // 헤더 + 상단 여백
   if (sortedPlayers.length) H += 58; // 맨 위 토탈 점수 파스텔 요약 바
   if (hasHoles) {
-    H += (40 + 38 + hp.length * 48) * 2 + 12; // 전반 + 후반 2단
+    H += (40 + 38 + hp.length * 48) * (hc === 9 ? 1 : 2) + (hc === 9 ? 6 : 12); // 9홀 1단 / 18홀 2단
   } else {
     H += 34 + hp.length * 36;
   }
@@ -4525,8 +4537,10 @@ function renderScorecardToCanvas(r){
     };
 
     drawHalfTable(true);
-    curY += 12;
-    drawHalfTable(false);
+    if (hc > 9) {
+      curY += 12;
+      drawHalfTable(false);
+    }
   } else {
     // 총타수만 있는 경우
     const rowH = 34;
@@ -4853,7 +4867,8 @@ function scorecardView(r,open){
       }).join("")}
     </table></div>`;
   };
-  const body=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${totalSummary}</div><div class="sx-list">${half(0)}${half(9)}</div>`;
+  const hc = roundHoleCount(r);
+  const body=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${totalSummary}</div><div class="sx-list">${half(0)}${hc>9?half(9):""}</div>`;
   if(open) return body;
   return `<details><summary class="label" style="cursor:pointer">홀별 스코어카드 보기</summary><div style="margin-top:8px">${body}</div></details>`;
 }
@@ -6400,7 +6415,10 @@ document.addEventListener("click", async e=>{
       if(!confirm("진행 중인 라운드 입력이 있어요. 지우고 이 라운드를 수정할까요?")) return;
     }
     await syncGuestMediaToRound(r);
-    const par = Array.isArray(r.par) && r.par.length===18 ? r.par.slice() : DEFAULT_PAR.slice();
+    const hc = roundHoleCount(r);
+    const par = Array.isArray(r.par) && r.par.length >= 9
+      ? Array.from({length:18}, (_, i) => Number(r.par[i]) || DEFAULT_PAR[i])
+      : DEFAULT_PAR.slice();
     const players = (r.players || []).map(p => p.name);
     const scores = {};
     (r.players || []).forEach(p => {
@@ -6413,6 +6431,7 @@ document.addEventListener("click", async e=>{
     liveDraft = {
       active: true,
       editingId: r.id,
+      holeCount: hc,
       liveShareId: r.liveShareId || r.id,
       livePin: r.livePin || "",
       date: r.date || nowKst().slice(0,10),
@@ -6511,6 +6530,16 @@ document.addEventListener("click", async e=>{
   }
   if(a==="save") await doSave(t);
   if(a==="live-start"){ startLiveRound(); return; }
+  if(a==="live-hole-count"){
+    const hc = Number(t.dataset.hc) === 9 ? 9 : 18;
+    liveDraft.holeCount = hc;
+    if((Number(liveDraft.hole)||0) >= hc) liveDraft.hole = hc - 1;
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="draft-hole-count"){
+    draft.holeCount = Number(t.dataset.hc) === 9 ? 9 : 18;
+    render(); return;
+  }
   if(a==="live-toggle-setup"){ liveDraft.showSetup = !liveDraft.showSetup; saveLiveDraft(); render(); return; }
   if(a==="live-toggle-table"){ liveDraft.showTable = !liveDraft.showTable; saveLiveDraft(); render(); return; }
   if(a==="live-set-course"){ liveDraft.course = t.dataset.c || ""; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); render(); return; }
@@ -6809,16 +6838,18 @@ document.addEventListener("click", async e=>{
   }
   if(a==="live-save"){
     if(!currentUser){ authModalOpen = true; toast("로그인해야 저장할 수 있어요."); render(); return; }
+    const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
     const course = String(liveDraft.course || "").trim() || "골프장 미입력";
     const date = /^\d{4}-\d{2}-\d{2}$/.test(liveDraft.date||"") ? liveDraft.date : nowKst().slice(0,10);
-    const par = Array.isArray(liveDraft.par) && liveDraft.par.length===18 ? liveDraft.par.slice() : DEFAULT_PAR.slice();
+    const fullPar = Array.isArray(liveDraft.par) && liveDraft.par.length>=9 ? liveDraft.par.slice() : DEFAULT_PAR.slice();
+    const par = fullPar.slice(0, hc);
     const orig = liveDraft.editingId ? rounds.find(x => x.id === liveDraft.editingId) : null;
     const origMap = new Map((orig?.players || []).map(p => [p.name, p]));
     const players = (liveDraft.players || []).map(n => {
       const prevP = origMap.get(n) || {};
       const sc = (liveDraft.scores && liveDraft.scores[n]) || [];
       const holes = [];
-      for(let i=0;i<18;i++){
+      for(let i=0;i<hc;i++){
         const v = sc[i];
         if(v === "" || v === undefined || v === null || isNaN(v)) holes.push(0);
         else holes.push(Math.max(1, (par[i]||4) + Number(v)));
@@ -6849,6 +6880,7 @@ document.addEventListener("click", async e=>{
     const holePenalties = (liveDraft.holePenalties && typeof liveDraft.holePenalties === "object") ? JSON.parse(JSON.stringify(liveDraft.holePenalties)) : {};
     const r = orig ? {
       ...orig,
+      holeCount: hc,
       date,
       teeTime: liveDraft.teeTime || null, holeVideos,
       course: normCourse(course),
@@ -6864,6 +6896,7 @@ document.addEventListener("click", async e=>{
       liveShareId: savedShareId
     } : {
       id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+      holeCount: hc,
       date,
       teeTime: liveDraft.teeTime || null, holeVideos,
       course: normCourse(course),
@@ -7304,15 +7337,16 @@ async function doSave(btn){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(draft.date||"")){ toast("날짜를 넣어 주세요"); return; }
   if(!draft.course.trim()){ toast("골프장 이름을 넣어 주세요"); return; }
   let players;
+  const hc = Number(draft.holeCount) === 9 ? 9 : 18;
   if(draft.mode==="holes"){
-    if(draft.par.some(p=>!(p>=3&&p<=6))){ toast("파는 홀마다 3~6으로 넣어 주세요"); return; }
+    if(draft.par.slice(0, hc).some(p=>!(p>=3&&p<=6))){ toast("파는 홀마다 3~6으로 넣어 주세요"); return; }
     const missing = draft.players.filter(n=>{
-      const sc = draft.scores[n] || [];
-      return sc.length < 18 || sc.some(v => v === "" || isNaN(v));
+      const sc = (draft.scores[n] || []).slice(0, hc);
+      return sc.length < hc || sc.some(v => v === "" || isNaN(v));
     });
     if(missing.length){ toast(`${missing[0]}님의 빈 홀이 있어요. 채워 주세요`); return; }
     players = draft.players.map(n=>{
-      const holes = draft.scores[n].map((v, i) => {
+      const holes = draft.scores[n].slice(0, hc).map((v, i) => {
         const plus = Number(v);
         // 기본 파(Par)에 오버 타수(plus)를 정확히 더해 실제 타수 계산
         return (draft.par[i] || 4) + plus;
@@ -7321,12 +7355,13 @@ async function doSave(btn){
       return { name: n, holes, total };
     });
   } else {
-    const missing = draft.players.filter(n=>!(+draft.totals[n]>=40));
+    const minT = hc === 9 ? 20 : 40;
+    const missing = draft.players.filter(n=>!(+draft.totals[n]>=minT));
     if(missing.length){ toast(`${missing[0]}님의 총타수를 넣어 주세요`); return; }
     players = draft.players.map(n=>({name:n, total:+draft.totals[n]}));
   }
-  const r = { id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), date:draft.date, teeTime:draft.teeTime||null, course:draft.course.trim(), courses:String(draft.courseNames||"").split(/[\/,·]/).map(x=>x.trim()).filter(Boolean).slice(0,3), photos:(draft.photos||[]).slice(), videos:(draft.videos||[]).slice(), greenFee: draft.greenFee?+draft.greenFee:null, 
-    par: draft.mode==="holes" ? draft.par.slice() : null, players, createdAt: Date.now() };
+  const r = { id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), holeCount: hc, date:draft.date, teeTime:draft.teeTime||null, course:draft.course.trim(), courses:String(draft.courseNames||"").split(/[\/,·]/).map(x=>x.trim()).filter(Boolean).slice(0,3), photos:(draft.photos||[]).slice(), videos:(draft.videos||[]).slice(), greenFee: draft.greenFee?+draft.greenFee:null, 
+    par: draft.mode==="holes" ? draft.par.slice(0, hc) : null, players, createdAt: Date.now() };
   btn.disabled=true;
   try{
     await saveRound(r);
