@@ -358,11 +358,11 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .live-hbtn.done{background:var(--paper);border-color:#86efac}
 .live-hbtn.cur{background:var(--green);color:#fff;border-color:var(--flag);box-shadow:0 0 0 2px rgba(216,65,47,.28)}
 .live-hbtn.cur small{color:rgba(255,255,255,.85)}
-.live-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--green);color:#fff;border-radius:10px;padding:10px 12px}
-.live-nav-btn{min-width:68px;min-height:46px;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.15);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.live-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--green);color:#fff;border-radius:10px;padding:7px 10px}
+.live-nav-btn{min-width:64px;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.15);color:#fff;font-size:14px;font-weight:700;cursor:pointer}
 .live-nav-btn:disabled{opacity:.35;cursor:default}
 .live-hero-mid{text-align:center;flex:1;min-width:0}
-.live-hero-mid .hnum{font-family:var(--display);font-size:28px;line-height:1.1}
+.live-hero-mid .hnum{font-family:var(--display);font-size:24px;line-height:1.1}
 .live-hero-mid .hpar{font-size:13px;opacity:.9;margin-top:2px}
 .live-par-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .live-par-chips{display:flex;gap:6px;align-items:center}
@@ -394,8 +394,8 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .live-rank-bar{display:flex;flex-wrap:wrap;gap:8px}
 .live-rank-chip{flex:1 1 110px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700}
 .live-rank-chip b{font-family:var(--num);font-size:16px}
-.live-actions{display:flex;gap:8px;flex-wrap:wrap}
-.live-actions .btn{min-height:50px;font-size:16px;font-weight:800;flex:1 1 160px;justify-content:center}
+.live-actions{display:flex;gap:8px;flex-wrap:nowrap}
+.live-actions .btn{min-height:40px;font-size:14.5px;font-weight:800;flex:1 1 0;justify-content:center}
 </style>
 
 <header class="top">
@@ -2870,9 +2870,14 @@ function viewLiveInput() {
   const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
 
   return `<div class="card live-card">
+    <div class="live-actions">
+      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? "💾 18홀 저장하기" : "💾 저장하기")}</button>
+      <button class="btn" data-act="live-cancel" style="flex:0 0 110px;color:#b91c1c;border-color:#fca5a5;background:#fef2f2">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 삭제하기"}</button>
+    </div>
+
     <div class="live-topbar">
       <div>
-        <h2 style="margin:0;font-size:22px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
+        <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
         <div class="label" style="text-transform:none">${esc(liveDraft.date)} · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력</div>
       </div>
       <div style="display:flex;gap:6px;align-items:center">
@@ -2909,26 +2914,26 @@ function viewLiveInput() {
       <button class="live-nav-btn" data-act="live-hole" data-h="${h+1}" ${h>=17?"disabled":""}>다음 ▶</button>
     </div>
 
-    <div style="display:flex;flex-direction:column;gap:6px">
-      <button class="btn${liveVoiceListening?" danger":" primary"}" data-act="live-voice" style="width:100%;min-height:46px;justify-content:center;font-size:15px;font-weight:800;${liveVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":""}">${liveVoiceListening?"🔴 듣는 중... (누르면 중지)":"🎙️ 말로 타수 입력 (예: 종배 파 · 전원 보기)"}</button>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <button class="btn${liveVoiceListening?" danger":" primary"}" data-act="live-voice" style="width:100%;min-height:40px;justify-content:center;font-size:14.5px;font-weight:800;${liveVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":""}">${liveVoiceListening?"🔴 듣는 중... (누르면 중지)":"🎙️ 말로 타수 입력 (예: 종배 파 · 전원 보기)"}</button>
       ${liveVoiceStatus ? `<div id="lv-voice-status" style="padding:8px 10px;border-radius:8px;background:${liveVoiceStatus.startsWith("✅")?"#f0fdf4":(liveVoiceStatus.startsWith("⚠️")?"#fff7ed":"#eff6ff")};border:1px solid ${liveVoiceStatus.startsWith("✅")?"#bbf7d0":(liveVoiceStatus.startsWith("⚠️")?"#fed7aa":"#bfdbfe")};font-size:12.5px;color:${liveVoiceStatus.startsWith("✅")?"#166534":(liveVoiceStatus.startsWith("⚠️")?"#9a3412":"#1e40af")};line-height:1.4">${esc(liveVoiceStatus)}</div>` : ""}
     </div>
 
     <!-- moved -->
 
-    <div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:8px">
+    <div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#f8fafc;display:flex;flex-direction:column;gap:6px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <b style="font-size:14px;color:var(--ink)">📷 ${h+1}번 홀 사진·동영상 (${curHolePhotos.length}장 · ${curHoleVideos.length}편)</b>
-        <span style="font-size:11.5px;color:var(--muted)">최고화질 · 자동 업로드 & 폰 저장</span>
+        <b style="font-size:13.5px;color:var(--ink)">📷 ${h+1}번 홀 사진·동영상 (${curHolePhotos.length}장 · ${curHoleVideos.length}편)</b>
+        <span style="font-size:11px;color:var(--muted)">최고화질 · 자동 업로드 & 폰 저장</span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
-        <label for="lv-hole-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
-        <label for="lv-hole-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
-        <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
+        <label for="lv-hole-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
+        <label for="lv-hole-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
+        <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <label for="lv-hole-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
-        <label for="lv-hole-vid-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
+        <label for="lv-hole-file" class="btn small" style="min-height:34px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
+        <label for="lv-hole-vid-file" class="btn small" style="min-height:34px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
       </div>
       ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="live-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
         ${curHolePhotos.map((pid, idx) => `<div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
@@ -2957,12 +2962,7 @@ function viewLiveInput() {
     </div>
     ${tableHtml}
 
-    <div class="live-actions">
-      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? "💾 18홀 저장하기" : "💾 저장하기")}</button>
-      <button class="btn" data-act="live-cancel" style="flex:0 1 110px">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 취소"}</button>
-    </div>
-
-    <div id="live-sc-preview-wrap" style="margin-top:14px;padding-top:14px;border-top:1.5px dashed var(--line)">
+    <div id="live-sc-preview-wrap" style="margin-top:8px;padding-top:10px;border-top:1.5px dashed var(--line)">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap">
         <b style="font-size:15px;color:var(--ink)">📸 실시간 스코어카드</b>
         <span style="font-size:12px;color:${liveDraft.liveShareEnabled?"#dc2626":"var(--muted)"};font-weight:${liveDraft.liveShareEnabled?"700":"500"}">${liveDraft.liveShareEnabled?"🔴 동반자 실시간 공유 중":"입력할 때마다 바로 반영돼요"}</span>
@@ -6782,13 +6782,13 @@ document.addEventListener("click", async e=>{
   if(a==="live-cancel"){
     const wasEdit = !!liveDraft?.editingId;
     const oldSid = liveDraft?.liveShareId;
-    if(confirm(wasEdit ? "라운드 수정을 취소할까요?" : "진행 중인 라운드 입력을 취소할까요?")){
+    if(confirm(wasEdit ? "라운드 수정을 취소할까요?" : "진행 중인 라운드 입력을 삭제할까요?")){
       liveDraft = { active: false };
       saveLiveDraft();
       if(oldSid) deleteLiveShareFromCloud(oldSid);
       if(wasEdit) tab = "rounds";
       render();
-      toast(wasEdit ? "수정을 취소했어요" : "입력을 취소했어요");
+      toast(wasEdit ? "수정을 취소했어요" : "입력을 삭제했어요");
     }
     return;
   }
