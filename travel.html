@@ -242,7 +242,7 @@ textarea.inp{min-height:74px;resize:vertical}
       const list = await fetchJson(`travel/${acc.id}/trips.json`);
       if (!Array.isArray(list)) return [];
       return list.filter(t => {
-        if (!t || t.shareFamily === false) return false;
+        if (!t || t.shareFamily !== true) return false;
         if (acc.id === currentUser.id) return true;
         if (!Array.isArray(t.sharedWith) || t.sharedWith.length === 0 || t.sharedWith.includes("all")) return true;
         return t.sharedWith.includes(currentUser.id);
@@ -372,13 +372,15 @@ textarea.inp{min-height:74px;resize:vertical}
     wrap.style.cssText = "position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;";
     wrap.innerHTML = [
       `<input id="tr-host-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
-      `<input id="tr-host-file" class="cam-input" type="file" accept="image/*" multiple>`,
+      `<input id="tr-host-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+      `<input id="tr-host-all-file" class="cam-input" type="file" accept="*/*" multiple>`,
       `<input id="tr-host-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
-      `<input id="tr-host-vid-file" class="cam-input" type="file" accept="video/*" multiple>`,
+      `<input id="tr-host-vid-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
       `<input id="tr-guest-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
-      `<input id="tr-guest-file" class="cam-input" type="file" accept="image/*" multiple>`,
+      `<input id="tr-guest-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+      `<input id="tr-guest-all-file" class="cam-input" type="file" accept="*/*" multiple>`,
       `<input id="tr-guest-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
-      `<input id="tr-guest-vid-file" class="cam-input" type="file" accept="video/*" multiple>`
+      `<input id="tr-guest-vid-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`
     ].join("");
     document.body.appendChild(wrap);
   }
@@ -419,6 +421,8 @@ textarea.inp{min-height:74px;resize:vertical}
       companions: "",
       memo: "",
       livePin: "",
+      shareFamily: false,
+      sharedWith: ["all"],
       spotIdx: 0,
       spots: [{ id: newId("sp"), title: "첫 번째 장면", time: nowTimeStr(), place: "", note: "", photos: [], videos: [] }]
     };
@@ -564,6 +568,17 @@ textarea.inp{min-height:74px;resize:vertical}
     return `<div class="media-grid">${pHtml}${vHtml}</div>`;
   }
 
+  function shareTargetLabel(t, others) {
+    if (!t || t.shareFamily !== true) return "🔒 나만 보기";
+    const sw = Array.isArray(t.sharedWith) ? t.sharedWith : ["all"];
+    if (sw.includes("all") || sw.length === 0) return "🌐 전체 가족에게 공개 중";
+    const names = sw.map(uid => {
+      const f = (others || []).find(o => o.id === uid);
+      return f ? (f.name || f.username) : null;
+    }).filter(Boolean);
+    return names.length ? `👥 ${names.join(", ")} 님에게만 공개 중` : "👥 지정된 가족에게만 공개 중";
+  }
+
   function renderLiveEditor() {
     if (!liveDraft || !liveDraft.active) {
       return `<div class="card" style="text-align:center;padding:26px 16px">
@@ -608,15 +623,22 @@ textarea.inp{min-height:74px;resize:vertical}
           const others = familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id && a.id !== currentUser?.id);
           const sw = Array.isArray(liveDraft.sharedWith) ? liveDraft.sharedWith : ["all"];
           const isAll = sw.includes("all") || sw.length === 0;
-          return `<div style="margin-top:10px">
-            <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;cursor:pointer">
-              <input id="tr-share-family" type="checkbox" ${liveDraft.shareFamily !== false ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--green)">
+          return `<div style="margin-top:10px;padding:10px;border-radius:10px;background:${liveDraft.shareFamily===true?"#f0fdf4":"#f8fafc"};border:1px solid ${liveDraft.shareFamily===true?"#86efac":"#e2e8f0"}">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;cursor:pointer">
+              <input id="tr-share-family" type="checkbox" ${liveDraft.shareFamily === true ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--green)">
               👨‍👩‍👧‍👦 가족과 이 기록 공유하기
+              <span style="margin-left:auto;font-size:11.5px;font-weight:700;color:${liveDraft.shareFamily===true?"#166534":"#64748b"}">${esc(shareTargetLabel(liveDraft, others))}</span>
             </label>
-            ${liveDraft.shareFamily !== false && others.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-left:2px">
-              <button type="button" class="btn small ${isAll?"primary":""}" data-act="toggle-share-target" data-uid="all">전체 가족</button>
-              ${others.map(o => `<button type="button" class="btn small ${!isAll && sw.includes(o.id)?"primary":""}" data-act="toggle-share-target" data-uid="${esc(o.id)}">${esc(o.name || o.username)}</button>`).join("")}
-            </div>` : ""}
+            ${liveDraft.shareFamily === true ? (others.length ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #bbf7d0">
+              <div style="font-size:12px;color:#166534;font-weight:700;margin-bottom:6px">공개할 가족 선택 (체크한 분에게만 보여요):</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <button type="button" class="btn small ${isAll?"primary":""}" data-act="toggle-share-target" data-uid="all">${isAll?"☑":"☐"} 전체 가족</button>
+                ${others.map(o => {
+                  const on = !isAll && sw.includes(o.id);
+                  return `<button type="button" class="btn small ${on?"primary":""}" data-act="toggle-share-target" data-uid="${esc(o.id)}">${on?"☑":"☐"} ${esc(o.name || o.username)}</button>`;
+                }).join("")}
+              </div>
+            </div>` : `<div style="margin-top:6px;font-size:12px;color:var(--muted)">아직 승인된 다른 가족 계정이 없어요. 가족이 가입·승인되면 여기서 사람별로 골라 공개할 수 있어요.</div>`) : ""}
           </div>`;
         })() : `<div style="margin-top:8px;font-size:12.5px;color:var(--muted)">👤 개인 계정 모드: 내 여행·추억만 따로 보관됩니다.</div>`}
       </div>
@@ -638,8 +660,8 @@ textarea.inp{min-height:74px;resize:vertical}
           <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <label for="tr-host-file" class="btn small" style="flex:1;justify-content:center;min-height:38px;cursor:pointer">🖼️ 앨범에서 사진</label>
-          <label for="tr-host-vid-file" class="btn small" style="flex:1;justify-content:center;min-height:38px;cursor:pointer">🎬 동영상 올리기</label>
+          <label for="tr-host-file" class="btn small" style="flex:1;justify-content:center;min-height:38px;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
+          <label for="tr-host-all-file" class="btn small" style="justify-content:center;min-height:38px;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
           ${(sp.photos?.length) ? `<button class="btn small" data-act="ai-suggest" style="min-height:38px;background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:800">✨ AI 추천</button>` : ""}
         </div>
         ${aiSuggestion ? `
@@ -692,6 +714,24 @@ textarea.inp{min-height:74px;resize:vertical}
           </div>
           <button class="btn small" data-act="toggle-trip" data-id="${esc(t.id)}">${opened ? "접기" : "열기"}</button>
         </div>
+        ${currentUser?.role !== "personal" ? (() => {
+          const others = familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id && a.id !== currentUser?.id);
+          const sw = Array.isArray(t.sharedWith) ? t.sharedWith : ["all"];
+          const isAll = sw.includes("all") || sw.length === 0;
+          return `<div style="margin-top:8px;padding:8px 10px;border-radius:9px;background:${t.shareFamily===true?"#f0fdf4":"#f8fafc"};border:1px solid ${t.shareFamily===true?"#bbf7d0":"#e2e8f0"}">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;cursor:pointer;color:${t.shareFamily===true?"#166534":"#64748b"}">
+              <input type="checkbox" data-act="toggle-saved-share" data-id="${esc(t.id)}" ${t.shareFamily===true?"checked":""} style="width:16px;height:16px;accent-color:var(--green)">
+              ${esc(shareTargetLabel(t, others))}
+            </label>
+            ${t.shareFamily === true ? (others.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">
+              <button type="button" class="btn small ${isAll?"primary":""}" data-act="toggle-saved-target" data-id="${esc(t.id)}" data-uid="all">${isAll?"☑":"☐"} 전체 가족</button>
+              ${others.map(o => {
+                const on = !isAll && sw.includes(o.id);
+                return `<button type="button" class="btn small ${on?"primary":""}" data-act="toggle-saved-target" data-id="${esc(t.id)}" data-uid="${esc(o.id)}">${on?"☑":"☐"} ${esc(o.name || o.username)}</button>`;
+              }).join("")}
+            </div>` : `<div style="margin-top:4px;font-size:11.5px;color:var(--muted)">승인된 다른 가족 계정이 생기면 사람별로 선택할 수 있어요.</div>`) : ""}
+          </div>`;
+        })() : ""}
         ${opened ? `
           <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
             ${t.companions ? `<div style="font-size:13px;margin-bottom:4px">👥 <b>함께한 사람:</b> ${esc(t.companions)}</div>` : ""}
@@ -771,9 +811,9 @@ textarea.inp{min-height:74px;resize:vertical}
               <label for="tr-guest-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
               <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <label for="tr-guest-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
-              <label for="tr-guest-vid-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
+            <div style="display:flex;gap:8px">
+              <label for="tr-guest-file" class="btn small" style="flex:1;min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
+              <label for="tr-guest-all-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
             </div>
             <div id="lv-guest-upload-status" style="display:${(liveGuestUploadMsg||liveGuestUploadErr)?"block":"none"};margin-top:8px;padding:7px 10px;border-radius:8px;border:1px solid ${liveGuestUploadErr?"#fecaca":"#bfdbfe"};background:${liveGuestUploadErr?"#fef2f2":"#eff6ff"};color:${liveGuestUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveGuestUploadErr || liveGuestUploadMsg)}</div>
           </div>`);
@@ -1375,6 +1415,25 @@ textarea.inp{min-height:74px;resize:vertical}
       uploadJson(`travel-live/${uid}/${sid}.json`, { ...found, _saved: true });
       return;
     }
+    if (a === "toggle-saved-target") {
+      const tid = t.dataset.id;
+      const uid = t.dataset.uid;
+      const item = trips.find(x => x.id === tid);
+      if (!item) return;
+      item.shareFamily = true;
+      if (uid === "all") {
+        item.sharedWith = ["all"];
+      } else {
+        let sw = Array.isArray(item.sharedWith) ? item.sharedWith.filter(x => x !== "all") : [];
+        if (sw.includes(uid)) sw = sw.filter(x => x !== uid);
+        else sw.push(uid);
+        item.sharedWith = sw.length ? sw : ["all"];
+      }
+      await saveTrips();
+      await loadFamilyTrips();
+      render();
+      return;
+    }
     if (a === "toggle-share-target" && liveDraft) {
       const uid = t.dataset.uid;
       if (uid === "all") {
@@ -1591,139 +1650,128 @@ textarea.inp{min-height:74px;resize:vertical}
 
   document.addEventListener("change", async (e) => {
     const id = e.target.id;
+    if (e.target.dataset?.act === "toggle-saved-share") {
+      const tid = e.target.dataset.id;
+      const item = trips.find(x => x.id === tid);
+      if (!item) return;
+      item.shareFamily = !!e.target.checked;
+      if (item.shareFamily && (!Array.isArray(item.sharedWith) || !item.sharedWith.length)) {
+        item.sharedWith = ["all"];
+      }
+      await saveTrips();
+      await loadFamilyTrips();
+      render();
+      toast(item.shareFamily ? "가족과 공유하도록 설정했어요." : "나만 보기로 바꿨어요.");
+      return;
+    }
     if (id === "tr-spot-sel" && liveDraft) { liveDraft.spotIdx = Number(e.target.value) || 0; saveLiveDraft(); render(); return; }
-    if (id === "tr-share-family" && liveDraft) { liveDraft.shareFamily = !!e.target.checked; saveLiveDraft(); scheduleLivePush(); return; }
+    if (id === "tr-share-family" && liveDraft) { liveDraft.shareFamily = !!e.target.checked; saveLiveDraft(); scheduleLivePush(); render(); return; }
     if (id === "lv-spot-sel") { liveViewerSpotIdx = Number(e.target.value) || 0; return; }
 
-    if ((id === "tr-host-cam" || id === "tr-host-file") && e.target.files?.length && liveDraft) {
+    if ((id === "tr-host-cam" || id === "tr-host-file" || id === "tr-host-all-file" || id === "tr-host-vid-cam" || id === "tr-host-vid-file") && e.target.files?.length && liveDraft) {
       const isCamShot = id === "tr-host-cam";
-      const fs = [...e.target.files].slice(0, 8);
+      const isVidCam = id === "tr-host-vid-cam";
+      const fs = [...e.target.files].slice(0, 30);
       e.target.value = "";
       const sIdxNow = liveDraft.spotIdx || 0;
       if (isCamShot) reopenNativeCameraOrPrompt("tr-host-cam", `장면 #${sIdxNow + 1} 다음 사진 찍기`);
       const sp = liveDraft.spots[sIdxNow];
-      setStatusBox("tr-host-upload-status", "⏳ 사진 올리는 중...", false, true);
+      const isVid = f => isVidCam || f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
+      const imgFiles = fs.filter(f => !isVid(f));
+      const vidFiles = fs.filter(f => isVid(f));
+      setStatusBox("tr-host-upload-status", `⏳ ${imgFiles.length && vidFiles.length ? "사진·동영상" : (vidFiles.length ? "동영상" : "사진")} 올리는 중...`, false, true);
       (async () => {
         try {
           sp.photos = sp.photos || [];
-          let added = 0;
+          sp.videos = sp.videos || [];
+          let addedP = 0, addedV = 0, failed = 0;
           let geoHint = sp._geoHint || "";
-          for (const f of fs) {
-            if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "jpg"));
-            if (!geoHint) {
-              const gps = await extractExifGps(f);
-              if (gps) { geoHint = await reverseGeocode(gps.lat, gps.lon); if (geoHint) sp._geoHint = geoHint; }
-            }
-            const d = await fileToDataUrl(f, 2560, 0.92);
-            if (d) { sp.photos.push(d); added++; }
+          for (const f of imgFiles) {
+            try {
+              if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "jpg"));
+              if (!geoHint) {
+                const gps = await extractExifGps(f);
+                if (gps) { geoHint = await reverseGeocode(gps.lat, gps.lon); if (geoHint) sp._geoHint = geoHint; }
+              }
+              const d = await fileToDataUrl(f, 2560, 0.92);
+              if (d) { sp.photos.push(d); addedP++; }
+            } catch(_) { failed++; }
+          }
+          for (const f of vidFiles) {
+            try {
+              if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "mp4"));
+              const mb = (f.size / (1024 * 1024)).toFixed(1);
+              const up = await uploadVideoToCloud(f, liveDraft.id, pct => {
+                setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... ${pct}% (${mb}MB)`, false, true);
+              });
+              if (up) { sp.videos.push(up); addedV++; }
+            } catch(_) { failed++; }
           }
           saveLiveDraft(); scheduleLivePush();
-          setStatusBox("tr-host-upload-status", "", false, true);
+          setStatusBox("tr-host-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : "", failed > 0 && !(addedP || addedV), true);
           render();
-          if (added) {
-            toast(`사진 ${added}장을 올렸어요! 📷`);
-            suggestFromSpotPhotos(sp, geoHint, true);
-          }
+          if (addedP && addedV) toast(`사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
+          else if (addedP) toast(`사진 ${addedP}장을 올렸어요! 📷`);
+          else if (addedV) toast(`동영상 ${addedV}편을 올렸어요! 🎬`);
+          if (addedP) suggestFromSpotPhotos(sp, geoHint, true);
         } catch(err) {
-          setStatusBox("tr-host-upload-status", err.message || "사진 업로드 실패", true, true);
+          setStatusBox("tr-host-upload-status", err.message || "미디어 업로드 실패", true, true);
         }
       })();
       return;
     }
 
-    if ((id === "tr-host-vid-cam" || id === "tr-host-vid-file") && e.target.files?.length && liveDraft) {
-      const isCamShot = id === "tr-host-vid-cam";
-      const fs = [...e.target.files].slice(0, 5);
-      e.target.value = "";
-      const sp = liveDraft.spots[liveDraft.spotIdx || 0];
-      setStatusBox("tr-host-upload-status", "⏳ 동영상 올리는 중...", false, true);
-      try {
-        sp.videos = sp.videos || [];
-        let added = 0;
-        for (const f of fs) {
-          if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${(liveDraft.spotIdx || 0) + 1}`, (f.name||"").split(".").pop() || "mp4"));
-          const mb = (f.size / (1024 * 1024)).toFixed(1);
-          const up = await uploadVideoToCloud(f, liveDraft.id, pct => {
-            setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... ${pct}% (${mb}MB)`, false, true);
-          });
-          if (up) { sp.videos.push(up); added++; }
-        }
-        saveLiveDraft(); scheduleLivePush();
-        setStatusBox("tr-host-upload-status", "", false, true);
-        render();
-        if (added) toast(`동영상 ${added}편을 올렸어요! 🎬`);
-      } catch(err) {
-        setStatusBox("tr-host-upload-status", err.message || "동영상 업로드 실패", true, true);
-      }
-      return;
-    }
-
-    if ((id === "tr-guest-cam" || id === "tr-guest-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
+    if ((id === "tr-guest-cam" || id === "tr-guest-file" || id === "tr-guest-all-file" || id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
       const isCamShot = id === "tr-guest-cam";
-      const fs = [...e.target.files].slice(0, 6);
+      const isVidCam = id === "tr-guest-vid-cam";
+      const fs = [...e.target.files].slice(0, 20);
       e.target.value = "";
       const s = liveViewerSpotIdx || 0;
       if (isCamShot) reopenNativeCameraOrPrompt("tr-guest-cam", `장면 #${s + 1} 다음 사진 찍기`);
+      const isVid = f => isVidCam || f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
+      const imgFiles = fs.filter(f => !isVid(f));
+      const vidFiles = fs.filter(f => isVid(f));
       liveGuestUploading = true;
-      setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 사진 올리는 중...`, false, false);
+      setStatusBox("lv-guest-upload-status", `⏳ #${s+1} ${imgFiles.length && vidFiles.length ? "사진·동영상" : (vidFiles.length ? "동영상" : "사진")} 올리는 중...`, false, false);
       (async () => {
         try {
           if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
-          let added = 0;
-          for (const f of fs) {
-            if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "jpg"));
-            const d = await fileToDataUrl(f, 2560, 0.92);
-            if (d) { liveGuestMedia.spots[s].photos.push(d); added++; }
+          let addedP = 0, addedV = 0, failed = 0;
+          for (const f of imgFiles) {
+            try {
+              if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "jpg"));
+              const d = await fileToDataUrl(f, 2560, 0.92);
+              if (d) { liveGuestMedia.spots[s].photos.push(d); addedP++; }
+            } catch(_) { failed++; }
           }
-          if (added) {
+          for (const f of vidFiles) {
+            try {
+              if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "mp4"));
+              const mb = (f.size / (1024 * 1024)).toFixed(1);
+              const up = await uploadVideoToCloud(f, liveId, pct => {
+                setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... ${pct}% (${mb}MB)`, false, false);
+              });
+              if (up) { liveGuestMedia.spots[s].videos.push(up); addedV++; }
+            } catch(_) { failed++; }
+          }
+          if (addedP || addedV) {
+            setStatusBox("lv-guest-upload-status", `⏳ 저장 마무리 중...`, false, false);
             const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
             if (!ok) throw new Error("저장에 실패했어요.");
             mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
-            setStatusBox("lv-guest-upload-status", "", false, false);
+            setStatusBox("lv-guest-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : "", false, false);
             render();
-            toast(`사진 ${added}장을 올렸어요! 📷`);
+            if (addedP && addedV) toast(`사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
+            else if (addedP) toast(`사진 ${addedP}장을 올렸어요! 📷`);
+            else if (addedV) toast(`동영상 ${addedV}편을 올렸어요! 🎬`);
           }
         } catch(err) {
-          setStatusBox("lv-guest-upload-status", err.message || "사진 업로드 실패", true, false);
+          setStatusBox("lv-guest-upload-status", err.message || "미디어 업로드 실패", true, false);
         } finally {
           liveGuestUploading = false;
         }
       })();
       return;
-    }
-
-    if ((id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
-      const isCamShot = id === "tr-guest-vid-cam";
-      const fs = [...e.target.files].slice(0, 5);
-      e.target.value = "";
-      const s = liveViewerSpotIdx || 0;
-      liveGuestUploading = true;
-      setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중...`, false, false);
-      try {
-        if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
-        let added = 0;
-        for (const f of fs) {
-          if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "mp4"));
-          const mb = (f.size / (1024 * 1024)).toFixed(1);
-          const up = await uploadVideoToCloud(f, liveId, pct => {
-            setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... ${pct}% (${mb}MB)`, false, false);
-          });
-          if (up) { liveGuestMedia.spots[s].videos.push(up); added++; }
-        }
-        if (added) {
-          setStatusBox("lv-guest-upload-status", `⏳ 저장 마무리 중...`, false, false);
-          const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
-          if (!ok) throw new Error("저장에 실패했어요.");
-          mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
-          setStatusBox("lv-guest-upload-status", "", false, false);
-          render();
-          toast(`동영상 ${added}편을 올렸어요! 🎬`);
-        }
-      } catch(err) {
-        setStatusBox("lv-guest-upload-status", err.message || "동영상 업로드 실패", true, false);
-      } finally {
-        liveGuestUploading = false;
-      }
     }
   });
 
