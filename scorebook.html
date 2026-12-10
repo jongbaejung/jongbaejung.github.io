@@ -3066,7 +3066,9 @@ function courseStatus(){
   sorted(list).forEach(r=>{ const c=normCourse(r.course); (by[c]=by[c]||[]).push(r); });
   const rows = Object.entries(by).map(([c,rs])=>{
     const fees=rs.filter(r=>+r.greenFee>0).map(r=>+r.greenFee);
-    let best=null; rs.forEach(r=>{ const pt=parTotal(r); r.players.forEach(p=>{ const t=playerTotal(p); if(t && (!best||t<best.t)) best={t,rel:t-pt,name:p.name}; }); });
+    const rs18=rs.filter(r=>roundHoleCount(r)===18);
+    const bestSrc=rs18.length?rs18:rs;
+    let best=null; bestSrc.forEach(r=>{ const pt=parTotal(r); r.players.forEach(p=>{ const t=playerTotal(p); if(t && (!best||t<best.t)) best={t,rel:t-pt,name:p.name,is9:roundHoleCount(r)===9}; }); });
     return {c, rs, n:rs.length, last:rs[0].date||"", fee:fees.length?Math.round(sum(fees)/fees.length):0, best};
   }).sort((a,b)=>b.n-a.n || b.last.localeCompare(a.last));
   return `<div class="card">
@@ -3082,7 +3084,7 @@ function courseStatus(){
             <span class="dist" style="gap:12px">
               <span>최근 <em>${esc(x.last.replace(/-/g,"."))}</em></span>
               ${x.fee?`<span>평균 그린피 <em>${won(x.fee)}</em></span>`:""}
-              ${x.best?`<span>베스트 <em>${x.best.t}</em> ${esc(x.best.name)}</span>`:""}
+              ${x.best?`<span>${x.best.is9?"9홀 베스트":"베스트"} <em>${x.best.t}</em> ${esc(x.best.name)}</span>`:""}
             </span>
           </span>
           <span class="sx-tot"><b style="font-size:26px">${x.n}</b><i>회</i></span>
@@ -3091,7 +3093,7 @@ function courseStatus(){
           <tr><th>#</th><th>이름</th><th>횟수</th><th>평균</th><th>베스트</th><th>최근</th></tr>
           ${st.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td><td>${s.rounds.length}</td><td>${s.avg.toFixed(1)}</td><td>${s.best}</td><td>${s.rounds[s.rounds.length-1].t}</td></tr>`).join("")}
         </table>
-        <div class="dist">${x.rs.map(r=>`<span>${esc((r.date||"").replace(/-/g,"."))}${+r.greenFee>0?` <em>${won(r.greenFee)}</em>`:""}</span>`).join("")}</div>`:""}
+        <div class="dist">${x.rs.map(r=>`<span>${esc((r.date||"").replace(/-/g,"."))}${roundHoleCount(r)===9?" (9홀)":""}${+r.greenFee>0?` <em>${won(r.greenFee)}</em>`:""}</span>`).join("")}</div>`:""}
       </div>`;}).join("")}</div>
   </div>`;
 }
@@ -3518,8 +3520,10 @@ function generateSmartStory(r, allRoundsList){
   const meTot = playerTotal(me);
   const par = r.par || DEFAULT_PAR;
   const pt = parTotal(r);
+  const hc = roundHoleCount(r), is9 = hc === 9;
   const relMe = meTot ? meTot - pt : 0;
   const relStr = relMe === 0 ? "이븐" : (relMe > 0 ? `+${relMe}` : String(relMe));
+  const holeNote = is9 ? " (9홀)" : "";
   
   const sorted = r.players.map(p => ({name: p.name, total: playerTotal(p), holes: p.holes}))
     .filter(p => p.total > 0)
@@ -3578,22 +3582,22 @@ function generateSmartStory(r, allRoundsList){
   if(isSoloWin){
     const gap = runnerUp ? runnerUp.total - meTot : 0;
     if(teamMatchHandled){
-      parts.push(`개인 기록에서도 정종배 님이 ${meTot}타(${relStr})로 2위 ${runnerUp.name}(${runnerUp.total}타)을 ${gap}타 차로 완벽히 따돌리며 단독 1위를 차지, 팀 승리를 단단히 견인했습니다 🏆`);
+      parts.push(`개인 기록에서도 정종배 님이 ${meTot}타(${relStr}${holeNote})로 2위 ${runnerUp.name}(${runnerUp.total}타)을 ${gap}타 차로 완벽히 따돌리며 단독 1위를 차지, 팀 승리를 단단히 견인했습니다 🏆`);
     } else {
-      parts.push(`🏆 ${r.course} 라운드에서 ${meTot}타(${relStr})를 치며 2위 ${runnerUp.name}(${runnerUp.total}타)을 ${gap}타 차로 제치고 단독 1위에 올랐습니다!`);
+      parts.push(`🏆 ${r.course}${holeNote} 라운드에서 ${meTot}타(${relStr})를 치며 2위 ${runnerUp.name}(${runnerUp.total}타)을 ${gap}타 차로 제치고 단독 1위에 올랐습니다!`);
     }
   } else if(isTieWin){
     const co = sorted.filter(p => p.total === meTot && p.name !== me.name).map(p => p.name);
-    parts.push(`정종배 님이 ${meTot}타(${relStr})로 ${co.join(", ")} 님과 함께 공동 1위를 기록했습니다.`);
+    parts.push(`정종배 님이 ${meTot}타(${relStr}${holeNote})로 ${co.join(", ")} 님과 함께 공동 1위를 기록했습니다.`);
   } else if(myRank > 1){
     const gap = meTot - winner.total;
-    parts.push(`정종배 님이 ${meTot}타(${relStr})로 ${myRank}위를 기록하셨고, 1위 ${winner.name}(${winner.total}타)과는 ${gap}타 차 승부였습니다.`);
+    parts.push(`정종배 님이 ${meTot}타(${relStr}${holeNote})로 ${myRank}위를 기록하셨고, 1위 ${winner.name}(${winner.total}타)과는 ${gap}타 차 승부였습니다.`);
   } else {
-    parts.push(`정종배 님이 ${meTot}타(${relStr})를 기록하셨습니다.`);
+    parts.push(`정종배 님이 ${meTot}타(${relStr}${holeNote})를 기록하셨습니다.`);
   }
   
-  // 3. 직전 라운드와의 비교
-  const pastRounds = all.filter(x => x.id !== r.id && x.date && x.date <= r.date)
+  // 3. 직전 라운드와의 비교 (같은 홀 수 기준)
+  const pastRounds = all.filter(x => x.id !== r.id && x.date && x.date <= r.date && roundHoleCount(x) === hc)
     .sort((a,b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
   
   let prevRound = null;
@@ -3613,19 +3617,19 @@ function generateSmartStory(r, allRoundsList){
     const prCourse = prevRound.round.course;
     const diff = meTot - prevRound.total;
     if(diff < 0){
-      parts.push(`직전 라운드(${prDate} ${prCourse} ${prevRound.total}타)보다 ${Math.abs(diff)}타를 줄이며 샷 감각을 바짝 끌어올린 점이 돋보였습니다.`);
+      parts.push(`직전 ${is9?"9홀 ":""}라운드(${prDate} ${prCourse} ${prevRound.total}타)보다 ${Math.abs(diff)}타를 줄이며 샷 감각을 바짝 끌어올린 점이 돋보였습니다.`);
     } else if(diff === 0){
-      parts.push(`직전 라운드(${prDate} ${prCourse} ${prevRound.total}타)에 이어 이번에도 ${meTot}타를 적어내며 빈틈없는 80타 안정감을 과시하셨어요.`);
+      parts.push(`직전 ${is9?"9홀 ":""}라운드(${prDate} ${prCourse} ${prevRound.total}타)에 이어 이번에도 ${meTot}타를 적어내며 탄탄한 안정감을 과시하셨어요.`);
     } else if(diff <= 3){
-      parts.push(`직전 라운드(${prDate} ${prCourse} ${prevRound.total}타)와 큰 차이 없는 탄탄한 80타 페이스를 유지했습니다.`);
+      parts.push(`직전 ${is9?"9홀 ":""}라운드(${prDate} ${prCourse} ${prevRound.total}타)와 큰 차이 없는 꾸준한 페이스를 유지했습니다.`);
     } else {
-      parts.push(`직전 라운드(${prDate} ${prCourse} ${prevRound.total}타)에 비해선 코스 난도가 있었지만 침착하게 경기를 풀어나갔습니다.`);
+      parts.push(`직전 ${is9?"9홀 ":""}라운드(${prDate} ${prCourse} ${prevRound.total}타)에 비해선 코스 난도가 있었지만 침착하게 경기를 풀어나갔습니다.`);
     }
   }
   
-  // 4. 동일 구장 역대 전적 비교
+  // 4. 동일 구장 역대 전적 비교 (같은 홀 수 기준)
   const nc = normCourse(r.course);
-  const sameCourse = all.filter(x => x.id !== r.id && normCourse(x.course) === nc);
+  const sameCourse = all.filter(x => x.id !== r.id && normCourse(x.course) === nc && roundHoleCount(x) === hc);
   const courseScores = [];
   sameCourse.forEach(sc => {
     const pMe = sc.players && sc.players.find(p => p.name === me.name || p.name === "정종배");
@@ -3636,36 +3640,39 @@ function generateSmartStory(r, allRoundsList){
   });
   
   if(!courseScores.length){
-    parts.push(`${nc}는 기록상 첫 출격이었는데, 구장 첫인상부터 80타 1위로 완벽하게 접수하셨네요!`);
+    parts.push(`${nc}${is9?" 9홀":""}는 기록상 첫 출격이었는데, ${meTot}타(${relStr})로 기분 좋게 마무리하셨네요!`);
   } else {
     const cAvg = sum(courseScores) / courseScores.length;
     const cBest = Math.min(...courseScores);
     if(meTot < cBest){
-      parts.push(`특히 ${nc} 통산 ${courseScores.length + 1}번째 라운드에서 자체 최저타(${cBest}타)를 깬 라베 기록을 세웠습니다! 🎉`);
+      parts.push(`특히 ${nc}${is9?" 9홀":""} 통산 ${courseScores.length + 1}번째 라운드에서 자체 최저타(${cBest}타)를 깬 ${is9?"9홀 베스트":"라베"} 기록을 세웠습니다! 🎉`);
     } else if(meTot <= cAvg){
-      parts.push(`${nc} 평균 타수(${cAvg.toFixed(1)}타)보다 ${Math.abs(meTot - cAvg).toFixed(1)}타 앞선 뛰어난 경기력이었습니다.`);
+      parts.push(`${nc}${is9?" 9홀":""} 평균 타수(${cAvg.toFixed(1)}타)보다 ${Math.abs(meTot - cAvg).toFixed(1)}타 앞선 뛰어난 경기력이었습니다.`);
     }
   }
   
   // 5. 홀별 특이 기록 & 버디/이글/전후반
-  if(me.holes && par && me.holes.length === 18 && par.length === 18){
-    const diffs = me.holes.map((h, i) => h - par[i]);
+  const hSlice = Array.isArray(me.holes) ? me.holes.slice(0, hc) : null;
+  const pSlice = Array.isArray(par) ? par.slice(0, hc) : null;
+  if(hSlice && pSlice && hSlice.length === hc && pSlice.length === hc && hSlice.every(v => v > 0)){
+    const diffs = hSlice.map((h, i) => h - pSlice[i]);
     const birdies = [];
     const eagles = [];
     diffs.forEach((d, i) => {
       if(d === -1) birdies.push(i + 1);
       else if(d <= -2) eagles.push(i + 1);
     });
-    const outS = sum(me.holes.slice(0, 9));
-    const inS = sum(me.holes.slice(9));
-    
     const hl = [];
     if(eagles.length) hl.push(`${eagles.join(", ")}번 홀에서 짜릿한 이글 성공! 🦅`);
     if(birdies.length) hl.push(`${birdies.join("·")}번 홀에서 날카로운 버디 ${birdies.length}개를 낚아챘습니다.`);
-    if(inS < outS && (outS - inS) >= 3){
-      hl.push(`전반 ${outS}타로 몸을 푼 뒤 후반에 ${inS}타로 무려 ${outS - inS}타를 줄이는 엄청난 뒷심을 보여주셨네요!`);
-    } else if(outS < inS && (inS - outS) >= 4){
-      hl.push(`전반 ${outS}타로 쾌조의 출발을 보인 후 후반에는 ${inS}타로 차분히 스코어를 지켰습니다.`);
+    if(!is9){
+      const outS = sum(hSlice.slice(0, 9));
+      const inS = sum(hSlice.slice(9));
+      if(inS < outS && (outS - inS) >= 3){
+        hl.push(`전반 ${outS}타로 몸을 푼 뒤 후반에 ${inS}타로 무려 ${outS - inS}타를 줄이는 엄청난 뒷심을 보여주셨네요!`);
+      } else if(outS < inS && (inS - outS) >= 4){
+        hl.push(`전반 ${outS}타로 쾌조의 출발을 보인 후 후반에는 ${inS}타로 차분히 스코어를 지켰습니다.`);
+      }
     }
     if(hl.length) parts.push(hl.join(" "));
   }
@@ -3693,13 +3700,14 @@ function generateSmartStory(r, allRoundsList){
   }
   
   // 7. 하이루의 위트 있는 한 줄 총평
+  const isGoodScore = is9 ? (relMe <= 5) : (meTot <= 80);
   let witty = "";
-  if(isSoloWin && meTot <= 80){
+  if(isSoloWin && isGoodScore){
     witty = "동반자분들 밥값 지갑을 제대로 열게 만든 명승부! 오늘의 승리 트로피는 온전히 대표님 차지입니다 🏆 멋진 라운드 축하드려요!";
   } else if(isSoloWin){
     witty = "뚝심 있게 단독 1위를 지켜낸 명승부였습니다. 밥값은 기분 좋게 상대 팀 몫! 👏";
-  } else if(meTot <= 80){
-    witty = "싱글 문턱을 넘나드는 이 감각, 조만간 또 한 번 인생 라베 경신 소식이 들릴 것 같습니다. 나이스 샷! 🔥";
+  } else if(isGoodScore){
+    witty = is9 ? "9홀 기준 70대 싱글 페이스! 이 감각 그대로 18홀 풀라운드에서도 멋진 스코어 기대할게요 🔥" : "싱글 문턱을 넘나드는 이 감각, 조만간 또 한 번 인생 라베 경신 소식이 들릴 것 같습니다. 나이스 샷! 🔥";
   } else {
     witty = "멋진 동반자들과 웃고 즐기며 나눈 최고의 라운드였습니다. 다음 라운드 굿샷도 응원할게요! ⛳";
   }
@@ -3735,15 +3743,24 @@ function roundBadges(r){
     if(rank > 0) badges.push('<span class="chip" style="background:var(--sand);color:var(--ink)">' + rank + '위 (' + myT + ')</span>');
   }
 
-  // 2. 라베 / 싱글 배지
-  if(myT && myT <= 76) badges.push('<span class="chip" style="background:#fbe9e7;color:#d84315;font-weight:700">🔥 인생 라베 76!</span>');
-  else if(myT && myT <= 78) badges.push('<span class="chip" style="background:#fbe9e7;color:#d84315;font-weight:700">🔥 라베급 ' + myT + '</span>');
-  else if(myT && myT <= 79) badges.push('<span class="chip" style="background:#ede7f6;color:#512da8;font-weight:700">⭐ 70대 싱글 (' + myT + ')</span>');
+  // 2. 라베 / 싱글 배지 (9홀은 오버파 기준으로 별도 판정)
+  const is9 = roundHoleCount(r) === 9;
+  if(is9){
+    const rel = myT ? (myT - pt) : null;
+    if(rel !== null && rel <= 0) badges.push('<span class="chip" style="background:#fbe9e7;color:#d84315;font-weight:700">🔥 9홀 ' + (rel===0?'이븐':rel) + ' (' + myT + ')</span>');
+    else if(rel !== null && rel <= 4) badges.push('<span class="chip" style="background:#ede7f6;color:#512da8;font-weight:700">⭐ 9홀 싱글페이스 (' + myT + ' · +' + rel + ')</span>');
+  } else {
+    if(myT && myT <= 76) badges.push('<span class="chip" style="background:#fbe9e7;color:#d84315;font-weight:700">🔥 인생 라베 76!</span>');
+    else if(myT && myT <= 78) badges.push('<span class="chip" style="background:#fbe9e7;color:#d84315;font-weight:700">🔥 라베급 ' + myT + '</span>');
+    else if(myT && myT <= 79) badges.push('<span class="chip" style="background:#ede7f6;color:#512da8;font-weight:700">⭐ 70대 싱글 (' + myT + ')</span>');
+  }
 
   // 3. 버디/이글 배지
   if(r.par && Array.isArray(me.holes)){
+    const hc = is9 ? 9 : 18;
     let birdies=0, eagles=0;
-    me.holes.forEach((h,i) => {
+    me.holes.slice(0, hc).forEach((h,i) => {
+      if(!h) return;
       const d = h - r.par[i];
       if(d === -1) birdies++;
       else if(d <= -2) eagles++;
@@ -3753,8 +3770,13 @@ function roundBadges(r){
     
     // 4. 전후반 스플릿
     const outS = sum(me.holes.slice(0,9));
-    const inS = sum(me.holes.slice(9));
-    badges.push('<span class="chip" style="font-size:12px;background:var(--bg)">⚡ 전반 ' + outS + ' / 후반 ' + inS + '</span>');
+    if(is9){
+      const rel9 = outS - pt;
+      badges.push('<span class="chip" style="font-size:12px;background:var(--bg)">⚡ 9홀 ' + outS + '타 (' + (rel9===0?'이븐':(rel9>0?'+'+rel9:rel9)) + ')</span>');
+    } else {
+      const inS = sum(me.holes.slice(9));
+      badges.push('<span class="chip" style="font-size:12px;background:var(--bg)">⚡ 전반 ' + outS + ' / 후반 ' + inS + '</span>');
+    }
   }
 
   return badges.length ? '<div class="chips" style="margin-top:4px;margin-bottom:6px">' + badges.join("") + '</div>' : "";
@@ -4022,29 +4044,30 @@ function scoreEditor(r){
 /* 라운드별 재미 분석 */
 function roundFun(r){
   const out=[], L=(e,t)=>out.push({e,t});
+  const hc=roundHoleCount(r), is9=hc===9;
   const ts=r.players.map(p=>({n:p.name,t:playerTotal(p)})).filter(x=>x.t).sort((a,b)=>a.t-b.t);
   if(!ts.length) return out;
   if(ts.length>1){
     const top=ts.filter(x=>x.t===ts[0].t);
-    if(top.length>1) L("🤝",`${top.map(x=>x.n).join(", ")} 공동 1등(${ts[0].t}타). 승부는 다음 라운드로!`);
+    if(top.length>1) L("🤝",`${top.map(x=>x.n).join(", ")} 공동 1등(${ts[0].t}타${is9?" · 9홀":""}). 승부는 다음 라운드로!`);
     else { const gap=ts[1].t-ts[0].t;
-      L("🏆",`오늘의 주인공: ${ts[0].n} (${ts[0].t}타). 2등 ${ts[1].n}과 ${gap}타 차 — ${gap<=2?"끝까지 손에 땀을 쥔 승부":gap>=10?"혼자 다른 골프장에서 친 수준":"여유 있는 승리"}.`); }
+      L("🏆",`오늘의 주인공: ${ts[0].n} (${ts[0].t}타${is9?" · 9홀":""}). 2등 ${ts[1].n}과 ${gap}타 차 — ${gap<=2?"끝까지 손에 땀을 쥔 승부":gap>=(is9?5:10)?"혼자 다른 골프장에서 친 수준":"여유 있는 승리"}.`); }
     const last=ts[ts.length-1];
-    if(ts.length>=3 && top.length===1 && last.t-ts[0].t>=5) L("🍗",`1등과 꼴찌는 ${last.t-ts[0].t}타 차. 오늘 밥값 담당은 ${last.n}?`);
+    if(ts.length>=3 && top.length===1 && last.t-ts[0].t>=(is9?3:5)) L("🍗",`1등과 꼴찌는 ${last.t-ts[0].t}타 차. 오늘 밥값 담당은 ${last.n}?`);
   }
-  const hist=allRounds().filter(x=>x.id!==r.id);
+  const hist=allRounds().filter(x=>x.id!==r.id && roundHoleCount(x)===hc);
   let up=null, down=null;
   ts.forEach(x=>{
     const prev=hist.flatMap(h=>h.players.filter(p=>p.name===x.n).map(playerTotal)).filter(Boolean);
     if(prev.length<2) return;
     const av=sum(prev)/prev.length, df=x.t-av;
-    if(x.t<Math.min(...prev)) L("🎉",`${x.n} 인생 라운드! 기록된 ${prev.length+1}번 중 최고 스코어(${x.t}타)예요.`);
+    if(x.t<Math.min(...prev)) L("🎉",`${x.n} ${is9?"9홀 최고 스코어":"인생 라운드"}! 기록된 ${is9?"9홀 ":""}${prev.length+1}번 중 최고 스코어(${x.t}타)예요.`);
     else if(df<=-3 && (!up||df<up.df)) up={n:x.n,df,av};
     if(df>=5 && (!down||df>down.df)) down={n:x.n,df,av};
   });
   if(up) L("📉",`${up.n}, 평소(평균 ${up.av.toFixed(1)}타)보다 ${(-up.df).toFixed(1)}타 잘 쳤어요. 뭘 드시고 오셨나요?`);
   if(down) L("🌧️",`${down.n}, 평소(평균 ${down.av.toFixed(1)}타)보다 ${down.df.toFixed(1)}타 더 쳤어요. 그런 날도 있는 거죠.`);
-  const hp=r.par?r.players.filter(p=>Array.isArray(p.holes)&&p.holes.length===18&&p.holes.every(v=>v>0)).map(p=>({n:p.name,h:p.holes,d:p.holes.map((v,i)=>v-r.par[i])})):[];
+  const hp=r.par?r.players.filter(p=>Array.isArray(p.holes)&&p.holes.length>=hc&&p.holes.slice(0,hc).every(v=>v>0)).map(p=>({n:p.name,h:p.holes.slice(0,hc),d:p.holes.slice(0,hc).map((v,i)=>v-r.par[i])})):[];
   if(!hp.length) return out;
   const multi=hp.length>1;
   hp.forEach(x=>x.d.forEach((v,i)=>{ if(v<=-2) L("🦅",`${x.n}, ${i+1}번 홀(파${r.par[i]})에서 ${x.h[i]===1?"홀인원":"이글"}! 오늘 한턱 확정.`); }));
@@ -4055,31 +4078,33 @@ function roundFun(r){
   let w=null; hp.forEach(x=>x.d.forEach((v,i)=>{ if(!w||v>w.v) w={n:x.n,i,v}; }));
   if(w&&w.v>=3) L("💣",`오늘의 대형 사고: ${w.n}, ${w.i+1}번 홀(파${r.par[w.i]})에서 ${r.par[w.i]+w.v}타${w.v>=r.par[w.i]?" — 양파":""}. 그 홀은 없던 걸로 합시다.`);
   if(multi){
-    const av=r.par.map((_,i)=>sum(hp.map(x=>x.d[i]))/hp.length);
+    const av=r.par.slice(0,hc).map((_,i)=>sum(hp.map(x=>x.d[i]))/hp.length);
     const hi=av.indexOf(Math.max(...av)), lo=av.indexOf(Math.min(...av));
     const f=v=>(v>=0?"+":"")+v.toFixed(1);
     if(av[hi]-av[lo]>=0.5){ L("😈",`마의 홀은 ${hi+1}번(파${r.par[hi]}). 다 같이 평균 ${f(av[hi])}타씩 헌납했어요.`); L("😇",`효자 홀은 ${lo+1}번(파${r.par[lo]}) — 평균 ${f(av[lo])}타.`); }
   }
-  const fb=hp.map(x=>({n:x.n,f:sum(x.h.slice(0,9)),b:sum(x.h.slice(9))}));
-  const imp=fb.slice().sort((a,b)=>(b.f-b.b)-(a.f-a.b))[0], fade=fb.slice().sort((a,b)=>(b.b-b.f)-(a.b-a.f))[0];
-  if(imp.f-imp.b>=3) L("🔥",`후반의 지배자: ${imp.n} (전반 ${imp.f} → 후반 ${imp.b}, ${imp.f-imp.b}타 줄임).`);
-  if(fade.b-fade.f>=3) L("🔋",`후반 방전: ${fade.n} (전반 ${fade.f} → 후반 ${fade.b}). 그늘집에서 무슨 일이?`);
-  if(multi){
-    const lf=Math.min(...fb.map(x=>x.f)), l9=fb.filter(x=>x.f===lf);
-    const lt=Math.min(...fb.map(x=>x.f+x.b)), win=fb.filter(x=>x.f+x.b===lt);
-    if(l9.length===1&&win.length===1&&l9[0].n!==win[0].n) L("🔄",`전반까지는 ${l9[0].n} 선두였는데, 후반에 ${win[0].n} 역전승!`);
+  if(!is9){
+    const fb=hp.map(x=>({n:x.n,f:sum(x.h.slice(0,9)),b:sum(x.h.slice(9))}));
+    const imp=fb.slice().sort((a,b)=>(b.f-b.b)-(a.f-a.b))[0], fade=fb.slice().sort((a,b)=>(b.b-b.f)-(a.b-a.f))[0];
+    if(imp.f-imp.b>=3) L("🔥",`후반의 지배자: ${imp.n} (전반 ${imp.f} → 후반 ${imp.b}, ${imp.f-imp.b}타 줄임).`);
+    if(fade.b-fade.f>=3) L("🔋",`후반 방전: ${fade.n} (전반 ${fade.f} → 후반 ${fade.b}). 그늘집에서 무슨 일이?`);
+    if(multi){
+      const lf=Math.min(...fb.map(x=>x.f)), l9=fb.filter(x=>x.f===lf);
+      const lt=Math.min(...fb.map(x=>x.f+x.b)), win=fb.filter(x=>x.f+x.b===lt);
+      if(l9.length===1&&win.length===1&&l9[0].n!==win[0].n) L("🔄",`전반까지는 ${l9[0].n} 선두였는데, 후반에 ${win[0].n} 역전승!`);
+    }
   }
   let stk=null; hp.forEach(x=>{ let s=0; x.d.forEach((v,i)=>{ if(v<=0){ s++; if(!stk||s>stk.len) stk={n:x.n,len:s,end:i+1}; } else s=0; }); });
   if(stk&&stk.len>=3) L("🧱",`${stk.n}, ${stk.end-stk.len+1}~${stk.end}번 홀 ${stk.len}홀 연속 파 이하. 그 구간만큼은 프로.`);
   if(multi){
     const wins={}; let tie=0;
-    for(let i=0;i<18;i++){ const m=Math.min(...hp.map(x=>x.h[i])), ws=hp.filter(x=>x.h[i]===m); if(ws.length===1) wins[ws[0].n]=(wins[ws[0].n]||0)+1; else tie++; }
+    for(let i=0;i<hc;i++){ const m=Math.min(...hp.map(x=>x.h[i])), ws=hp.filter(x=>x.h[i]===m); if(ws.length===1) wins[ws[0].n]=(wins[ws[0].n]||0)+1; else tie++; }
     const sk=hp.map(x=>({n:x.n,c:wins[x.n]||0})).sort((a,b)=>b.c-a.c);
     L("🎰",`홀별 승부(스킨스)로 쳤다면: ${sk.map(x=>`${x.n} ${x.c}홀`).join(", ")}, 비긴 홀 ${tie}개.`);
     const sd=a=>{ const m=sum(a)/a.length; return Math.sqrt(sum(a.map(v=>(v-m)**2))/a.length); };
     const vr=hp.map(x=>({n:x.n,s:sd(x.d)})).sort((a,b)=>b.s-a.s);
     if(vr[0].s>=1.2 && vr[0].s-vr[vr.length-1].s>=0.3){ L("🎢",`롤러코스터상: ${vr[0].n} — 홀마다 천국과 지옥을 오갔어요.`); L("🤖",`로봇상: ${vr[vr.length-1].n} — 제일 기복 없이 쳤어요.`); }
-    [[3,"🎯"],[5,"🚀"]].forEach(([k,e])=>{ const idx=r.par.map((p,i)=>p===k?i:-1).filter(i=>i>=0); if(idx.length<2) return;
+    [[3,"🎯"],[5,"🚀"]].forEach(([k,e])=>{ const idx=r.par.slice(0,hc).map((p,i)=>p===k?i:-1).filter(i=>i>=0); if(idx.length<2) return;
       const sc=hp.map(x=>({n:x.n,s:sum(idx.map(i=>x.d[i]))})).sort((a,b)=>a.s-b.s);
       if(sc[0].s<sc[1].s) L(e,`파${k} 킹: ${sc[0].n} (파${k} ${idx.length}홀 합계 ${sc[0].s===0?"이븐":relStr(sc[0].s)}).`); });
   }
@@ -4958,21 +4983,24 @@ function viewFee(){
   </div>`;
 }
 
-/* 선수 통계 */
+/* 선수 통계 (18홀 기준으로 평균·베스트·전후반 집계, 9홀만 있을 때는 9홀 기준) */
 function statsFor(list){
+  const has18 = list.some(r=>roundHoleCount(r)===18);
+  const src = has18 ? list.filter(r=>roundHoleCount(r)===18) : list;
   const map = {};
-  sorted(list).reverse().forEach(r=>{
-    const pt=parTotal(r);
+  sorted(src).reverse().forEach(r=>{
+    const pt=parTotal(r), hc=roundHoleCount(r);
     r.players.forEach(p=>{
       const t=playerTotal(p); if(!t) return;
       const s = map[p.name] || (map[p.name]={name:p.name,rounds:[],dist:{eagle:0,birdie:0,par:0,bogey:0,dbl:0},holes:0,hr:0,egR:0,bdR:0,front:[],back:[],par3:[],par4:[],par5:[]});
       s.rounds.push({t, rel:t-pt, date:r.date, course:r.course});
-      if(r.par && Array.isArray(p.holes) && p.holes.every(v=>v>0)){
-        p.holes.forEach((v,i)=>{ const d=v-r.par[i]; s.holes++;
+      if(r.par && Array.isArray(p.holes) && p.holes.slice(0,hc).every(v=>v>0)){
+        const hs=p.holes.slice(0,hc);
+        hs.forEach((v,i)=>{ const d=v-r.par[i]; s.holes++;
           s.dist[d<=-2?"eagle":d===-1?"birdie":d===0?"par":d===1?"bogey":"dbl"]++;
           (s["par"+r.par[i]]||[]).push(v); });
-        s.hr++; if(p.holes.some((v,i)=>v-r.par[i]<=-2)) s.egR++; if(p.holes.some((v,i)=>v-r.par[i]===-1)) s.bdR++;
-        s.front.push(sum(p.holes.slice(0,9))); s.back.push(sum(p.holes.slice(9)));
+        s.hr++; if(hs.some((v,i)=>v-r.par[i]<=-2)) s.egR++; if(hs.some((v,i)=>v-r.par[i]===-1)) s.bdR++;
+        s.front.push(sum(hs.slice(0,9))); if(hc>9) s.back.push(sum(hs.slice(9)));
       }
     });
   });
