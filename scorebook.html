@@ -2373,6 +2373,8 @@ async function pushGroupLiveMetaAndHost() {
     players: (liveDraft.players || []).slice(),
     scores: JSON.parse(JSON.stringify(liveDraft.scores || {})),
     holeMemos: JSON.parse(JSON.stringify(liveDraft.holeMemos || {})),
+    holePhotos: JSON.parse(JSON.stringify(liveDraft.holePhotos || {})),
+    holeVideos: JSON.parse(JSON.stringify(liveDraft.holeVideos || {})),
     updatedAt: Date.now()
   };
   try {
@@ -2444,10 +2446,39 @@ function buildLiveGroupBoardHtml(meta, teamsMap) {
     if (e.plusSum !== prev) { rk = idx + 1; prev = e.plusSum; }
     e.rank = rk;
   });
-  if (!entries.length) {
+  let mediaHtml = "";
+  const teamMediaCards = [];
+  for (let tNo = 1; tNo <= cnt; tNo++) {
+    const td = teamsMap[tNo];
+    if (!td) continue;
+    const hp = td.holePhotos || {};
+    const hv = td.holeVideos || {};
+    const pItems = [];
+    const vItems = [];
+    for (let i = 0; i < hc; i++) {
+      (Array.isArray(hp[i]) ? hp[i] : []).forEach(pid => pItems.push({ h: i + 1, pid }));
+      (Array.isArray(hv[i]) ? hv[i] : []).forEach(v => vItems.push({ h: i + 1, v }));
+    }
+    if (pItems.length || vItems.length) {
+      teamMediaCards.push(`<div style="border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#f8fafc">
+        <div style="font-size:12.5px;font-weight:800;color:#1e293b;margin-bottom:6px">${tNo}조 사진·동영상 (${pItems.length}장 · ${vItems.length}편)</div>
+        <div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">
+          ${vItems.map(it => `<div style="position:relative;flex:0 0 80px;width:80px;height:64px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(it.v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block"><video src="${esc(videoUrl(it.v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:16px;pointer-events:none">▶</span></button><span style="position:absolute;left:3px;bottom:2px;background:rgba(0,0,0,0.68);color:#fff;font-size:10px;padding:1px 4px;border-radius:4px">${it.h}H</span></div>`).join("")}
+          ${pItems.map(it => `<div style="position:relative;flex:0 0 64px;width:64px;height:64px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff"><img src="${photoUrl(it.pid)}" alt="${tNo}조 ${it.h}홀" style="width:100%;height:100%;object-fit:cover;cursor:pointer" data-act="view-photo" data-pid="${esc(it.pid)}"><span style="position:absolute;left:3px;bottom:2px;background:rgba(0,0,0,0.68);color:#fff;font-size:10px;padding:1px 4px;border-radius:4px">${it.h}H</span></div>`).join("")}
+        </div>
+      </div>`);
+    }
+  }
+  if (teamMediaCards.length) {
+    mediaHtml = `<div style="margin-top:12px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:800;color:#1e3a8a">📸 조별 현장 사진·동영상</div>
+      ${teamMediaCards.join("")}
+    </div>`;
+  }
+  if (!entries.length && !mediaHtml) {
     return `<div style="padding:18px 12px;text-align:center;color:var(--muted);font-size:13.5px">아직 입력된 타수가 없어요. 스코어를 입력하면 실시간 순위가 자동으로 올라옵니다.</div>`;
   }
-  return `<div style="display:flex;flex-direction:column;gap:4px">
+  const boardHtml = entries.length ? `<div style="display:flex;flex-direction:column;gap:4px">
     <div style="display:grid;grid-template-columns:38px 1fr 76px 44px;gap:6px;padding:4px 8px 6px;border-bottom:2px solid var(--line);font-size:11px;font-weight:700;color:var(--muted)">
       <div style="text-align:center">순위</div><div>이름 (조)</div><div style="text-align:right">스코어</div><div style="text-align:center">홀</div>
     </div>
@@ -2461,7 +2492,8 @@ function buildLiveGroupBoardHtml(meta, teamsMap) {
         <div style="text-align:center;font-size:12px;color:var(--muted)">${e.played}H</div>
       </div>`;
     }).join("")}
-  </div>`;
+  </div>` : `<div style="padding:10px;text-align:center;color:var(--muted);font-size:13px">아직 입력된 타수가 없어요.</div>`;
+  return boardHtml + mediaHtml;
 }
 
 let liveViewerHole = 0;
@@ -2906,8 +2938,10 @@ async function loadGroupLiveEditor(force = false) {
       } else if (localTd) {
         grpLiveTeamData = localTd;
       } else {
-        grpLiveTeamData = { teamNo: liveTeamNo, players: [], scores: {}, holeMemos: {}, updatedAt: 0 };
+        grpLiveTeamData = { teamNo: liveTeamNo, players: [], scores: {}, holeMemos: {}, holePhotos: {}, holeVideos: {}, updatedAt: 0 };
       }
+      if (!grpLiveTeamData.holePhotos || typeof grpLiveTeamData.holePhotos !== "object") grpLiveTeamData.holePhotos = {};
+      if (!grpLiveTeamData.holeVideos || typeof grpLiveTeamData.holeVideos !== "object") grpLiveTeamData.holeVideos = {};
       saveGrpLiveLocal();
     }
     if (grpLiveUnlocked && (grpLiveTab === "board" || force)) {
@@ -2933,6 +2967,7 @@ function glvPlayerSummary(n) {
   return { played, plusSum, grossSum };
 }
 function viewGroupLiveEditor() {
+  ensureGuestMediaInputs();
   if (!grpLiveMeta) {
     return `<div class="card" style="text-align:center;padding:36px 20px">
       <div style="font-size:40px;margin-bottom:10px">⛳</div>
@@ -3057,6 +3092,8 @@ function viewGroupLiveEditor() {
   }
 
   const curHoleMemo = (td.holeMemos && typeof td.holeMemos[h] === "string") ? td.holeMemos[h] : "";
+  const curHolePhotos = (td.holePhotos && Array.isArray(td.holePhotos[h])) ? td.holePhotos[h] : [];
+  const curHoleVideos = (td.holeVideos && Array.isArray(td.holeVideos[h])) ? td.holeVideos[h] : [];
   return headerCard + `<div class="card live-card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <b style="font-size:14.5px">👥 ${liveTeamNo}조 멤버 (${players.length}명)</b>
@@ -3077,6 +3114,29 @@ function viewGroupLiveEditor() {
         <div class="live-par-pill" style="cursor:default">PAR ${curPar}</div>
       </div>
       <button class="live-nav-btn" data-act="glv-hole" data-h="${h+1}" ${h>=hc-1?"disabled":""}>다음 ▶</button>
+    </div>
+
+    <div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#f8fafc;display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <b style="font-size:13.5px;color:var(--ink)">📷 ${h+1}번 홀 사진·동영상 (${curHolePhotos.length}장 · ${curHoleVideos.length}편)</b>
+        <span style="font-size:11px;color:var(--muted)">자동 업로드 · 호스트 화면에 바로 표시</span>
+      </div>
+      <div id="lv-guest-upload-status" style="display:none;padding:7px 10px;border-radius:8px;font-size:12.5px;font-weight:700"></div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+        <label for="lv-guest-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
+        <label for="lv-guest-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
+        <button type="button" data-act="open-burst-cam" data-mode="glv" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label for="lv-guest-file" class="btn small" style="min-height:34px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
+        <label for="lv-guest-vid-file" class="btn small" style="min-height:34px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
+      </div>
+      ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="glv-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
+        ${curHolePhotos.map((pid, idx) => `<div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
+          <img src="${photoUrl(pid)}" alt="${h+1}번 홀 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer" data-act="view-photo" data-pid="${esc(pid)}">
+          <button class="btn small danger" data-act="glv-del-hole-photo" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="사진 삭제">✕</button>
+        </div>`).join("")}
+      </div>` : ""}
     </div>
 
     <div class="live-hgrid">${Array.from({length:hc}, (_,i)=>holeBtn(i)).join("")}</div>
@@ -3327,16 +3387,19 @@ function viewLiveInput() {
     };
     const mergedTeams = {
       ...hostGroupLiveTeams,
-      [hostNo]: { teamNo: hostNo, players: players.slice(), scores: liveDraft.scores || {} }
+      [hostNo]: { teamNo: hostNo, players: players.slice(), scores: liveDraft.scores || {}, holeMemos: liveDraft.holeMemos || {}, holePhotos: liveDraft.holePhotos || {}, holeVideos: liveDraft.holeVideos || {} }
     };
     const teamRowsHtml = Array.from({ length: tCnt }, (_, idx) => {
       const no = idx + 1;
       const isMine = no === hostNo;
       const td = mergedTeams[no];
       const info = td ? summarizeLiveTeamData(td, par, hc) : { players: [], maxPlayed: 0, rows: [] };
+      const pCnt = td?.holePhotos ? Object.values(td.holePhotos).reduce((s, a) => s + (Array.isArray(a) ? a.length : 0), 0) : 0;
+      const vCnt = td?.holeVideos ? Object.values(td.holeVideos).reduce((s, a) => s + (Array.isArray(a) ? a.length : 0), 0) : 0;
+      const mediaTag = (pCnt || vCnt) ? ` · 📷${pCnt}${vCnt?` 🎥${vCnt}`:""}` : "";
       const stTxt = info.players.length
-        ? `${esc(info.players[0])}${info.players.length>1?` 외 ${info.players.length-1}명`:""} · ${info.maxPlayed}홀 입력`
-        : "아직 입력 전";
+        ? `${esc(info.players[0])}${info.players.length>1?` 외 ${info.players.length-1}명`:""} · ${info.maxPlayed}홀 입력${mediaTag}`
+        : (mediaTag ? `입력 전${mediaTag}` : "아직 입력 전");
       return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background:${isMine?"#f0fdf4":"#fff"};border:1px solid ${isMine?"#86efac":"#e2e8f0"}">
         <div style="min-width:0">
           <div style="font-size:13.5px;font-weight:800;color:${isMine?"#166534":"#1e293b"}">${no}조 ${isMine?`<span style="font-size:11px;background:#16a34a;color:#fff;padding:1px 6px;border-radius:999px;margin-left:4px">내 조</span>`:""}</div>
@@ -7178,6 +7241,32 @@ document.addEventListener("click", async e=>{
     toast("🔄 최신 정보를 불러왔어요!");
     return;
   }
+  if(a==="glv-del-hole-photo"){
+    if(!isGroupLiveEditor || !grpLiveUnlocked || !grpLiveTeamData) return;
+    if(!confirm("이 사진을 삭제할까요?")) return;
+    const h = String(t.dataset.h); const idx = Number(t.dataset.i);
+    if(grpLiveTeamData.holePhotos && Array.isArray(grpLiveTeamData.holePhotos[h])){
+      grpLiveTeamData.holePhotos[h].splice(idx, 1);
+      if(!grpLiveTeamData.holePhotos[h].length) delete grpLiveTeamData.holePhotos[h];
+    }
+    grpLiveTeamData.updatedAt = Date.now();
+    saveGrpLiveLocal(); scheduleGrpLivePush(); render(); toast("사진을 삭제했어요");
+    return;
+  }
+  if(a==="glv-del-hole-vid"){
+    if(!isGroupLiveEditor || !grpLiveUnlocked || !grpLiveTeamData) return;
+    if(!confirm("이 동영상을 삭제할까요?")) return;
+    const h = String(t.dataset.h); const idx = Number(t.dataset.i);
+    let removedObj = null;
+    if(grpLiveTeamData.holeVideos && Array.isArray(grpLiveTeamData.holeVideos[h])){
+      removedObj = grpLiveTeamData.holeVideos[h].splice(idx, 1)[0] || null;
+      if(!grpLiveTeamData.holeVideos[h].length) delete grpLiveTeamData.holeVideos[h];
+    }
+    if(removedObj && removedObj.path) deleteVideoFromCloud(removedObj);
+    grpLiveTeamData.updatedAt = Date.now();
+    saveGrpLiveLocal(); scheduleGrpLivePush(); render(); toast("동영상을 삭제했어요");
+    return;
+  }
   if(a==="glv-toggle-players"){ grpLiveShowPlayers = !grpLiveShowPlayers; render(); return; }
   if(a==="glv-toggle-table"){ grpLiveShowTable = !grpLiveShowTable; render(); return; }
   if(a==="glv-add-player"){
@@ -7667,6 +7756,8 @@ document.addEventListener("click", async e=>{
             if(txt) tMemos[k] = txt;
           }
         }
+        const tPhotos = (td.holePhotos && typeof td.holePhotos === "object") ? JSON.parse(JSON.stringify(td.holePhotos)) : {};
+        const tVideos = (td.holeVideos && typeof td.holeVideos === "object") ? JSON.parse(JSON.stringify(td.holeVideos)) : {};
         const tr = {
           id: `lgrp_${groupGid}_t${no}`,
           holeCount: hc,
@@ -7676,8 +7767,8 @@ document.addEventListener("click", async e=>{
           courses: [],
           photos: [],
           videos: [],
-          holePhotos: {},
-          holeVideos: {},
+          holePhotos: tPhotos,
+          holeVideos: tVideos,
           holeMemos: tMemos,
           holePenalties: {},
           groupName: groupTitle,
@@ -7814,9 +7905,10 @@ document.addEventListener("change", async e=>{
     return;
   }
   if((e.target.id==="lv-guest-cam" || e.target.id==="lv-guest-file") && e.target.files?.length){
-    if(!isLiveViewer || !liveViewerUnlocked) return;
+    const canGlv = isGroupLiveEditor && grpLiveUnlocked && grpLiveTeamData;
+    if((!isLiveViewer || !liveViewerUnlocked) && !canGlv) return;
     const isCamShot = e.target.id === "lv-guest-cam";
-    const h = Math.max(0, Math.min(17, Number(liveViewerHole)||0));
+    const h = canGlv ? Math.max(0, Math.min(17, Number(grpLiveHole)||0)) : Math.max(0, Math.min(17, Number(liveViewerHole)||0));
     const fs = [...e.target.files].slice(0, 6);
     e.target.value = "";
     if(isCamShot) reopenNativeCameraOrPrompt("lv-guest-cam", `${h+1}번 홀 다음 사진 찍기`);
@@ -7825,22 +7917,31 @@ document.addEventListener("change", async e=>{
     toast(`${h+1}번 홀 사진 올리는 중... 📷`);
     (async()=>{
       try {
-        if(!liveGuestMedia.holePhotos) liveGuestMedia.holePhotos = {};
-        if(!Array.isArray(liveGuestMedia.holePhotos[h])) liveGuestMedia.holePhotos[h] = [];
+        const rid = canGlv ? `${liveGid}_t${liveTeamNo}` : liveId;
+        const target = canGlv ? grpLiveTeamData : liveGuestMedia;
+        if(!target.holePhotos) target.holePhotos = {};
+        if(!Array.isArray(target.holePhotos[h])) target.holePhotos[h] = [];
         let added = 0;
         for(const f of fs){
           if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
           const dataUrl = await fileToDataUrl(f, 2560, 0.92);
           if(dataUrl){
-            const u = await uploadPhotoToCloud(dataUrl, liveId);
-            liveGuestMedia.holePhotos[h].push(u);
+            const u = await uploadPhotoToCloud(dataUrl, rid);
+            target.holePhotos[h].push(u);
             added++;
           }
         }
         if(added){
-          const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
-          if(!ok) throw new Error("서버 저장에 실패했어요. 다시 시도해 주세요.");
-          if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+          if(canGlv){
+            grpLiveTeamData.updatedAt = Date.now();
+            saveGrpLiveLocal();
+            const ok = await pushGroupLiveTeam(liveUid, liveGid, liveTeamNo, grpLiveTeamData);
+            if(!ok) throw new Error("서버 저장에 실패했어요. 다시 시도해 주세요.");
+          } else {
+            const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+            if(!ok) throw new Error("서버 저장에 실패했어요. 다시 시도해 주세요.");
+            if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+          }
           setGuestUploadStatus("", false);
           render();
           toast(`${h+1}번 홀 사진 ${added}장을 올렸어요! 📷`);
@@ -7855,39 +7956,49 @@ document.addEventListener("change", async e=>{
     return;
   }
   if((e.target.id==="lv-guest-vid-cam" || e.target.id==="lv-guest-vid-file") && e.target.files?.length){
-    if(!isLiveViewer || !liveViewerUnlocked) return;
+    const canGlv = isGroupLiveEditor && grpLiveUnlocked && grpLiveTeamData;
+    if((!isLiveViewer || !liveViewerUnlocked) && !canGlv) return;
     const isCamShot = e.target.id === "lv-guest-vid-cam";
-    const h = Math.max(0, Math.min(17, Number(liveViewerHole)||0));
+    const h = canGlv ? Math.max(0, Math.min(17, Number(grpLiveHole)||0)) : Math.max(0, Math.min(17, Number(liveViewerHole)||0));
     const fs = [...e.target.files].slice(0, 5);
     e.target.value = "";
     liveGuestUploading = true;
     setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중...`, false);
     toast(`${h+1}번 홀 동영상 올리는 중... 🎬`);
     try {
-      if(!liveGuestMedia.holeVideos) liveGuestMedia.holeVideos = {};
-      if(!Array.isArray(liveGuestMedia.holeVideos[h])) liveGuestMedia.holeVideos[h] = [];
+      const rid = canGlv ? `${liveGid}_t${liveTeamNo}` : liveId;
+      const target = canGlv ? grpLiveTeamData : liveGuestMedia;
+      if(!target.holeVideos) target.holeVideos = {};
+      if(!Array.isArray(target.holeVideos[h])) target.holeVideos[h] = [];
       let added = 0;
       for(let fi=0; fi<fs.length; fi++){
         const f = fs[fi];
         if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "mp4"));
         const mb = (f.size / (1024 * 1024)).toFixed(1);
         try {
-          const uploaded = await uploadVideoToCloud(f, liveId, (pct) => {
+          const uploaded = await uploadVideoToCloud(f, rid, (pct) => {
             setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... ${pct}% (${mb}MB)`, false);
           });
-          if(uploaded){ liveGuestMedia.holeVideos[h].push(uploaded); added++; }
+          if(uploaded){ target.holeVideos[h].push(uploaded); added++; }
         } catch(upErr) {
           if(f.size <= 1500000){
             const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
-            if(dUrl){ liveGuestMedia.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); added++; }
+            if(dUrl){ target.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); added++; }
           } else { throw upErr; }
         }
       }
       if(added){
         setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 저장 마무리 중...`, false);
-        const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
-        if(!ok) throw new Error("동영상 목록 저장에 실패했어요. 다시 시도해 주세요.");
-        if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+        if(canGlv){
+          grpLiveTeamData.updatedAt = Date.now();
+          saveGrpLiveLocal();
+          const ok = await pushGroupLiveTeam(liveUid, liveGid, liveTeamNo, grpLiveTeamData);
+          if(!ok) throw new Error("동영상 목록 저장에 실패했어요. 다시 시도해 주세요.");
+        } else {
+          const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+          if(!ok) throw new Error("동영상 목록 저장에 실패했어요. 다시 시도해 주세요.");
+          if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+        }
         setGuestUploadStatus("", false);
         render();
         toast(`${h+1}번 홀 동영상 ${added}편을 올렸어요! 🎬`);
@@ -8298,7 +8409,22 @@ async function processBurstQueue() {
       updateBurstStatusUI();
       if (item.kind === "video") {
         const f = item.file;
-        if (item.mode === "guest") {
+        if (item.mode === "glv") {
+          if (!isGroupLiveEditor || !grpLiveUnlocked || !grpLiveTeamData) continue;
+          if (!grpLiveTeamData.holeVideos) grpLiveTeamData.holeVideos = {};
+          if (!Array.isArray(grpLiveTeamData.holeVideos[item.hole])) grpLiveTeamData.holeVideos[item.hole] = [];
+          const uploaded = await uploadVideoToCloud(f, `${liveGid}_t${liveTeamNo}`, (pct) => {
+            burstCam.vidPct = pct;
+            updateBurstStatusUI();
+          });
+          if (uploaded) {
+            grpLiveTeamData.holeVideos[item.hole].push(uploaded);
+            grpLiveTeamData.updatedAt = Date.now();
+            saveGrpLiveLocal();
+            const ok = await pushGroupLiveTeam(liveUid, liveGid, liveTeamNo, grpLiveTeamData);
+            if (ok) { burstCam.vidUploaded++; render(); }
+          }
+        } else if (item.mode === "guest") {
           if (!isLiveViewer || !liveViewerUnlocked) continue;
           if (!liveGuestMedia.holeVideos) liveGuestMedia.holeVideos = {};
           if (!Array.isArray(liveGuestMedia.holeVideos[item.hole])) liveGuestMedia.holeVideos[item.hole] = [];
@@ -8332,7 +8458,17 @@ async function processBurstQueue() {
           }
         }
       } else {
-        if (item.mode === "guest") {
+        if (item.mode === "glv") {
+          if (!isGroupLiveEditor || !grpLiveUnlocked || !grpLiveTeamData) continue;
+          if (!grpLiveTeamData.holePhotos) grpLiveTeamData.holePhotos = {};
+          if (!Array.isArray(grpLiveTeamData.holePhotos[item.hole])) grpLiveTeamData.holePhotos[item.hole] = [];
+          const photoUrl = await uploadPhotoToCloud(item.dataUrl, `${liveGid}_t${liveTeamNo}`);
+          grpLiveTeamData.holePhotos[item.hole].push(photoUrl);
+          grpLiveTeamData.updatedAt = Date.now();
+          saveGrpLiveLocal();
+          const ok = await pushGroupLiveTeam(liveUid, liveGid, liveTeamNo, grpLiveTeamData);
+          if (ok) { burstCam.uploaded++; render(); }
+        } else if (item.mode === "guest") {
           if (!isLiveViewer || !liveViewerUnlocked) continue;
           if (!liveGuestMedia.holePhotos) liveGuestMedia.holePhotos = {};
           if (!Array.isArray(liveGuestMedia.holePhotos[item.hole])) liveGuestMedia.holePhotos[item.hole] = [];
@@ -8653,8 +8789,8 @@ async function startBurstStream() {
 function showBurstIosFallback(ov, mode, mediaType, reason) {
   if (!ov) return;
   const fbId = mediaType === "video"
-    ? (mode === "guest" ? "lv-guest-vid-cam" : "lv-hole-vid-cam")
-    : (mode === "guest" ? "lv-guest-cam" : "lv-hole-cam");
+    ? ((mode === "guest" || mode === "glv") ? "lv-guest-vid-cam" : "lv-hole-vid-cam")
+    : ((mode === "guest" || mode === "glv") ? "lv-guest-cam" : "lv-hole-cam");
   const isVid = mediaType === "video";
   const stage = ov.querySelector("#burst-stage");
   if (!stage) return;
@@ -8683,17 +8819,18 @@ function showBurstIosFallback(ov, mode, mediaType, reason) {
 }
 
 async function openBurstCamera(mode, mediaType = "photo") {
-  const m = mode === "guest" ? "guest" : "host";
+  const m = mode === "guest" ? "guest" : (mode === "glv" ? "glv" : "host");
   const mt = mediaType === "video" ? "video" : "photo";
   if (m === "guest" && (!isLiveViewer || !liveViewerUnlocked)) return;
+  if (m === "glv" && (!isGroupLiveEditor || !grpLiveUnlocked)) return;
   if (m === "host" && (!liveDraft || !liveDraft.active)) return;
   const h = m === "guest"
     ? Math.max(0, Math.min(17, Number(liveViewerHole) || 0))
-    : Math.max(0, Math.min(17, Number(liveDraft.hole) || 0));
+    : (m === "glv" ? Math.max(0, Math.min(17, Number(grpLiveHole) || 0)) : Math.max(0, Math.min(17, Number(liveDraft.hole) || 0)));
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || (mt === "video" && typeof MediaRecorder === "undefined")) {
     const fbId = mt === "video"
-      ? (m === "guest" ? "lv-guest-vid-cam" : "lv-hole-vid-cam")
-      : (m === "guest" ? "lv-guest-cam" : "lv-hole-cam");
+      ? ((m === "guest" || m === "glv") ? "lv-guest-vid-cam" : "lv-hole-vid-cam")
+      : ((m === "guest" || m === "glv") ? "lv-guest-cam" : "lv-hole-cam");
     document.getElementById(fbId)?.click();
     return;
   }
