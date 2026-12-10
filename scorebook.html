@@ -2986,8 +2986,6 @@ function viewLiveInput() {
         </div>
       ` : ""}
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn primary" data-act="live-download-card" style="flex:1 1 130px;min-height:44px;justify-content:center">💾 이미지 저장</button>
-        <button class="btn" data-act="live-share-card" style="flex:1 1 130px;min-height:44px;justify-content:center">💬 카톡 / 공유</button>
         <button class="btn" data-act="live-share-viewer" style="flex:1 1 100%;min-height:44px;justify-content:center;border-color:#dc2626;color:#b91c1c;background:#fff5f5;font-weight:700">🔴 동반자 실시간 보기 링크 초대/복사</button>
       </div>
       ${liveDraft.liveShareEnabled && currentUser && liveDraft.liveShareId ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:11.5px;color:#475569;word-break:break-all">
