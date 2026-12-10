@@ -129,6 +129,7 @@ textarea.inp{min-height:74px;resize:vertical}
   const SUPABASE_URL = "https://vozgiidslylrrhopemvv.supabase.co";
   const SUPABASE_KEY = "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY";
   const BUCKET = "round-media";
+  const GDRIVE_MEDIA_API = "https://script.google.com/macros/s/AKfycbzyLP7pzZX32I57nA2d6wL_DWxXv3vSwo2t3dcuo4lT-og-HQS29jmKUZUOBXMbeCNu/exec";
   const CATS = ["✈️ 여행", "⛳ 골프투어", "🍽️ 맛집·모임", "🎉 기념일·행사", "📌 특정상황·일상"];
 
   const urlParams = new URLSearchParams(location.search);
@@ -313,49 +314,115 @@ textarea.inp{min-height:74px;resize:vertical}
     });
   }
 
+  function extractGDriveId(urlOrObj) {
+    if (!urlOrObj) return "";
+    if (typeof urlOrObj === "object" && urlOrObj.driveId) return urlOrObj.driveId;
+    const s = typeof urlOrObj === "string" ? urlOrObj : (urlOrObj.url || "");
+    const m = /\/d\/([a-zA-Z0-9_-]{15,})|[?&]id=([a-zA-Z0-9_-]{15,})/.exec(s);
+    return m ? (m[1] || m[2] || "") : "";
+  }
+
+  async function gdrivePost(payload, onProgress) {
+    const body = JSON.stringify(payload);
+    if (typeof onProgress === "function") {
+      return await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", GDRIVE_MEDIA_API, true);
+        xhr.setRequestHeader("Content-Type", "text/plain");
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) onProgress(Math.round((ev.loaded / ev.total) * 100));
+        };
+        xhr.onload = () => {
+          try {
+            const j = JSON.parse(xhr.responseText || "{}");
+            if (xhr.status >= 200 && xhr.status < 300 && j.ok) resolve(j);
+            else reject(new Error(j.error || "구글 드라이브 업로드 실패"));
+          } catch (_) { reject(new Error("응답 해석 실패")); }
+        };
+        xhr.onerror = () => reject(new Error("네트워크 오류로 업로드하지 못했어요."));
+        xhr.ontimeout = () => reject(new Error("업로드 시간이 초과되었어요."));
+        xhr.timeout = 180000;
+        xhr.send(body);
+      });
+    }
+    const res = await fetch(GDRIVE_MEDIA_API, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) throw new Error(j.error || "구글 드라이브 업로드 실패");
+    return j;
+  }
+
+  async function uploadPhotoToCloud(dataUrl, tripId) {
+    if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) return dataUrl;
+    if (!navigator.onLine) return dataUrl;
+    try {
+      const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl);
+      if (!m) return dataUrl;
+      const mime = m[1];
+      const ext = mime.includes("png") ? "png" : (mime.includes("webp") ? "webp" : "jpg");
+      const tid = String(tripId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
+      const res = await gdrivePost({
+        action: "upload",
+        folder: `travel_${tid}`,
+        fileName: `photo_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`,
+        mimeType: mime,
+        base64: m[2]
+      });
+      if (res && res.url) return res.url;
+    } catch (e) {
+      console.warn("Travel photo gdrive fallback:", e);
+    }
+    return dataUrl;
+  }
+
   async function uploadVideoToCloud(file, tripId, onProgress) {
     if (!file) throw new Error("파일이 없습니다.");
-    if (file.size > 50 * 1024 * 1024) {
+    if (file.size > 35 * 1024 * 1024) {
       const mb = (file.size / (1024 * 1024)).toFixed(1);
-      throw new Error(`동영상이 50MB를 넘어요 (${mb}MB). 짧게 찍거나 화질을 낮춰 주세요.`);
+      throw new Error(`동영상이 35MB를 넘어요 (${mb}MB). 짧게 찍거나 화질을 낮춰 주세요.`);
     }
     const rawName = file.name || "video.mp4";
     const extMatch = /\.([a-zA-Z0-9]+)$/.exec(rawName);
     const ext = (extMatch ? extMatch[1] : "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
-    const uid = (currentUser && currentUser.id) ? currentUser.id : (liveUid || "guest");
     const tid = String(tripId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
-    const path = `travel-media/${uid}/${tid}/${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`;
-    const url = `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`;
-    await new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", url, true);
-      xhr.setRequestHeader("apikey", SUPABASE_KEY);
-      xhr.setRequestHeader("Authorization", "Bearer " + SUPABASE_KEY);
-      xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
-      xhr.setRequestHeader("x-upsert", "true");
-      xhr.upload.onprogress = (ev) => {
-        if (typeof onProgress === "function" && ev.lengthComputable && ev.total > 0) {
-          onProgress(Math.round((ev.loaded / ev.total) * 100));
-        }
+    const b64 = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const s = String(fr.result || "");
+        const idx = s.indexOf("base64,");
+        resolve(idx >= 0 ? s.slice(idx + 7) : "");
       };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) resolve();
-        else reject(new Error("업로드 실패 (" + xhr.status + ")"));
-      };
-      xhr.onerror = () => reject(new Error("네트워크 오류로 업로드하지 못했어요."));
-      xhr.ontimeout = () => reject(new Error("업로드 시간이 초과되었어요."));
-      xhr.timeout = 120000;
-      xhr.send(file);
+      fr.onerror = () => reject(new Error("동영상 파일을 읽지 못했어요."));
+      fr.readAsDataURL(file);
     });
+    const res = await gdrivePost({
+      action: "upload",
+      folder: `travel_${tid}`,
+      fileName: `vid_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`,
+      mimeType: file.type || "video/mp4",
+      base64: b64
+    }, onProgress);
     return {
-      url: `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`,
-      path,
+      url: res.url,
+      previewUrl: res.previewUrl,
+      thumbUrl: res.thumbUrl,
+      driveId: res.id,
       name: rawName.slice(0, 60),
       size: file.size || 0
     };
   }
 
-  async function deleteCloudFile(path) {
+  async function deleteCloudFile(pathOrObj) {
+    if (!pathOrObj) return;
+    const driveId = extractGDriveId(pathOrObj);
+    if (driveId) {
+      try { await gdrivePost({ action: "delete", fileId: driveId }); } catch(_) {}
+      return;
+    }
+    const path = typeof pathOrObj === "string" ? pathOrObj : pathOrObj.path;
     if (!path) return;
     try {
       await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
@@ -1217,6 +1284,16 @@ textarea.inp{min-height:74px;resize:vertical}
           ${multi ? `<button class="btn" data-act="gal-next" aria-label="다음" style="position:absolute;right:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">▶</button>` : ""}
         </div>
       </div>`;
+    if (cur.type === "video") {
+      const vEl = document.getElementById("tr-modal-vid");
+      const gid = extractGDriveId(cur.src);
+      if (vEl && gid) {
+        vEl.onerror = () => {
+          const st = document.getElementById("tr-modal-stage");
+          if (st) vEl.outerHTML = `<iframe src="https://drive.google.com/file/d/${esc(gid)}/preview" allow="autoplay; fullscreen" style="width:100%;max-width:740px;height:68dvh;border:0;border-radius:10px;background:#000"></iframe>`;
+        };
+      }
+    }
     const bg = document.getElementById("tr-modal-bg");
     if (bg) {
       let sx = 0, sy = 0;
@@ -1694,7 +1771,7 @@ textarea.inp{min-height:74px;resize:vertical}
                 if (gps) { geoHint = await reverseGeocode(gps.lat, gps.lon); if (geoHint) sp._geoHint = geoHint; }
               }
               const d = await fileToDataUrl(f, 2560, 0.92);
-              if (d) { sp.photos.push(d); addedP++; }
+              if (d) { sp.photos.push(await uploadPhotoToCloud(d, liveDraft.id)); addedP++; }
             } catch(_) { failed++; }
           }
           for (const f of vidFiles) {
@@ -1741,7 +1818,7 @@ textarea.inp{min-height:74px;resize:vertical}
             try {
               if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "jpg"));
               const d = await fileToDataUrl(f, 2560, 0.92);
-              if (d) { liveGuestMedia.spots[s].photos.push(d); addedP++; }
+              if (d) { liveGuestMedia.spots[s].photos.push(await uploadPhotoToCloud(d, liveId)); addedP++; }
             } catch(_) { failed++; }
           }
           for (const f of vidFiles) {
@@ -1851,7 +1928,7 @@ textarea.inp{min-height:74px;resize:vertical}
           if (item.mode === "guest") {
             if (!isLiveViewer || !liveViewerUnlocked) continue;
             if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
-            liveGuestMedia.spots[s].photos.push(item.dataUrl);
+            liveGuestMedia.spots[s].photos.push(await uploadPhotoToCloud(item.dataUrl, liveId));
             const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
             if (ok) {
               mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
@@ -1863,7 +1940,7 @@ textarea.inp{min-height:74px;resize:vertical}
             const sp = liveDraft.spots[s];
             if (!sp) continue;
             sp.photos = sp.photos || [];
-            sp.photos.push(item.dataUrl);
+            sp.photos.push(await uploadPhotoToCloud(item.dataUrl, liveDraft.id));
             saveLiveDraft(); scheduleLivePush();
             burstCam.uploaded++;
             render();

@@ -643,6 +643,7 @@ let tab = "input";
 const LKEY = "golf-scorebook-rounds";
 /* ---------- Supabase 클라우드 데이터베이스 & 간편 로그인 ---------- */
 const SUPABASE_URL = "https://vozgiidslylrrhopemvv.supabase.co";
+const GDRIVE_MEDIA_API = "https://script.google.com/macros/s/AKfycbzyLP7pzZX32I57nA2d6wL_DWxXv3vSwo2t3dcuo4lT-og-HQS29jmKUZUOBXMbeCNu/exec";
 const SUPABASE_KEY = "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY";
 const suHeaders = {
   "apikey": SUPABASE_KEY,
@@ -1079,6 +1080,14 @@ function openMediaLightbox(clickedEl) {
     counterEl.textContent = `${idx + 1} / ${items.length}${item.label ? " · " + item.label : ""}`;
     if (item.type === "video") {
       stage.innerHTML = `<video src="${esc(item.src)}" controls autoplay playsinline style="max-width:94vw;max-height:82vh;border-radius:10px;background:#000;"></video>`;
+      const vEl = stage.querySelector("video");
+      const gm = /\/d\/([a-zA-Z0-9_-]{15,})|[?&]id=([a-zA-Z0-9_-]{15,})/.exec(item.src || "");
+      const gid = gm ? (gm[1] || gm[2] || "") : "";
+      if (vEl && gid) {
+        vEl.onerror = () => {
+          stage.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(gid)}/preview" allow="autoplay; fullscreen" style="width:94vw;max-width:740px;height:72vh;border:0;border-radius:10px;background:#000;"></iframe>`;
+        };
+      }
     } else {
       stage.innerHTML = `<img src="${esc(item.src)}" alt="${esc(item.label || "추억 사진")}" style="max-width:94vw;max-height:84vh;">`;
     }
@@ -1165,58 +1174,77 @@ function openMediaLightbox(clickedEl) {
   document.body.appendChild(lb);
   renderItem();
 }
-async function uploadVideoToCloud(file, roundId, onProgress) {
-  if (!file) throw new Error("파일이 없습니다.");
-  if (file.size > 50 * 1024 * 1024) {
-    const mb = (file.size / (1024 * 1024)).toFixed(1);
-    throw new Error(`동영상이 50MB를 넘어요 (${mb}MB). 짧게 찍거나 화질을 낮춰 주세요.`);
-  }
-  const rawName = file.name || "video.mp4";
-  const extMatch = /\.([a-zA-Z0-9]+)$/.exec(rawName);
-  const ext = (extMatch ? extMatch[1] : "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
-  const uid = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? currentUser.id : "guest";
-  const rid = String(roundId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
-  const path = `${uid}/${rid}/${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`;
-  const url = `${SUPABASE_URL}/storage/v1/object/round-media/${path}`;
+function extractGDriveId(urlOrObj) {
+  if (!urlOrObj) return "";
+  if (typeof urlOrObj === "object" && urlOrObj.driveId) return urlOrObj.driveId;
+  const s = typeof urlOrObj === "string" ? urlOrObj : (urlOrObj.url || "");
+  const m = /\/d\/([a-zA-Z0-9_-]{15,})|[?&]id=([a-zA-Z0-9_-]{15,})/.exec(s);
+  return m ? (m[1] || m[2] || "") : "";
+}
+async function gdrivePost(payload, onProgress) {
+  const body = JSON.stringify(payload);
   if (typeof onProgress === "function" && typeof XMLHttpRequest !== "undefined") {
-    await new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", url, true);
-      xhr.setRequestHeader("apikey", SUPABASE_KEY);
-      xhr.setRequestHeader("Authorization", "Bearer " + SUPABASE_KEY);
-      xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
-      xhr.setRequestHeader("x-upsert", "true");
+      xhr.open("POST", GDRIVE_MEDIA_API, true);
+      xhr.setRequestHeader("Content-Type", "text/plain");
       xhr.upload.onprogress = (ev) => {
         if (ev.lengthComputable && ev.total > 0) onProgress(Math.round((ev.loaded / ev.total) * 100));
       };
       xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) resolve();
-        else reject(new Error("업로드 실패 (" + xhr.status + ") " + (xhr.responseText || "")));
+        try {
+          const j = JSON.parse(xhr.responseText || "{}");
+          if (xhr.status >= 200 && xhr.status < 300 && j.ok) resolve(j);
+          else reject(new Error(j.error || "구글 드라이브 업로드 실패"));
+        } catch(_) { reject(new Error("응답 해석 실패")); }
       };
       xhr.onerror = () => reject(new Error("네트워크 오류로 업로드하지 못했어요."));
       xhr.ontimeout = () => reject(new Error("업로드 시간이 초과되었어요."));
-      xhr.timeout = 120000;
-      xhr.send(file);
+      xhr.timeout = 180000;
+      xhr.send(body);
     });
-  } else {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "apikey": SUPABASE_KEY,
-        "Authorization": "Bearer " + SUPABASE_KEY,
-        "Content-Type": file.type || "video/mp4",
-        "x-upsert": "true"
-      },
-      body: file
-    });
-    if (!res.ok) {
-      const msg = await res.text().catch(()=>"");
-      throw new Error("업로드 실패 (" + res.status + ") " + msg);
-    }
   }
+  const res = await fetch(GDRIVE_MEDIA_API, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.ok) throw new Error(j.error || "구글 드라이브 업로드 실패");
+  return j;
+}
+async function uploadVideoToCloud(file, roundId, onProgress) {
+  if (!file) throw new Error("파일이 없습니다.");
+  if (file.size > 35 * 1024 * 1024) {
+    const mb = (file.size / (1024 * 1024)).toFixed(1);
+    throw new Error(`동영상이 35MB를 넘어요 (${mb}MB). 짧게 찍거나 화질을 낮춰 주세요.`);
+  }
+  const rawName = file.name || "video.mp4";
+  const extMatch = /\.([a-zA-Z0-9]+)$/.exec(rawName);
+  const ext = (extMatch ? extMatch[1] : "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
+  const rid = String(roundId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
+  const b64 = await new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const s = String(fr.result || "");
+      const idx = s.indexOf("base64,");
+      resolve(idx >= 0 ? s.slice(idx + 7) : "");
+    };
+    fr.onerror = () => reject(new Error("동영상 파일을 읽지 못했어요."));
+    fr.readAsDataURL(file);
+  });
+  const res = await gdrivePost({
+    action: "upload",
+    folder: `golf_${rid}`,
+    fileName: `vid_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`,
+    mimeType: file.type || "video/mp4",
+    base64: b64
+  }, onProgress);
   return {
-    url: `${SUPABASE_URL}/storage/v1/object/public/round-media/${path}`,
-    path,
+    url: res.url,
+    previewUrl: res.previewUrl,
+    thumbUrl: res.thumbUrl,
+    driveId: res.id,
     name: rawName.slice(0, 60),
     size: file.size || 0
   };
@@ -1229,33 +1257,28 @@ async function uploadPhotoToCloud(dataUrl, roundId) {
     if (!m) return dataUrl;
     const mime = m[1];
     const ext = mime.includes("png") ? "png" : (mime.includes("webp") ? "webp" : "jpg");
-    const bin = atob(m[2]);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    const blob = new Blob([arr], { type: mime });
-    const uid = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? currentUser.id : "guest";
     const rid = String(roundId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
-    const path = `photos/${uid}/${rid}/${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
-    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/${path}`, {
-      method: "POST",
-      headers: {
-        "apikey": SUPABASE_KEY,
-        "Authorization": "Bearer " + SUPABASE_KEY,
-        "Content-Type": mime,
-        "x-upsert": "true"
-      },
-      body: blob
+    const res = await gdrivePost({
+      action: "upload",
+      folder: `golf_${rid}`,
+      fileName: `photo_${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`,
+      mimeType: mime,
+      base64: m[2]
     });
-    if (res.ok) {
-      return `${SUPABASE_URL}/storage/v1/object/public/round-media/${path}`;
-    }
+    if (res && res.url) return res.url;
   } catch (e) {
-    console.warn("Photo cloud upload fallback:", e);
+    console.warn("Photo gdrive upload fallback:", e);
   }
   return dataUrl;
 }
 async function deleteVideoFromCloud(v) {
-  if (!v || !v.path) return;
+  if (!v) return;
+  const driveId = extractGDriveId(v);
+  if (driveId) {
+    try { await gdrivePost({ action: "delete", fileId: driveId }); } catch (e) { console.warn("GDrive delete err:", e); }
+    return;
+  }
+  if (!v.path) return;
   try {
     await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/${v.path}`, {
       method: "DELETE",
