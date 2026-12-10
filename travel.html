@@ -230,14 +230,23 @@ textarea.inp{min-height:74px;resize:vertical}
 
   async function loadFamilyTrips() {
     await loadFamilyAccounts();
+    if (!currentUser || currentUser.role === "personal") {
+      familyTrips = [];
+      return;
+    }
     const approved = familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id);
-    if (currentUser && currentUser.role !== "personal" && !approved.some(a => a.id === currentUser.id)) {
+    if (!approved.some(a => a.id === currentUser.id)) {
       approved.push({ id: currentUser.id, name: currentUser.name || currentUser.username });
     }
     const results = await Promise.all(approved.map(async acc => {
       const list = await fetchJson(`travel/${acc.id}/trips.json`);
       if (!Array.isArray(list)) return [];
-      return list.filter(t => t && t.shareFamily !== false).map(t => ({
+      return list.filter(t => {
+        if (!t || t.shareFamily === false) return false;
+        if (acc.id === currentUser.id) return true;
+        if (!Array.isArray(t.sharedWith) || t.sharedWith.length === 0 || t.sharedWith.includes("all")) return true;
+        return t.sharedWith.includes(currentUser.id);
+      }).map(t => ({
         ...t,
         _ownerId: acc.id,
         _ownerName: acc.name || acc.username || "가족"
@@ -595,10 +604,21 @@ textarea.inp{min-height:74px;resize:vertical}
           <div><label class="lbl">🔐 동반자 업로드 비밀번호</label><input id="tr-pin" class="inp" value="${esc(liveDraft.livePin)}" placeholder="예: 7777 (설정 시 동반자도 업로드)"></div>
           <div><label class="lbl">전체 메모</label><input id="tr-memo" class="inp" value="${esc(liveDraft.memo)}" placeholder="기억할 포인트 한 줄"></div>
         </div>
-        ${currentUser?.role !== "personal" ? `<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:700;cursor:pointer">
-          <input id="tr-share-family" type="checkbox" ${liveDraft.shareFamily !== false ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--green)">
-          👨‍👩‍👧‍👦 승인된 우리 가족과 이 기록 공유하기
-        </label>` : `<div style="margin-top:8px;font-size:12.5px;color:var(--muted)">👤 개인 계정 모드: 내 여행·추억만 따로 보관됩니다.</div>`}
+        ${currentUser?.role !== "personal" ? (() => {
+          const others = familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id && a.id !== currentUser?.id);
+          const sw = Array.isArray(liveDraft.sharedWith) ? liveDraft.sharedWith : ["all"];
+          const isAll = sw.includes("all") || sw.length === 0;
+          return `<div style="margin-top:10px">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;cursor:pointer">
+              <input id="tr-share-family" type="checkbox" ${liveDraft.shareFamily !== false ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--green)">
+              👨‍👩‍👧‍👦 가족과 이 기록 공유하기
+            </label>
+            ${liveDraft.shareFamily !== false && others.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-left:2px">
+              <button type="button" class="btn small ${isAll?"primary":""}" data-act="toggle-share-target" data-uid="all">전체 가족</button>
+              ${others.map(o => `<button type="button" class="btn small ${!isAll && sw.includes(o.id)?"primary":""}" data-act="toggle-share-target" data-uid="${esc(o.id)}">${esc(o.name || o.username)}</button>`).join("")}
+            </div>` : ""}
+          </div>`;
+        })() : `<div style="margin-top:8px;font-size:12.5px;color:var(--muted)">👤 개인 계정 모드: 내 여행·추억만 따로 보관됩니다.</div>`}
       </div>
 
       <div class="card">
@@ -927,6 +947,7 @@ textarea.inp{min-height:74px;resize:vertical}
       app.innerHTML = renderLogin();
       return;
     }
+    if (currentUser.role === "personal" && (tab === "family" || tab === "admin")) tab = "live";
     ensureMediaInputs();
     const pendingCnt = familyAccounts.filter(a => a.status === "pending").length;
     app.innerHTML = `
@@ -1352,6 +1373,19 @@ textarea.inp{min-height:74px;resize:vertical}
       const link = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(uid)}&live_id=${encodeURIComponent(sid)}`;
       copyOrShare(link, found.title || "여행·추억 기록");
       uploadJson(`travel-live/${uid}/${sid}.json`, { ...found, _saved: true });
+      return;
+    }
+    if (a === "toggle-share-target" && liveDraft) {
+      const uid = t.dataset.uid;
+      if (uid === "all") {
+        liveDraft.sharedWith = ["all"];
+      } else {
+        let sw = Array.isArray(liveDraft.sharedWith) ? liveDraft.sharedWith.filter(x => x !== "all") : [];
+        if (sw.includes(uid)) sw = sw.filter(x => x !== uid);
+        else sw.push(uid);
+        liveDraft.sharedWith = sw.length ? sw : ["all"];
+      }
+      saveLiveDraft(); scheduleLivePush(); render();
       return;
     }
     if (a === "start-live") { liveDraft = defaultDraft(); saveLiveDraft(); scheduleLivePush(); render(); return; }
@@ -2129,13 +2163,19 @@ textarea.inp{min-height:74px;resize:vertical}
       render();
       if (currentUser) {
         try {
-          await Promise.all([loadTrips(), loadFamilyTrips()]);
+          await loadFamilyAccounts();
           if (currentUser.username !== "jongbaejung") {
             const acc = familyAccounts.find(x => x.id === currentUser.id || x.username === currentUser.username);
             if (!acc || acc.status !== "approved") {
               currentUser = null;
               try { localStorage.removeItem("jjb_travel_user"); } catch(_) {}
+            } else {
+              currentUser = { id: acc.id, username: acc.username, name: acc.name, role: acc.role || "member" };
+              try { localStorage.setItem("jjb_travel_user", JSON.stringify(currentUser)); } catch(_) {}
             }
+          }
+          if (currentUser) {
+            await Promise.all([loadTrips(), loadFamilyTrips()]);
           }
         } catch(_) {}
         render();
