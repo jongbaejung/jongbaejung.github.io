@@ -2668,7 +2668,7 @@ function startLiveRound() {
     ladyMeters: Array(18).fill(""),
     players: [me],
     scores: { [me]: Array(18).fill("") },
-    holePhotos: {}, holeVideos: {}, holeMemos: {},
+    holePhotos: {}, holeVideos: {}, holeMemos: {}, holePenalties: {},
     showSetup: true,
     showTable: false
   };
@@ -2799,13 +2799,23 @@ function viewLiveInput() {
       : "입력 전";
     const curCls = has ? liveScoreCls(numVal) : "";
 
+    const curPen = (liveDraft.holePenalties && liveDraft.holePenalties[h] && liveDraft.holePenalties[h][n]) || { ob: 0, hz: 0 };
+    const obCnt = Number(curPen.ob || 0);
+    const hzCnt = Number(curPen.hz || 0);
+
     return `<div class="live-player">
-      <div class="live-player-head">
-        <div>
+      <div class="live-player-head" style="flex-wrap:wrap;gap:4px">
+        <div style="min-width:0;flex:1 1 auto">
           <span class="live-pname">${esc(n)}</span>
-          <span class="live-pstat" style="margin-left:8px">${sumStr}</span>
+          <span class="live-pstat" style="margin-left:6px">${sumStr}</span>
+          ${(obCnt || hzCnt) ? `<span style="display:inline-flex;gap:4px;margin-left:6px;vertical-align:middle">${obCnt?`<button type="button" data-act="live-unpen" data-kind="ob" data-n="${esc(n)}" style="padding:1px 6px;border-radius:999px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-size:11px;font-weight:800;cursor:pointer" title="OB 1회 취소">OB ${obCnt} ✕</button>`:""}${hzCnt?`<button type="button" data-act="live-unpen" data-kind="hz" data-n="${esc(n)}" style="padding:1px 6px;border-radius:999px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:800;cursor:pointer" title="해저드 1회 취소">해저드 ${hzCnt} ✕</button>`:""}</span>` : ""}
         </div>
-        <div class="live-pcur ${curCls}">${liveScoreLabel(curVal, curPar)}</div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+          <div class="live-pcur ${curCls}">${liveScoreLabel(curVal, curPar)}</div>
+          <button type="button" data-act="live-hit" data-n="${esc(n)}" style="min-height:32px;padding:0 8px;border-radius:7px;border:1.5px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:var(--num)" title="한 타 추가">+1타</button>
+          <button type="button" data-act="live-ob" data-n="${esc(n)}" style="min-height:32px;padding:0 7px;border-radius:7px;border:1.5px solid #fca5a5;background:${obCnt?"#dc2626":"#fef2f2"};color:${obCnt?"#fff":"#b91c1c"};font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap" title="OB (+1벌타)">OB${obCnt?` ${obCnt}`:""}</button>
+          <button type="button" data-act="live-hz" data-n="${esc(n)}" style="min-height:32px;padding:0 7px;border-radius:7px;border:1.5px solid #93c5fd;background:${hzCnt?"#2563eb":"#eff6ff"};color:${hzCnt?"#fff":"#1d4ed8"};font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap" title="해저드 (+1벌타)">해저드${hzCnt?` ${hzCnt}`:""}</button>
+        </div>
       </div>
       <div class="live-btns">
         <button class="live-sbtn${has && numVal <= -2 ? " on egl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="-1"><b>−</b><small>${has && numVal <= -2 ? numVal : "감소"}</small></button>
@@ -4279,7 +4289,7 @@ function liveDraftAsRound(){
   return {
     date: liveDraft.date || nowKst().slice(0, 10),
     teeTime: liveDraft.teeTime || "",
-    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", livePin: String(liveDraft.livePin || "").trim(), holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {}, holeMemos: (liveDraft.holeMemos && typeof liveDraft.holeMemos === "object") ? liveDraft.holeMemos : {},
+    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", livePin: String(liveDraft.livePin || "").trim(), holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {}, holeMemos: (liveDraft.holeMemos && typeof liveDraft.holeMemos === "object") ? liveDraft.holeMemos : {}, holePenalties: (liveDraft.holePenalties && typeof liveDraft.holePenalties === "object") ? liveDraft.holePenalties : {},
     par,
     whiteMeters: Array.isArray(liveDraft.whiteMeters) && liveDraft.whiteMeters.length === 18 ? liveDraft.whiteMeters : Array(18).fill(""),
     ladyMeters: Array.isArray(liveDraft.ladyMeters) && liveDraft.ladyMeters.length === 18 ? liveDraft.ladyMeters : Array(18).fill(""),
@@ -4712,9 +4722,22 @@ function shareOut(text){
   document.body.appendChild(box); copy();
 }
 function renderHoleMemosCard(r){
-  const hmEntries = (r && r.holeMemos && typeof r.holeMemos === "object")
-    ? Object.keys(r.holeMemos).sort((a,b)=>Number(a)-Number(b)).map(k => ({ k, h: Number(k)+1, text: String(r.holeMemos[k] || "").trim() })).filter(x => x.text)
-    : [];
+  const memoMap = (r && r.holeMemos && typeof r.holeMemos === "object") ? r.holeMemos : {};
+  const penMap = (r && r.holePenalties && typeof r.holePenalties === "object") ? r.holePenalties : {};
+  const keys = Array.from(new Set([...Object.keys(memoMap), ...Object.keys(penMap)])).sort((a,b)=>Number(a)-Number(b));
+  const hmEntries = keys.map(k => {
+    const txt = String(memoMap[k] || "").trim();
+    const pObj = penMap[k] && typeof penMap[k] === "object" ? penMap[k] : {};
+    const pParts = Object.keys(pObj).map(nm => {
+      const ob = Number(pObj[nm]?.ob || 0), hz = Number(pObj[nm]?.hz || 0);
+      const tags = [];
+      if(ob) tags.push(`OB ${ob}`);
+      if(hz) tags.push(`해저드 ${hz}`);
+      return tags.length ? `${nm} ${tags.join("·")}` : "";
+    }).filter(Boolean);
+    const combined = [pParts.length ? `[${pParts.join(" / ")}]` : "", txt].filter(Boolean).join(" ");
+    return { k, h: Number(k)+1, text: combined };
+  }).filter(x => x.text);
   if(!hmEntries.length) return "";
   return `<div style="margin-top:12px;padding:12px;border-radius:10px;background:#fefce8;border:1px solid #fde047;display:flex;flex-direction:column;gap:5px"><span class="label" style="color:#854d0e;margin:0">📝 메모</span>${hmEntries.map(m=>`<div style="font-size:13.5px;line-height:1.5;color:#1e293b;white-space:pre-wrap;word-break:break-word"><b>${m.h}홀:</b> ${esc(m.text)}</div>`).join("")}</div>`;
 }
@@ -6405,7 +6428,7 @@ document.addEventListener("click", async e=>{
       ladyMeters: Array.isArray(r.ladyMeters) && r.ladyMeters.length === 18 ? r.ladyMeters.slice() : Array(18).fill(""),
       players,
       scores,
-      holePhotos: (r.holePhotos && typeof r.holePhotos === "object") ? JSON.parse(JSON.stringify(r.holePhotos)) : {}, holeVideos: (r.holeVideos && typeof r.holeVideos === "object") ? JSON.parse(JSON.stringify(r.holeVideos)) : {}, holeMemos: (r.holeMemos && typeof r.holeMemos === "object") ? JSON.parse(JSON.stringify(r.holeMemos)) : {},
+      holePhotos: (r.holePhotos && typeof r.holePhotos === "object") ? JSON.parse(JSON.stringify(r.holePhotos)) : {}, holeVideos: (r.holeVideos && typeof r.holeVideos === "object") ? JSON.parse(JSON.stringify(r.holeVideos)) : {}, holeMemos: (r.holeMemos && typeof r.holeMemos === "object") ? JSON.parse(JSON.stringify(r.holeMemos)) : {}, holePenalties: (r.holePenalties && typeof r.holePenalties === "object") ? JSON.parse(JSON.stringify(r.holePenalties)) : {},
       hole: 0,
       showSetup: false,
       showTable: false
@@ -6563,6 +6586,45 @@ document.addEventListener("click", async e=>{
     const cur = liveDraft.scores?.[n]?.[h];
     const base = (cur === "" || cur === undefined || cur === null || isNaN(cur)) ? 0 : Number(cur);
     setLiveScore(n, h, base + d);
+    return;
+  }
+  if(a==="live-hit"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    const curPar = (liveDraft.par && liveDraft.par[h]) ? Number(liveDraft.par[h]) : 4;
+    const n = t.dataset.n;
+    const cur = liveDraft.scores?.[n]?.[h];
+    const nextVal = (cur === "" || cur === undefined || cur === null || isNaN(cur)) ? (1 - curPar) : (Number(cur) + 1);
+    setLiveScore(n, h, nextVal);
+    return;
+  }
+  if(a==="live-ob" || a==="live-hz"){
+    const kind = a === "live-ob" ? "ob" : "hz";
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    const curPar = (liveDraft.par && liveDraft.par[h]) ? Number(liveDraft.par[h]) : 4;
+    const n = t.dataset.n;
+    if(!liveDraft.holePenalties || typeof liveDraft.holePenalties !== "object") liveDraft.holePenalties = {};
+    if(!liveDraft.holePenalties[h] || typeof liveDraft.holePenalties[h] !== "object") liveDraft.holePenalties[h] = {};
+    if(!liveDraft.holePenalties[h][n] || typeof liveDraft.holePenalties[h][n] !== "object") liveDraft.holePenalties[h][n] = { ob: 0, hz: 0 };
+    liveDraft.holePenalties[h][n][kind] = Number(liveDraft.holePenalties[h][n][kind] || 0) + 1;
+    const cur = liveDraft.scores?.[n]?.[h];
+    const nextVal = (cur === "" || cur === undefined || cur === null || isNaN(cur)) ? (1 - curPar) : (Number(cur) + 1);
+    setLiveScore(n, h, nextVal);
+    return;
+  }
+  if(a==="live-unpen"){
+    const kind = t.dataset.kind === "hz" ? "hz" : "ob";
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    const n = t.dataset.n;
+    const pObj = liveDraft.holePenalties?.[h]?.[n];
+    if(pObj && Number(pObj[kind] || 0) > 0){
+      pObj[kind] = Number(pObj[kind]) - 1;
+      const cur = liveDraft.scores?.[n]?.[h];
+      if(cur !== "" && cur !== undefined && cur !== null && !isNaN(cur)){
+        setLiveScore(n, h, Number(cur) - 1);
+      } else {
+        saveLiveDraft(); render();
+      }
+    }
     return;
   }
   if(a==="live-download-card"){
@@ -6771,6 +6833,7 @@ document.addEventListener("click", async e=>{
         if(txt) holeMemos[k] = txt;
       }
     }
+    const holePenalties = (liveDraft.holePenalties && typeof liveDraft.holePenalties === "object") ? JSON.parse(JSON.stringify(liveDraft.holePenalties)) : {};
     const r = orig ? {
       ...orig,
       date,
@@ -6783,6 +6846,7 @@ document.addEventListener("click", async e=>{
       players,
       holePhotos,
       holeMemos,
+      holePenalties,
       livePin: savedPin,
       liveShareId: savedShareId
     } : {
@@ -6795,6 +6859,7 @@ document.addEventListener("click", async e=>{
       videos: [],
       holePhotos,
       holeMemos,
+      holePenalties,
       livePin: savedPin,
       liveShareId: savedShareId,
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
