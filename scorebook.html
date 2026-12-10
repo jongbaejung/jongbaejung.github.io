@@ -464,6 +464,24 @@ const isGroupViewer = !!(shareUid && shareGroup);
 const liveUid = urlParams.get("live_uid") || "";
 const liveId = urlParams.get("live_id") || "";
 const isLiveViewer = !!(liveUid && liveId);
+const liveGid = urlParams.get("live_gid") || "";
+let liveTeamNo = Math.max(1, Number(urlParams.get("live_team") || 1));
+const isGroupLiveEditor = !!(liveUid && liveGid && !isLiveViewer);
+let grpLiveMeta = null;
+let grpLiveTeamData = null;
+let grpLiveAllTeams = {};
+let grpLiveUnlocked = false;
+let grpLiveHole = 0;
+let grpLiveTab = "input";
+let grpLiveShowPlayers = false;
+let grpLiveShowTable = false;
+let grpLiveSyncStatus = "";
+let grpLiveTimer = null;
+let grpLivePushTimer = null;
+let hostGroupLiveTeams = {};
+let hostGroupLiveBusy = false;
+let hostGroupLiveBoardOpen = false;
+let groupLiveSyncTimer = null;
 let liveViewerRound = null;
 let liveViewerTimer = null;
 let liveViewerBusy = false;
@@ -1395,10 +1413,12 @@ async function deleteRound(id){
 /* ---------- 렌더 ---------- */
 function render(){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===tab));
-  const tbEl = document.querySelector(".tabbar"); if (tbEl) tbEl.hidden = isGroupViewer || isLiveViewer;
+  const tbEl = document.querySelector(".tabbar"); if (tbEl) tbEl.hidden = isGroupViewer || isLiveViewer || isGroupLiveEditor;
   const v = $("#view");
   if (isLiveViewer) {
     v.innerHTML = viewLiveViewer();
+  } else if (isGroupLiveEditor) {
+    v.innerHTML = viewGroupLiveEditor();
   } else {
     if(tab==="input") v.innerHTML = viewInput();
     if(tab==="live") v.innerHTML = viewLiveInputTab();
@@ -1414,6 +1434,8 @@ function render(){
   if (st) {
     if (isLiveViewer) {
       st.innerHTML = `🔴 <b>실시간 스코어 관전 중</b> · 1.5초 자동 갱신`;
+    } else if (isGroupLiveEditor) {
+      st.innerHTML = `🏆 <b>${esc((grpLiveMeta && grpLiveMeta.groupName) || "단체전")} · ${liveTeamNo}조 라이브 입력</b>`;
     } else if (isGroupViewer) {
       st.innerHTML = `👀 <b>단체전 뷰어 모드</b> · 읽기 전용 · 라운드 ${rounds.length}개`;
     } else if (currentUser) {
@@ -1667,7 +1689,7 @@ let liveDraft = (() => {
   } catch(_) {}
   return { active: false };
 })();
-if (!isGroupViewer && !isLiveViewer && liveDraft && liveDraft.active) {
+if (!isGroupViewer && !isLiveViewer && !isGroupLiveEditor && liveDraft && liveDraft.active) {
   tab = "live";
 }
 
@@ -2289,6 +2311,159 @@ function scheduleLiveShareSync() {
   liveShareSyncTimer = setTimeout(() => { pushLiveShareNow(); }, 150);
 }
 
+function ensureLiveGroupId() {
+  if (!liveDraft) return "";
+  if (!liveDraft.liveGroupId) {
+    liveDraft.liveGroupId = "lgrp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+  }
+  return liveDraft.liveGroupId;
+}
+
+async function fetchGroupLiveMeta(uid, gid) {
+  if (!uid || !gid) return null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/live/${encodeURIComponent(uid)}/${encodeURIComponent(gid)}_meta.json?t=${Date.now()}`, { cache: "no-store" });
+    if (res && res.ok) return await res.json();
+  } catch(_) {}
+  return null;
+}
+
+async function fetchGroupLiveTeam(uid, gid, teamNo) {
+  if (!uid || !gid || !teamNo) return null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/live/${encodeURIComponent(uid)}/${encodeURIComponent(gid)}_team_${Number(teamNo)}.json?t=${Date.now()}`, { cache: "no-store" });
+    if (res && res.ok) return await res.json();
+  } catch(_) {}
+  return null;
+}
+
+async function pushGroupLiveTeam(uid, gid, teamNo, data) {
+  if (!uid || !gid || !teamNo || !navigator.onLine) return false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${encodeURIComponent(uid)}/${encodeURIComponent(gid)}_team_${Number(teamNo)}.json`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+      body: JSON.stringify({ ...data, teamNo: Number(teamNo), updatedAt: Date.now() })
+    });
+    return !!(res && res.ok);
+  } catch(_) { return false; }
+}
+
+async function pushGroupLiveMetaAndHost() {
+  if (!currentUser || !liveDraft || !liveDraft.active || !liveDraft.isGroup || !navigator.onLine) return false;
+  const gid = ensureLiveGroupId();
+  const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
+  const teamCount = Math.max(2, Math.min(12, Number(liveDraft.teamCount) || 2));
+  const hostTeamNo = Math.max(1, Math.min(teamCount, Number(liveDraft.hostTeamNo) || 1));
+  const meta = {
+    id: gid,
+    groupName: String(liveDraft.groupName || "").trim() || `${liveDraft.course || "라운드"} 단체전`,
+    date: liveDraft.date || nowKst().slice(0, 10),
+    teeTime: liveDraft.teeTime || "",
+    course: normCourse(liveDraft.course || "") || liveDraft.course || "실시간 단체전",
+    holeCount: hc,
+    par: Array.isArray(liveDraft.par) && liveDraft.par.length === 18 ? liveDraft.par.slice() : DEFAULT_PAR.slice(),
+    livePin: String(liveDraft.livePin || "").trim(),
+    teamCount,
+    hostTeamNo,
+    updatedAt: Date.now()
+  };
+  const hostTeamPayload = {
+    teamNo: hostTeamNo,
+    players: (liveDraft.players || []).slice(),
+    scores: JSON.parse(JSON.stringify(liveDraft.scores || {})),
+    holeMemos: JSON.parse(JSON.stringify(liveDraft.holeMemos || {})),
+    updatedAt: Date.now()
+  };
+  try {
+    const [mRes, tOk] = await Promise.all([
+      fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${encodeURIComponent(currentUser.id)}/${encodeURIComponent(gid)}_meta.json`, {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+        body: JSON.stringify(meta)
+      }),
+      pushGroupLiveTeam(currentUser.id, gid, hostTeamNo, hostTeamPayload)
+    ]);
+    return !!(mRes && mRes.ok && tOk);
+  } catch(_) { return false; }
+}
+
+function scheduleGroupLiveSync() {
+  if (!liveDraft || !liveDraft.active || !liveDraft.isGroup) return;
+  clearTimeout(groupLiveSyncTimer);
+  groupLiveSyncTimer = setTimeout(() => { pushGroupLiveMetaAndHost(); }, 250);
+}
+
+async function syncAllGroupLiveTeams(uid, gid, teamCount) {
+  if (!uid || !gid || !navigator.onLine) return {};
+  const cnt = Math.max(2, Math.min(12, Number(teamCount) || 2));
+  const arr = await Promise.all(Array.from({ length: cnt }, (_, i) => fetchGroupLiveTeam(uid, gid, i + 1)));
+  const out = {};
+  arr.forEach((d, idx) => { if (d) out[idx + 1] = d; });
+  return out;
+}
+
+function summarizeLiveTeamData(teamObj, parArr, hc) {
+  const players = Array.isArray(teamObj?.players) ? teamObj.players : [];
+  const scores = teamObj?.scores || {};
+  const par = Array.isArray(parArr) && parArr.length === 18 ? parArr : DEFAULT_PAR;
+  const rows = [];
+  let maxPlayed = 0;
+  players.forEach(n => {
+    const sc = Array.isArray(scores[n]) ? scores[n] : [];
+    let played = 0, plusSum = 0, grossSum = 0;
+    for (let i = 0; i < hc; i++) {
+      const v = sc[i];
+      if (v !== "" && v !== undefined && v !== null && !isNaN(v)) {
+        const d = Number(v);
+        played++;
+        plusSum += d;
+        grossSum += (par[i] || 4) + d;
+      }
+    }
+    if (played > maxPlayed) maxPlayed = played;
+    if (played > 0) rows.push({ name: n, played, plusSum, grossSum });
+  });
+  return { players, maxPlayed, rows };
+}
+
+function buildLiveGroupBoardHtml(meta, teamsMap) {
+  const cnt = Math.max(2, Math.min(12, Number(meta?.teamCount) || 2));
+  const hc = Number(meta?.holeCount) === 9 ? 9 : 18;
+  const par = Array.isArray(meta?.par) && meta.par.length === 18 ? meta.par : DEFAULT_PAR;
+  const entries = [];
+  for (let tNo = 1; tNo <= cnt; tNo++) {
+    const td = teamsMap[tNo];
+    if (!td) continue;
+    const sumRes = summarizeLiveTeamData(td, par, hc);
+    sumRes.rows.forEach(r => entries.push({ ...r, teamNo: tNo }));
+  }
+  entries.sort((a, b) => a.plusSum - b.plusSum || b.played - a.played || a.grossSum - b.grossSum);
+  let prev = null, rk = 0;
+  entries.forEach((e, idx) => {
+    if (e.plusSum !== prev) { rk = idx + 1; prev = e.plusSum; }
+    e.rank = rk;
+  });
+  if (!entries.length) {
+    return `<div style="padding:18px 12px;text-align:center;color:var(--muted);font-size:13.5px">아직 입력된 타수가 없어요. 스코어를 입력하면 실시간 순위가 자동으로 올라옵니다.</div>`;
+  }
+  return `<div style="display:flex;flex-direction:column;gap:4px">
+    <div style="display:grid;grid-template-columns:38px 1fr 76px 44px;gap:6px;padding:4px 8px 6px;border-bottom:2px solid var(--line);font-size:11px;font-weight:700;color:var(--muted)">
+      <div style="text-align:center">순위</div><div>이름 (조)</div><div style="text-align:right">스코어</div><div style="text-align:center">홀</div>
+    </div>
+    ${entries.map(e => {
+      const ov = e.plusSum === 0 ? "E" : (e.plusSum > 0 ? `+${e.plusSum}` : `${e.plusSum}`);
+      const rkBadge = e.rank === 1 ? "🥇" : e.rank === 2 ? "🥈" : e.rank === 3 ? "🥉" : e.rank;
+      return `<div style="display:grid;grid-template-columns:38px 1fr 76px 44px;gap:6px;align-items:center;padding:7px 8px;border-bottom:1px solid #f1f5f9;font-size:13.5px">
+        <div style="text-align:center;font-weight:800">${rkBadge}</div>
+        <div style="min-width:0"><b style="color:var(--ink)">${esc(e.name)}</b> <span style="font-size:11.5px;color:#475569;background:#f1f5f9;padding:1px 6px;border-radius:999px">${e.teamNo}조</span></div>
+        <div style="text-align:right;font-weight:800;color:${e.plusSum<0?"#dc2626":(e.plusSum===0?"#16a34a":"#1e293b")}">${ov} <small style="font-weight:500;color:var(--muted)">(${e.grossSum})</small></div>
+        <div style="text-align:center;font-size:12px;color:var(--muted)">${e.played}H</div>
+      </div>`;
+    }).join("")}
+  </div>`;
+}
+
 let liveViewerHole = 0;
 let liveViewerUnlocked = false;
 let liveGuestMedia = { holePhotos: {}, holeVideos: {} };
@@ -2655,6 +2830,273 @@ function viewLiveViewer() {
 function saveLiveDraft() {
   try { localStorage.setItem(LIVE_KEY, JSON.stringify(liveDraft)); } catch(_) {}
   scheduleLiveShareSync();
+  scheduleGroupLiveSync();
+}
+
+function startLiveGroupRound() {
+  const me = (currentUser && currentUser.name) ? currentUser.name : "정종배";
+  const autoPin = String(Math.floor(1000 + Math.random() * 9000));
+  liveDraft = {
+    active: true,
+    isGroup: true,
+    liveGroupId: "lgrp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+    groupName: "",
+    teamCount: 2,
+    hostTeamNo: 1,
+    livePin: autoPin,
+    showGroupPanel: true,
+    hole: 0,
+    holeCount: 18,
+    date: nowKst().slice(0, 10),
+    teeTime: nowTee(),
+    course: "",
+    courseNames: "",
+    greenFee: "",
+    par: DEFAULT_PAR.slice(),
+    whiteMeters: Array(18).fill(""),
+    ladyMeters: Array(18).fill(""),
+    players: [me],
+    scores: { [me]: Array(18).fill("") },
+    holePhotos: {}, holeVideos: {}, holeMemos: {}, holePenalties: {}, holeShots: {},
+    showSetup: true,
+    showTable: false
+  };
+  hostGroupLiveTeams = {};
+  saveLiveDraft();
+  render();
+}
+
+function glvStorageKey() {
+  return `jjb_glive_${liveGid}_t${liveTeamNo}`;
+}
+function saveGrpLiveLocal() {
+  if (!grpLiveTeamData) return;
+  try { localStorage.setItem(glvStorageKey(), JSON.stringify(grpLiveTeamData)); } catch(_) {}
+}
+function scheduleGrpLivePush() {
+  if (!isGroupLiveEditor || !grpLiveUnlocked || !grpLiveTeamData) return;
+  grpLiveSyncStatus = "저장 중...";
+  const stEl = document.getElementById("glv-sync-badge");
+  if (stEl) stEl.textContent = grpLiveSyncStatus;
+  clearTimeout(grpLivePushTimer);
+  grpLivePushTimer = setTimeout(async () => {
+    const ok = await pushGroupLiveTeam(liveUid, liveGid, liveTeamNo, grpLiveTeamData);
+    grpLiveSyncStatus = ok ? "☁️ 저장됨" : "⚠️ 오프라인 보관";
+    const el = document.getElementById("glv-sync-badge");
+    if (el) el.textContent = grpLiveSyncStatus;
+  }, 250);
+}
+async function loadGroupLiveEditor(force = false) {
+  if (!isGroupLiveEditor) return;
+  const meta = await fetchGroupLiveMeta(liveUid, liveGid);
+  if (meta) {
+    grpLiveMeta = meta;
+    const actualPin = String(meta.livePin || "").trim();
+    let savedPin = "";
+    try { savedPin = localStorage.getItem("jjb_glive_pin_" + liveGid) || ""; } catch(_) {}
+    if (actualPin && savedPin === actualPin) grpLiveUnlocked = true;
+    const teamCount = Math.max(2, Math.min(12, Number(meta.teamCount) || 2));
+    if (liveTeamNo > teamCount) liveTeamNo = 1;
+    if (!grpLiveTeamData || force) {
+      let localTd = null;
+      try { const raw = localStorage.getItem(glvStorageKey()); if (raw) localTd = JSON.parse(raw); } catch(_) {}
+      const cloudTd = await fetchGroupLiveTeam(liveUid, liveGid, liveTeamNo);
+      if (cloudTd && (!localTd || (cloudTd.updatedAt || 0) >= (localTd.updatedAt || 0))) {
+        grpLiveTeamData = cloudTd;
+      } else if (localTd) {
+        grpLiveTeamData = localTd;
+      } else {
+        grpLiveTeamData = { teamNo: liveTeamNo, players: [], scores: {}, holeMemos: {}, updatedAt: 0 };
+      }
+      saveGrpLiveLocal();
+    }
+    if (grpLiveUnlocked && (grpLiveTab === "board" || force)) {
+      grpLiveAllTeams = await syncAllGroupLiveTeams(liveUid, liveGid, teamCount);
+    }
+  }
+  render();
+}
+function glvPlayerSummary(n) {
+  const hc = Number(grpLiveMeta?.holeCount) === 9 ? 9 : 18;
+  const par = Array.isArray(grpLiveMeta?.par) && grpLiveMeta.par.length === 18 ? grpLiveMeta.par : DEFAULT_PAR;
+  const sc = grpLiveTeamData?.scores?.[n] || [];
+  let played = 0, plusSum = 0, grossSum = 0;
+  for (let i = 0; i < hc; i++) {
+    const v = sc[i];
+    if (v !== "" && v !== undefined && v !== null && !isNaN(v)) {
+      const d = Number(v);
+      played++;
+      plusSum += d;
+      grossSum += (par[i] || 4) + d;
+    }
+  }
+  return { played, plusSum, grossSum };
+}
+function viewGroupLiveEditor() {
+  if (!grpLiveMeta) {
+    return `<div class="card" style="text-align:center;padding:36px 20px">
+      <div style="font-size:40px;margin-bottom:10px">⛳</div>
+      <h2 style="margin:0 0 8px 0">단체전 라이브 불러오는 중…</h2>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 18px 0">호스트가 단체전을 시작했는지 확인하고 있어요.<br>잠시 후에도 안 뜨면 아래 새로고침을 눌러 주세요.</p>
+      <button class="btn primary" data-act="glv-refresh-board" style="min-height:44px;padding:0 20px">🔄 새로고침</button>
+    </div>`;
+  }
+  const teamCount = Math.max(2, Math.min(12, Number(grpLiveMeta.teamCount) || 2));
+  const hc = Number(grpLiveMeta.holeCount) === 9 ? 9 : 18;
+  const teamOpts = Array.from({ length: teamCount }, (_, i) => `<option value="${i+1}" ${i+1===liveTeamNo?"selected":""}>${i+1}조</option>`).join("");
+  if (!grpLiveUnlocked) {
+    return `<div class="card" style="padding:24px 18px;border:2px solid var(--green)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+        <span style="background:#166534;color:#fff;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800">🏆 단체전 라이브 입력</span>
+        <select id="glv-team-sel" data-act="glv-team-change" style="min-height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;font-weight:700">${teamOpts}</select>
+      </div>
+      <h2 style="margin:0 0 4px;font-size:20px">${esc(grpLiveMeta.groupName || "단체전")} · ${liveTeamNo}조</h2>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:16px">${esc(grpLiveMeta.date || "")} · ${esc(grpLiveMeta.course || "")} · ${hc}홀</div>
+      <div style="padding:14px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1">
+        <label class="label" for="glv-pin" style="margin-bottom:6px">🔐 호스트가 알려준 비밀번호 입력</label>
+        <div style="display:flex;gap:8px">
+          <input id="glv-pin" type="text" inputmode="numeric" placeholder="비밀번호 입력" style="flex:1;min-height:44px;padding:0 12px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:16px">
+          <button class="btn primary" data-act="glv-unlock" style="min-height:44px;padding:0 18px;font-weight:800">확인</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  const par = Array.isArray(grpLiveMeta.par) && grpLiveMeta.par.length === 18 ? grpLiveMeta.par : DEFAULT_PAR;
+  const h = Math.max(0, Math.min(hc - 1, Number(grpLiveHole) || 0));
+  const curPar = par[h] || 4;
+  const td = grpLiveTeamData || { teamNo: liveTeamNo, players: [], scores: {}, holeMemos: {} };
+  const players = Array.isArray(td.players) ? td.players : [];
+  const meName = players[0] || "";
+
+  const headerCard = `<div class="card" style="padding:12px 14px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="background:#166534;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">🏆 ${liveTeamNo}조</span>
+          <b style="font-size:16px">${esc(grpLiveMeta.groupName || "단체전")}</b>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px">${esc(grpLiveMeta.course || "")} · ${hc}홀 · <span id="glv-sync-badge" style="font-weight:700;color:#166534">${esc(grpLiveSyncStatus || "☁️ 연결됨")}</span></div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <select id="glv-team-sel" style="min-height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700">${teamOpts}</select>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
+      <button class="btn small${grpLiveTab==="input"?" primary":""}" data-act="glv-tab" data-tab="input" style="min-height:38px;justify-content:center;font-weight:800">✏️ ${liveTeamNo}조 스코어 입력</button>
+      <button class="btn small${grpLiveTab==="board"?" primary":""}" data-act="glv-tab" data-tab="board" style="min-height:38px;justify-content:center;font-weight:800">🏆 전체 조 실시간 순위</button>
+    </div>
+  </div>`;
+
+  if (grpLiveTab === "board") {
+    const merged = { ...grpLiveAllTeams, [liveTeamNo]: td };
+    return headerCard + `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2 style="margin:0;font-size:17px">🏆 전체 ${teamCount}팀 실시간 순위</h2>
+        <button class="btn small" data-act="glv-refresh-board">🔄 새로고침</button>
+      </div>
+      ${buildLiveGroupBoardHtml(grpLiveMeta, merged)}
+    </div>`;
+  }
+
+  const holeBtn = (i) => {
+    const myV = meName && td.scores?.[meName]?.[i];
+    const has = myV !== "" && myV !== undefined && myV !== null && !isNaN(myV);
+    const ovStr = has ? (Number(myV) === 0 ? "E" : (Number(myV) > 0 ? `+${Number(myV)}` : `${Number(myV)}`)) : "·";
+    return `<button class="live-hbtn${i===h?" cur":""}${has?" done":""}" data-act="glv-hole" data-h="${i}"><small>${i+1}H</small><b>${ovStr}</b></button>`;
+  };
+
+  const playerCards = players.map(n => {
+    const sc = td.scores?.[n] || [];
+    const curVal = sc[h];
+    const has = curVal !== "" && curVal !== undefined && curVal !== null && !isNaN(curVal);
+    const numVal = has ? Number(curVal) : null;
+    const sumInfo = glvPlayerSummary(n);
+    const sumStr = sumInfo.played ? `${sumInfo.played}홀 · ${sumInfo.plusSum === 0 ? "E" : (sumInfo.plusSum > 0 ? `+${sumInfo.plusSum}` : sumInfo.plusSum)} (${sumInfo.grossSum}타)` : "입력 전";
+    return `<div class="live-player">
+      <div class="live-player-head">
+        <div style="min-width:0;flex:1 1 auto">
+          <span class="live-pname">${esc(n)}</span>
+          <span class="live-pstat" style="margin-left:6px">${sumStr}</span>
+        </div>
+      </div>
+      <div class="live-btns">
+        <button class="live-sbtn${has && numVal <= -2 ? " on egl" : ""}" data-act="glv-step" data-n="${esc(n)}" data-d="-1"><b>−</b><small>${has && numVal <= -2 ? numVal : "감소"}</small></button>
+        <button class="live-sbtn${has && numVal === -1 ? " on brd" : ""}" data-act="glv-set" data-n="${esc(n)}" data-v="-1"><b>-1</b><small>버디</small></button>
+        <button class="live-sbtn par-btn${has && numVal === 0 ? " on par" : ""}" data-act="glv-set" data-n="${esc(n)}" data-v="0"><b>0</b><small>파</small></button>
+        <button class="live-sbtn${has && numVal === 1 ? " on bgy" : ""}" data-act="glv-set" data-n="${esc(n)}" data-v="1"><b>+1</b><small>보기</small></button>
+        <button class="live-sbtn${has && numVal === 2 ? " on dbl" : ""}" data-act="glv-set" data-n="${esc(n)}" data-v="2"><b>+2</b><small>더블</small></button>
+        <button class="live-sbtn${has && numVal >= 3 ? " on dbl" : ""}" data-act="glv-step" data-n="${esc(n)}" data-d="1"><b>+</b><small>${has && numVal >= 3 ? `+${numVal}` : "추가"}</small></button>
+      </div>
+    </div>`;
+  }).join("");
+
+  let tableHtml = "";
+  if (grpLiveShowTable) {
+    const H = [...Array(hc).keys()];
+    tableHtml = `<div class="sc-scroll"><table class="sc">
+      <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">OUT</th>${hc>9?`${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">IN</th>`:""}<th class="sub">합계</th></tr>
+      <tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(0,9))}</td>${hc>9?`${H.slice(9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(9))}</td>`:""}<td class="sub">${sum(par.slice(0,hc))}</td></tr>
+      ${players.map(n => {
+        const sc = td.scores?.[n] || [];
+        const info = glvPlayerSummary(n);
+        const cell = i => {
+          const v = sc[i];
+          if (v === "" || v === undefined || v === null || isNaN(v)) return `<td>·</td>`;
+          const d = Number(v);
+          return `<td class="${cls(d)}">${d===0?"0":(d>0?`+${d}`:d)}</td>`;
+        };
+        const outVals = sc.slice(0,9).filter(v=>v!==""&&!isNaN(v)).map(Number);
+        const inVals = hc>9 ? sc.slice(9,18).filter(v=>v!==""&&!isNaN(v)).map(Number) : [];
+        const outStr = outVals.length ? `${sum(outVals)>=0?"+":""}${sum(outVals)}` : "";
+        const inStr = inVals.length ? `${sum(inVals)>=0?"+":""}${sum(inVals)}` : "";
+        const totStr = info.played ? `${info.plusSum>=0?"+":""}${info.plusSum} (${info.grossSum})` : "";
+        return `<tr><td class="name">${esc(n)}</td>${H.slice(0,9).map(cell).join("")}<td class="sub">${outStr}</td>${hc>9?`${H.slice(9).map(cell).join("")}<td class="sub">${inStr}</td>`:""}<td class="sub"><b>${totStr}</b></td></tr>`;
+      }).join("")}
+    </table></div>`;
+  }
+
+  const curHoleMemo = (td.holeMemos && typeof td.holeMemos[h] === "string") ? td.holeMemos[h] : "";
+  return headerCard + `<div class="card live-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <b style="font-size:14.5px">👥 ${liveTeamNo}조 멤버 (${players.length}명)</b>
+      <button class="btn small" data-act="glv-toggle-players">${(grpLiveShowPlayers || !players.length)?"▲ 멤버 닫기":"⚙️ 멤버 추가/수정"}</button>
+    </div>
+    ${(grpLiveShowPlayers || !players.length) ? `<div style="border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)">
+      ${players.length ? `<div class="chips" style="margin-bottom:8px">${players.map((n,i)=>`<span class="chip">${esc(n)} <button class="btn small" data-act="glv-rm-player" data-i="${i}" style="padding:2px 6px">✕</button></span>`).join("")}</div>` : `<div style="font-size:13px;color:#b45309;margin-bottom:8px;font-weight:700">먼저 우리 조에 함께 치는 사람 이름을 추가해 주세요!</div>`}
+      <div class="row">
+        <div class="field" style="flex:1 1 140px"><input id="glv-player" maxlength="12" placeholder="이름 입력 (예: 홍길동)"></div>
+        <button class="btn small primary" data-act="glv-add-player" style="min-height:42px;padding:0 16px">추가</button>
+      </div>
+    </div>` : ""}
+
+    <div class="live-hero">
+      <button class="live-nav-btn" data-act="glv-hole" data-h="${h-1}" ${h<=0?"disabled":""}>◀ 이전</button>
+      <div class="live-hero-mid">
+        <div class="hnum">${h+1}번 홀</div>
+        <div class="live-par-pill" style="cursor:default">PAR ${curPar}</div>
+      </div>
+      <button class="live-nav-btn" data-act="glv-hole" data-h="${h+1}" ${h>=hc-1?"disabled":""}>다음 ▶</button>
+    </div>
+
+    <div class="live-hgrid">${Array.from({length:hc}, (_,i)=>holeBtn(i)).join("")}</div>
+
+    ${players.length ? `
+      <div style="display:flex;gap:8px;margin:2px 0">
+        <button type="button" class="btn" data-act="glv-all-par" style="flex:1;min-height:38px;border-radius:999px;justify-content:center;font-size:14px;font-weight:800;background:#dcfce7;border:1.5px solid #4ade80;color:#166534">⭕ 전원 파 (0)</button>
+        <button type="button" class="btn" data-act="glv-all-bogey" style="flex:1;min-height:38px;border-radius:999px;justify-content:center;font-size:14px;font-weight:800;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8">🟦 전원 보기 (+1)</button>
+      </div>
+      ${playerCards}
+      <div style="border:1px solid #fde047;border-radius:10px;padding:8px 10px;background:#fefce8">
+        <div style="font-size:12.5px;font-weight:800;color:#854d0e;margin-bottom:4px">📝 ${h+1}번 홀 메모</div>
+        <textarea id="glv-hole-memo" rows="2" placeholder="이 홀 메모를 남겨 보세요" style="width:100%;box-sizing:border-box;border:1px solid #fcd34d;border-radius:8px;padding:6px 8px;font-size:13px;background:#fff;color:#0f172a;font-family:inherit">${esc(curHoleMemo)}</textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-start">
+        <button class="btn small" data-act="glv-toggle-table">${grpLiveShowTable?"▲ 전체 표 접기":`📋 전체 ${hc}홀 표 보기`}</button>
+      </div>
+      ${tableHtml}
+    ` : ""}
+  </div>`;
 }
 
 function startLiveRound() {
@@ -2765,7 +3207,10 @@ function viewLiveInput() {
     return `<div class="live-launch">
       <h2>⛳ 플레이 중 바로 입력 (스마트스코어 모드)</h2>
       <p>필드에서 인터넷이 끊겨도 홀마다 큰 버튼으로 한 번에 기록하고, 연결되면 클라우드에 자동 동기화돼요.</p>
-      <button class="live-launch-btn" data-act="live-start">🏌️ 새 라운드 바로 입력 시작</button>
+      <div style="display:flex;flex-direction:column;gap:10px;max-width:340px;margin:0 auto">
+        <button class="live-launch-btn" data-act="live-start">🏌️ 새 라운드 바로 입력 시작</button>
+        <button class="live-launch-btn" data-act="live-start-group" style="background:#1e3a8a;border-color:#1e40af">🏆 단체전 여러 팀 라이브 시작</button>
+      </div>
     </div>`;
   }
 
@@ -2867,15 +3312,95 @@ function viewLiveInput() {
   const curHolePhotos = (liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : []; const curHoleVideos = (liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
   const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
 
+  let groupLiveHtml = "";
+  if (liveDraft.isGroup) {
+    const gid = ensureLiveGroupId();
+    const tCnt = Math.max(2, Math.min(12, Number(liveDraft.teamCount) || 2));
+    const hostNo = Math.max(1, Math.min(tCnt, Number(liveDraft.hostTeamNo) || 1));
+    const gPin = String(liveDraft.livePin || "").trim();
+    const hostMeta = {
+      id: gid,
+      groupName: String(liveDraft.groupName || "").trim() || `${liveDraft.course || "라운드"} 단체전`,
+      holeCount: hc,
+      par,
+      teamCount: tCnt
+    };
+    const mergedTeams = {
+      ...hostGroupLiveTeams,
+      [hostNo]: { teamNo: hostNo, players: players.slice(), scores: liveDraft.scores || {} }
+    };
+    const teamRowsHtml = Array.from({ length: tCnt }, (_, idx) => {
+      const no = idx + 1;
+      const isMine = no === hostNo;
+      const td = mergedTeams[no];
+      const info = td ? summarizeLiveTeamData(td, par, hc) : { players: [], maxPlayed: 0, rows: [] };
+      const stTxt = info.players.length
+        ? `${esc(info.players[0])}${info.players.length>1?` 외 ${info.players.length-1}명`:""} · ${info.maxPlayed}홀 입력`
+        : "아직 입력 전";
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background:${isMine?"#f0fdf4":"#fff"};border:1px solid ${isMine?"#86efac":"#e2e8f0"}">
+        <div style="min-width:0">
+          <div style="font-size:13.5px;font-weight:800;color:${isMine?"#166534":"#1e293b"}">${no}조 ${isMine?`<span style="font-size:11px;background:#16a34a;color:#fff;padding:1px 6px;border-radius:999px;margin-left:4px">내 조</span>`:""}</div>
+          <div style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${stTxt}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0">
+          ${isMine ? `<span style="font-size:11.5px;color:#166534;font-weight:700;padding:0 6px">직접 입력 중</span>` : `
+            <button type="button" class="btn small primary" data-act="live-grp-share" data-team="${no}" style="padding:5px 10px;font-size:12px;font-weight:800">💬 톡 보내기</button>
+            <button type="button" class="btn small" data-act="live-grp-copy" data-team="${no}" style="padding:5px 8px;font-size:12px">🔗 복사</button>
+          `}
+        </div>
+      </div>`;
+    }).join("");
+    const panelOpen = liveDraft.showGroupPanel !== false;
+    groupLiveHtml = `<div style="border:2px solid #1e40af;border-radius:12px;padding:10px 12px;background:#eff6ff;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="background:#1e40af;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">🏆 단체전 (${tCnt}팀)</span>
+          <b style="font-size:14px;color:#1e3a8a">${esc(hostMeta.groupName)}</b>
+        </div>
+        <div style="display:flex;gap:4px">
+          <button type="button" class="btn small" data-act="live-grp-refresh" style="padding:4px 8px;font-size:11.5px">${hostGroupLiveBusy?"⏳":"🔄 새로고침"}</button>
+          <button type="button" class="btn small" data-act="live-grp-toggle-panel" style="padding:4px 8px;font-size:11.5px">${panelOpen?"▲ 접기":"▼ 팀·링크 열기"}</button>
+        </div>
+      </div>
+      ${panelOpen ? `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <div>
+            <label class="label" for="lv-grp-name" style="margin-bottom:2px">단체전 이름</label>
+            <input id="lv-grp-name" type="text" placeholder="예: 12월 월례회" value="${esc(liveDraft.groupName || "")}" style="min-height:36px;padding:0 8px;font-size:13px;background:#fff">
+          </div>
+          <div>
+            <label class="label" for="lv-grp-pin" style="margin-bottom:2px">🔐 입력 비밀번호</label>
+            <input id="lv-grp-pin" type="text" inputmode="numeric" placeholder="예: 1234" value="${esc(gPin)}" style="min-height:36px;padding:0 8px;font-size:13px;background:#fff">
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px">
+          <div style="display:flex;align-items:center;gap:6px">
+            <b>팀 수:</b>
+            <button type="button" class="btn small" data-act="live-grp-team-delta" data-d="-1" style="padding:2px 8px">−</button>
+            <b>${tCnt}팀</b>
+            <button type="button" class="btn small" data-act="live-grp-team-delta" data-d="1" style="padding:2px 8px">+</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <b>내 조:</b>
+            <select id="lv-grp-host-team" style="min-height:30px;padding:0 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;font-weight:700;background:#fff">${Array.from({length:tCnt},(_,i)=>`<option value="${i+1}" ${i+1===hostNo?"selected":""}>${i+1}조</option>`).join("")}</select>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px">${teamRowsHtml}</div>
+        <button type="button" class="btn small" data-act="live-grp-toggle-board" style="width:100%;justify-content:center;background:#fff;border-color:#93c5fd;color:#1e40af;font-weight:800">${hostGroupLiveBoardOpen?"▲ 실시간 전체 순위 닫기":"🏆 실시간 전체 순위 보기"}</button>
+        ${hostGroupLiveBoardOpen ? `<div style="background:#fff;border-radius:10px;padding:8px;border:1px solid #bfdbfe">${buildLiveGroupBoardHtml(hostMeta, mergedTeams)}</div>` : ""}
+      ` : ""}
+    </div>`;
+  }
+
   return `<div class="card live-card">
     <div class="live-actions">
-      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? `💾 ${hc}홀 저장하기` : "💾 저장하기")}</button>
+      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (liveDraft.isGroup ? `💾 단체전 전체 팀 저장하기` : (all18Done ? `💾 ${hc}홀 저장하기` : "💾 저장하기"))}</button>
       <button class="btn" data-act="live-cancel" style="flex:0 0 110px;color:#b91c1c;border-color:#fca5a5;background:#fef2f2">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 삭제하기"}</button>
     </div>
 
     <div class="live-topbar">
       <div>
-        <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
+        <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : (liveDraft.isGroup ? "🏆" : "⛳")} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : (liveDraft.isGroup ? `${liveDraft.hostTeamNo||1}조 스코어 입력` : "플레이 중 스코어 입력")))}</h2>
         <div class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력</div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
@@ -2885,7 +3410,13 @@ function viewLiveInput() {
       </div>
     </div>
 
+    ${groupLiveHtml}
+
     ${liveDraft.showSetup ? `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px">
+      ${!liveDraft.editingId ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #cbd5e1">
+        <span style="font-size:13px;font-weight:700">🏆 단체전 여러 팀 라이브 모드</span>
+        <button type="button" class="btn small${liveDraft.isGroup?" primary":""}" data-act="live-toggle-group-mode">${liveDraft.isGroup?"켜짐 (끄기)":"켜기"}</button>
+      </div>` : ""}
       <div class="row">
         <div class="field" style="flex-basis:145px"><label class="label" for="lv-date">날짜</label><input id="lv-date" type="date" value="${esc(liveDraft.date||"")}"></div>
         <div class="field" style="flex-basis:115px"><label class="label" for="lv-tee">티업 시간</label><input id="lv-tee" type="time" step="60" value="${esc(liveDraft.teeTime||"")}"></div>
@@ -6557,6 +7088,161 @@ document.addEventListener("click", async e=>{
   }
   if(a==="save") await doSave(t);
   if(a==="live-start"){ startLiveRound(); return; }
+  if(a==="live-start-group"){ startLiveGroupRound(); return; }
+  if(a==="live-toggle-group-mode"){
+    liveDraft.isGroup = !liveDraft.isGroup;
+    if(liveDraft.isGroup){
+      ensureLiveGroupId();
+      if(!liveDraft.teamCount) liveDraft.teamCount = 2;
+      if(!liveDraft.hostTeamNo) liveDraft.hostTeamNo = 1;
+      if(!String(liveDraft.livePin || "").trim()) liveDraft.livePin = String(Math.floor(1000 + Math.random() * 9000));
+      liveDraft.showGroupPanel = true;
+    }
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="live-grp-toggle-panel"){
+    liveDraft.showGroupPanel = !(liveDraft.showGroupPanel !== false);
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="live-grp-team-delta"){
+    const d = Number(t.dataset.d) || 0;
+    const next = Math.max(2, Math.min(12, (Number(liveDraft.teamCount) || 2) + d));
+    liveDraft.teamCount = next;
+    if((Number(liveDraft.hostTeamNo) || 1) > next) liveDraft.hostTeamNo = 1;
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="live-grp-toggle-board"){
+    hostGroupLiveBoardOpen = !hostGroupLiveBoardOpen;
+    if(hostGroupLiveBoardOpen && currentUser && liveDraft.liveGroupId){
+      hostGroupLiveBusy = true; render();
+      syncAllGroupLiveTeams(currentUser.id, liveDraft.liveGroupId, liveDraft.teamCount || 2).then(res => {
+        hostGroupLiveTeams = res; hostGroupLiveBusy = false; render();
+      }).catch(()=>{ hostGroupLiveBusy = false; render(); });
+      return;
+    }
+    render(); return;
+  }
+  if(a==="live-grp-refresh"){
+    if(!currentUser || !liveDraft.liveGroupId) return;
+    hostGroupLiveBusy = true; render();
+    await pushGroupLiveMetaAndHost();
+    hostGroupLiveTeams = await syncAllGroupLiveTeams(currentUser.id, liveDraft.liveGroupId, liveDraft.teamCount || 2);
+    hostGroupLiveBusy = false; render();
+    toast("🔄 단체전 전체 조 현황을 새로고침했어요!");
+    return;
+  }
+  if(a==="live-grp-share" || a==="live-grp-copy"){
+    if(!currentUser){ authModalOpen = true; toast("로그인해야 초대 링크를 보낼 수 있어요."); render(); return; }
+    const gPin = String(liveDraft.livePin || "").trim();
+    if(!gPin){ toast("먼저 입력 비밀번호를 설정해 주세요!"); document.getElementById("lv-grp-pin")?.focus(); return; }
+    const teamNo = Math.max(1, Number(t.dataset.team) || 2);
+    const gid = ensureLiveGroupId();
+    const gName = String(liveDraft.groupName || "").trim() || `${liveDraft.course || "라운드"} 단체전`;
+    const shareUrl = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_gid=${encodeURIComponent(gid)}&live_team=${teamNo}`;
+    const shareMsg = `[${gName}] ${teamNo}조 라이브 스코어 입력 링크입니다.\n비밀번호: ${gPin}\n${shareUrl}`;
+    pushGroupLiveMetaAndHost();
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(shareMsg).catch(()=>{});
+    }
+    if(a==="live-grp-share" && navigator.share){
+      navigator.share({ title: `🏆 ${gName} · ${teamNo}조 스코어 입력`, text: `[${gName}] ${teamNo}조 라이브 스코어 입력\n비밀번호: ${gPin}`, url: shareUrl }).catch(()=>{});
+      toast(`💬 ${teamNo}조 공유 창을 열었어요! (링크·비번 복사됨)`);
+    } else {
+      toast(`🔗 ${teamNo}조 입력 링크와 비밀번호(${gPin})를 복사했어요! 카톡에 붙여넣으세요.`);
+    }
+    return;
+  }
+  if(a==="glv-unlock"){
+    const pinInput = String(document.getElementById("glv-pin")?.value || "").trim();
+    const actualPin = String(grpLiveMeta?.livePin || "").trim();
+    if(!actualPin){ toast("호스트가 아직 비밀번호를 설정하지 않았어요."); return; }
+    if(pinInput && pinInput === actualPin){
+      grpLiveUnlocked = true;
+      try { localStorage.setItem("jjb_glive_pin_" + liveGid, actualPin); } catch(_) {}
+      await loadGroupLiveEditor(true);
+      toast(`🔓 ${liveTeamNo}조 인증 완료! 스코어를 입력해 주세요.`);
+    } else {
+      toast("❌ 비밀번호가 맞지 않아요.");
+    }
+    return;
+  }
+  if(a==="glv-tab"){
+    grpLiveTab = t.dataset.tab === "board" ? "board" : "input";
+    if(grpLiveTab === "board" && grpLiveMeta){
+      grpLiveAllTeams = await syncAllGroupLiveTeams(liveUid, liveGid, grpLiveMeta.teamCount || 2);
+    }
+    render(); return;
+  }
+  if(a==="glv-refresh-board"){
+    await loadGroupLiveEditor(true);
+    toast("🔄 최신 정보를 불러왔어요!");
+    return;
+  }
+  if(a==="glv-toggle-players"){ grpLiveShowPlayers = !grpLiveShowPlayers; render(); return; }
+  if(a==="glv-toggle-table"){ grpLiveShowTable = !grpLiveShowTable; render(); return; }
+  if(a==="glv-add-player"){
+    const inp = document.getElementById("glv-player");
+    const n = String(inp?.value || "").trim().slice(0, 12);
+    if(!n || !grpLiveTeamData) return;
+    if(!Array.isArray(grpLiveTeamData.players)) grpLiveTeamData.players = [];
+    if(grpLiveTeamData.players.includes(n)){ toast("이미 추가된 이름이에요"); return; }
+    if(grpLiveTeamData.players.length >= 8){ toast("최대 8명까지 넣을 수 있어요"); return; }
+    grpLiveTeamData.players.push(n);
+    if(!grpLiveTeamData.scores) grpLiveTeamData.scores = {};
+    grpLiveTeamData.scores[n] = Array(18).fill("");
+    grpLiveTeamData.updatedAt = Date.now();
+    saveGrpLiveLocal(); scheduleGrpLivePush(); render();
+    return;
+  }
+  if(a==="glv-rm-player"){
+    if(!grpLiveTeamData || !Array.isArray(grpLiveTeamData.players)) return;
+    const idx = Number(t.dataset.i);
+    const removed = grpLiveTeamData.players.splice(idx, 1)[0];
+    if(removed && grpLiveTeamData.scores) delete grpLiveTeamData.scores[removed];
+    grpLiveTeamData.updatedAt = Date.now();
+    saveGrpLiveLocal(); scheduleGrpLivePush(); render();
+    return;
+  }
+  if(a==="glv-hole"){
+    const hc = Number(grpLiveMeta?.holeCount) === 9 ? 9 : 18;
+    const nh = Number(t.dataset.h);
+    if(nh >= 0 && nh < hc){ grpLiveHole = nh; render(); }
+    return;
+  }
+  if(a==="glv-all-par" || a==="glv-all-bogey"){
+    if(!grpLiveTeamData) return;
+    const val = a === "glv-all-par" ? "0" : "1";
+    const hc = Number(grpLiveMeta?.holeCount) === 9 ? 9 : 18;
+    const h = Math.max(0, Math.min(hc - 1, Number(grpLiveHole) || 0));
+    (grpLiveTeamData.players || []).forEach(n => {
+      if(!grpLiveTeamData.scores) grpLiveTeamData.scores = {};
+      if(!Array.isArray(grpLiveTeamData.scores[n])) grpLiveTeamData.scores[n] = Array(18).fill("");
+      grpLiveTeamData.scores[n][h] = val;
+    });
+    grpLiveTeamData.updatedAt = Date.now();
+    saveGrpLiveLocal(); scheduleGrpLivePush(); render();
+    return;
+  }
+  if(a==="glv-set" || a==="glv-step"){
+    if(!grpLiveTeamData) return;
+    const hc = Number(grpLiveMeta?.holeCount) === 9 ? 9 : 18;
+    const h = Math.max(0, Math.min(hc - 1, Number(grpLiveHole) || 0));
+    const n = t.dataset.n;
+    if(!grpLiveTeamData.scores) grpLiveTeamData.scores = {};
+    if(!Array.isArray(grpLiveTeamData.scores[n])) grpLiveTeamData.scores[n] = Array(18).fill("");
+    let nextVal = 0;
+    if(a === "glv-set"){
+      nextVal = Number(t.dataset.v);
+    } else {
+      const cur = grpLiveTeamData.scores[n][h];
+      const base = (cur === "" || cur === undefined || cur === null || isNaN(cur)) ? 0 : Number(cur);
+      nextVal = Math.max(-3, Math.min(10, base + Number(t.dataset.d)));
+    }
+    grpLiveTeamData.scores[n][h] = String(nextVal);
+    grpLiveTeamData.updatedAt = Date.now();
+    saveGrpLiveLocal(); scheduleGrpLivePush(); render();
+    return;
+  }
   if(a==="live-hole-count"){
     const hc = Number(t.dataset.hc) === 9 ? 9 : 18;
     liveDraft.holeCount = hc;
@@ -6942,9 +7628,72 @@ document.addEventListener("click", async e=>{
       players,
       createdAt: Date.now()
     };
+    const wasGroup = !!liveDraft.isGroup;
+    const groupGid = wasGroup ? ensureLiveGroupId() : "";
+    const groupTitle = wasGroup ? (String(liveDraft.groupName || "").trim() || `${normCourse(course) || course} 단체전`) : "";
+    const groupHostNo = wasGroup ? Math.max(1, Number(liveDraft.hostTeamNo) || 1) : 1;
+    const groupTeamCount = wasGroup ? Math.max(2, Math.min(12, Number(liveDraft.teamCount) || 2)) : 1;
+    if(wasGroup && !orig){
+      r.id = `lgrp_${groupGid}_t${groupHostNo}`;
+      r.groupName = groupTitle;
+      r.groupNo = `${groupHostNo}조`;
+    }
     r.story = generateSmartStory(r, rounds);
     t.disabled = true;
     await saveRound(r);
+    let extraSaved = 0;
+    if(wasGroup && currentUser && groupGid && navigator.onLine){
+      const allTeams = await syncAllGroupLiveTeams(currentUser.id, groupGid, groupTeamCount);
+      for(let no = 1; no <= groupTeamCount; no++){
+        if(no === groupHostNo) continue;
+        const td = allTeams[no];
+        if(!td || !Array.isArray(td.players) || !td.players.length) continue;
+        const tPlayers = td.players.map(nm => {
+          const sc = td.scores?.[nm] || [];
+          const holes = [];
+          for(let i = 0; i < hc; i++){
+            const v = sc[i];
+            if(v === "" || v === undefined || v === null || isNaN(v)) holes.push(0);
+            else holes.push(Math.max(1, (par[i] || 4) + Number(v)));
+          }
+          return { name: nm, holes, total: sum(holes) };
+        });
+        const hasAnyScore = tPlayers.some(p => p.total > 0);
+        if(!hasAnyScore) continue;
+        const tMemos = {};
+        if(td.holeMemos && typeof td.holeMemos === "object"){
+          for(const k of Object.keys(td.holeMemos)){
+            const txt = String(td.holeMemos[k] || "").trim();
+            if(txt) tMemos[k] = txt;
+          }
+        }
+        const tr = {
+          id: `lgrp_${groupGid}_t${no}`,
+          holeCount: hc,
+          date,
+          teeTime: liveDraft.teeTime || null,
+          course: normCourse(course),
+          courses: [],
+          photos: [],
+          videos: [],
+          holePhotos: {},
+          holeVideos: {},
+          holeMemos: tMemos,
+          holePenalties: {},
+          groupName: groupTitle,
+          groupNo: `${no}조`,
+          greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
+          par,
+          whiteMeters,
+          ladyMeters,
+          players: tPlayers,
+          createdAt: Date.now() + no
+        };
+        tr.story = generateSmartStory(tr, rounds);
+        await saveRound(tr);
+        extraSaved++;
+      }
+    }
     const wasEdit = !!orig;
     const oldSid = liveDraft?.liveShareId;
     const oldPin = String(liveDraft?.livePin || "").trim();
@@ -6957,19 +7706,44 @@ document.addEventListener("click", async e=>{
         body: JSON.stringify({ ...r, id: oldSid, _savedRound: true, livePin: oldPin })
       }).catch(()=>{});
     }
-    tab = "rounds";
+    tab = wasGroup ? "group" : "rounds";
+    if(wasGroup) grpSelectedKey = "custom:" + groupTitle;
     if(wasEdit) openRound = r.id;
     render();
-    if(navigator.onLine) toast(wasEdit ? "수정 내용을 저장했어요!" : "라운드를 저장했어요!");
+    if(navigator.onLine) toast(wasGroup ? `🏆 단체전 ${1 + extraSaved}개 팀을 모두 저장했어요!` : (wasEdit ? "수정 내용을 저장했어요!" : "라운드를 저장했어요!"));
+    return;
+  }
+});
+document.addEventListener("change", async e => {
+  if(e.target.id === "lv-grp-host-team" && liveDraft && liveDraft.active){
+    liveDraft.hostTeamNo = Math.max(1, Number(e.target.value) || 1);
+    saveLiveDraft(); render(); return;
+  }
+  if(e.target.id === "glv-team-sel" && isGroupLiveEditor){
+    liveTeamNo = Math.max(1, Number(e.target.value) || 1);
+    grpLiveTeamData = null;
+    await loadGroupLiveEditor(true);
     return;
   }
 });
 document.addEventListener("input", e=>{
+  if(isGroupLiveEditor && grpLiveUnlocked && grpLiveTeamData && e.target.id === "glv-hole-memo"){
+    const hc = Number(grpLiveMeta?.holeCount) === 9 ? 9 : 18;
+    const h = Math.max(0, Math.min(hc - 1, Number(grpLiveHole) || 0));
+    if(!grpLiveTeamData.holeMemos || typeof grpLiveTeamData.holeMemos !== "object") grpLiveTeamData.holeMemos = {};
+    const val = String(e.target.value || "");
+    if(val.trim()) grpLiveTeamData.holeMemos[h] = val;
+    else delete grpLiveTeamData.holeMemos[h];
+    grpLiveTeamData.updatedAt = Date.now();
+    saveGrpLiveLocal(); scheduleGrpLivePush();
+    return;
+  }
   if(!liveDraft || !liveDraft.active) return;
   if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); }
-  if(e.target.id==="lv-live-pin"){ liveDraft.livePin = String(e.target.value || "").trim(); saveLiveDraft(); }
+  if(e.target.id==="lv-grp-name"){ liveDraft.groupName = String(e.target.value || "").slice(0, 40); saveLiveDraft(); }
+  if(e.target.id==="lv-live-pin" || e.target.id==="lv-grp-pin"){ liveDraft.livePin = String(e.target.value || "").trim(); saveLiveDraft(); }
   if(e.target.id==="lv-white-m"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     if(!Array.isArray(liveDraft.whiteMeters) || liveDraft.whiteMeters.length !== 18) liveDraft.whiteMeters = Array(18).fill("");
@@ -7411,6 +8185,10 @@ render();
       render();
       await loadLiveViewerRound(true);
       if (!liveViewerTimer) liveViewerTimer = setInterval(loadLiveViewerRound, 1500);
+    } else if (isGroupLiveEditor) {
+      render();
+      await loadGroupLiveEditor(true);
+      if (!grpLiveTimer) grpLiveTimer = setInterval(() => loadGroupLiveEditor(false), 5000);
     } else if (isGroupViewer) {
       render();
       await loadPublicGroupRounds(shareUid);
@@ -7419,7 +8197,17 @@ render();
       render();
       await loadCloudRounds();
       setTimeout(() => { syncRecentGuestMedia(); syncGuestMediaToLiveDraft(); }, 600);
-      setInterval(() => { if (liveDraft && liveDraft.active && liveDraft.liveShareId) syncGuestMediaToLiveDraft(); }, 5000);
+      setInterval(() => {
+        if (liveDraft && liveDraft.active && liveDraft.liveShareId) syncGuestMediaToLiveDraft();
+        if (liveDraft && liveDraft.active && liveDraft.isGroup && liveDraft.liveGroupId && tab === "live") {
+          syncAllGroupLiveTeams(currentUser.id, liveDraft.liveGroupId, liveDraft.teamCount || 2).then(res => {
+            if (JSON.stringify(res) !== JSON.stringify(hostGroupLiveTeams)) {
+              hostGroupLiveTeams = res;
+              render();
+            }
+          }).catch(()=>{});
+        }
+      }, 5000);
     } else {
       rounds = [];
       authModalOpen = true;
