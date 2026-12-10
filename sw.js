@@ -1,4 +1,4 @@
-const CACHE_NAME = "jjb-hub-v1210authfit";
+const CACHE_NAME = "jjb-hub-v1210trvpersonal";
 const PRECACHE = [
   "./",
   "./index.html",

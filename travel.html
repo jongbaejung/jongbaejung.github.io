@@ -230,8 +230,8 @@ textarea.inp{min-height:74px;resize:vertical}
 
   async function loadFamilyTrips() {
     await loadFamilyAccounts();
-    const approved = familyAccounts.filter(a => a.status === "approved" && a.id);
-    if (currentUser && !approved.some(a => a.id === currentUser.id)) {
+    const approved = familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id);
+    if (currentUser && currentUser.role !== "personal" && !approved.some(a => a.id === currentUser.id)) {
       approved.push({ id: currentUser.id, name: currentUser.name || currentUser.username });
     }
     const results = await Promise.all(approved.map(async acc => {
@@ -595,10 +595,10 @@ textarea.inp{min-height:74px;resize:vertical}
           <div><label class="lbl">🔐 동반자 업로드 비밀번호</label><input id="tr-pin" class="inp" value="${esc(liveDraft.livePin)}" placeholder="예: 7777 (설정 시 동반자도 업로드)"></div>
           <div><label class="lbl">전체 메모</label><input id="tr-memo" class="inp" value="${esc(liveDraft.memo)}" placeholder="기억할 포인트 한 줄"></div>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:700;cursor:pointer">
+        ${currentUser?.role !== "personal" ? `<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:700;cursor:pointer">
           <input id="tr-share-family" type="checkbox" ${liveDraft.shareFamily !== false ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--green)">
           👨‍👩‍👧‍👦 승인된 우리 가족과 이 기록 공유하기
-        </label>
+        </label>` : `<div style="margin-top:8px;font-size:12.5px;color:var(--muted)">👤 개인 계정 모드: 내 여행·추억만 따로 보관됩니다.</div>`}
       </div>
 
       <div class="card">
@@ -807,7 +807,16 @@ textarea.inp{min-height:74px;resize:vertical}
         <input id="lg-pass" class="inp" type="password" placeholder="비밀번호 입력">
         <div style="margin-top:14px"><button class="btn primary" data-act="do-login" style="width:100%;min-height:44px">로그인</button></div>
       ` : `
-        <p style="margin:0 0 12px;font-size:13.5px;color:var(--muted)">각자 가입 신청 후 <b>정종배 님이 승인</b>하면 바로 사용할 수 있어요.</p>
+        <p style="margin:0 0 10px;font-size:13.5px;color:var(--muted)">가입 신청 후 <b>정종배 님이 승인</b>하면 바로 사용할 수 있어요.</p>
+        <label class="lbl">계정 종류</label>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <label style="flex:1;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;background:#f8fafc">
+            <input type="radio" name="su-role" value="personal" checked> 👤 개인 (내 기록만)
+          </label>
+          <label style="flex:1;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;background:#f0fdf4">
+            <input type="radio" name="su-role" value="member"> 👨‍👩‍👧‍👦 가족 (함께 공유)
+          </label>
+        </div>
         <label class="lbl">아이디 (영문·숫자 3자 이상)</label>
         <input id="su-user" class="inp" placeholder="예: seonhee" autocapitalize="off">
         <label class="lbl">이름 (화면에 표시될 이름)</label>
@@ -868,24 +877,26 @@ textarea.inp{min-height:74px;resize:vertical}
     const pending = familyAccounts.filter(a => a.status === "pending");
     const approved = familyAccounts.filter(a => a.status === "approved");
     const rejected = familyAccounts.filter(a => a.status === "rejected");
-    const row = (a, btns) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)">
+    const row = (a, btns) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap">
       <div>
         <b style="font-size:14.5px">${esc(a.name || a.username)}</b>
-        <span style="font-size:12px;color:var(--muted)">(@${esc(a.username)})${a.role==="admin"?" · 관리자":""}</span>
+        <span style="font-size:12px;color:var(--muted)">(@${esc(a.username)})${a.role==="admin"?" · 👑 관리자":(a.role==="personal"?" · 👤 개인":" · 👨‍👩‍👧‍👦 가족")}</span>
       </div>
-      <div style="display:flex;gap:6px">${btns}</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">${btns}</div>
     </div>`;
     return `
       <div class="card">
         <h3 style="margin:0 0 8px;font-size:15.5px">⏳ 승인 대기 (${pending.length})</h3>
         ${pending.length ? pending.map(a => row(a, `
-          <button class="btn small primary" data-act="adm-approve" data-id="${esc(a.id)}">✅ 승인</button>
+          <button class="btn small" data-act="adm-approve-personal" data-id="${esc(a.id)}" style="background:#eff6ff;border-color:#93c5fd;color:#1d4ed8">👤 개인 승인</button>
+          <button class="btn small primary" data-act="adm-approve" data-id="${esc(a.id)}">👨‍👩‍👧‍👦 가족 승인</button>
           <button class="btn small danger" data-act="adm-reject" data-id="${esc(a.id)}">⛔ 거절</button>
         `)).join("") : `<div style="font-size:13px;color:var(--muted)">승인 대기 중인 신청자가 없어요.</div>`}
       </div>
       <div class="card">
-        <h3 style="margin:0 0 8px;font-size:15.5px">👨‍👩‍👧‍👦 승인된 가족 (${approved.length})</h3>
+        <h3 style="margin:0 0 8px;font-size:15.5px">✅ 승인된 계정 (${approved.length})</h3>
         ${approved.map(a => row(a, a.username === "jongbaejung" ? `<span style="font-size:12px;color:#166534;font-weight:700">대표님</span>` : `
+          <button class="btn small" data-act="adm-toggle-role" data-id="${esc(a.id)}">${a.role==="personal"?"👨‍👩‍👧‍👦 가족으로":"👤 개인으로"}</button>
           <button class="btn small" data-act="adm-reject" data-id="${esc(a.id)}">⛔ 정지</button>
           <button class="btn small danger" data-act="adm-del" data-id="${esc(a.id)}">삭제</button>
         `)).join("")}
@@ -922,7 +933,7 @@ textarea.inp{min-height:74px;resize:vertical}
       <div class="tabs">
         <button class="tab-btn ${tab==="live"?"active":""}" data-act="tab" data-tab="live">📍 기록</button>
         <button class="tab-btn ${tab==="list"?"active":""}" data-act="tab" data-tab="list">📚 내 기록(${trips.length})</button>
-        <button class="tab-btn ${tab==="family"?"active":""}" data-act="tab" data-tab="family">👨‍👩‍👧‍👦 가족(${familyTrips.length})</button>
+        ${currentUser?.role !== "personal" ? `<button class="tab-btn ${tab==="family"?"active":""}" data-act="tab" data-tab="family">👨‍👩‍👧‍👦 가족(${familyTrips.length})</button>` : ""}
         ${isAdmin() ? `<button class="tab-btn ${tab==="admin"?"active":""}" data-act="tab" data-tab="admin">🔐 승인${pendingCnt ? `(${pendingCnt})` : ""}</button>` : ""}
       </div>
       ${tab === "live" ? renderLiveEditor() : (tab === "list" ? renderTripList() : (tab === "family" ? renderFamilyList() : renderAdminPanel()))}
@@ -1259,8 +1270,9 @@ textarea.inp{min-height:74px;resize:vertical}
       if (u === "jongbaejung" || familyAccounts.some(x => x.username === u)) {
         toast("이미 사용 중인 아이디예요."); return;
       }
+      const roleChoice = document.querySelector('input[name="su-role"]:checked')?.value === "personal" ? "personal" : "member";
       const pwHash = await sha256(u + ":" + p1);
-      familyAccounts.push({ id: newId("fam"), username: u, name, pwHash, role: "member", status: "pending", createdAt: Date.now() });
+      familyAccounts.push({ id: newId(roleChoice === "personal" ? "usr" : "fam"), username: u, name, pwHash, role: roleChoice, status: "pending", createdAt: Date.now() });
       const ok = await saveFamilyAccounts();
       if (!ok) { toast("가입 신청에 실패했어요."); return; }
       loginMode = "login";
@@ -1302,9 +1314,23 @@ textarea.inp{min-height:74px;resize:vertical}
       }
       render(); return;
     }
-    if (a === "adm-approve" && isAdmin()) {
+    if ((a === "adm-approve" || a === "adm-approve-personal") && isAdmin()) {
       const acc = familyAccounts.find(x => x.id === t.dataset.id);
-      if (acc) { acc.status = "approved"; await saveFamilyAccounts(); await loadFamilyTrips(); render(); toast(`${acc.name} 님을 승인했어요! ✅`); }
+      if (acc) {
+        acc.status = "approved";
+        acc.role = (a === "adm-approve-personal") ? "personal" : "member";
+        await saveFamilyAccounts(); await loadFamilyTrips(); render();
+        toast(`${acc.name} 님을 ${acc.role === "personal" ? "👤 개인 계정" : "👨‍👩‍👧‍👦 가족 계정"}으로 승인했어요! ✅`);
+      }
+      return;
+    }
+    if (a === "adm-toggle-role" && isAdmin()) {
+      const acc = familyAccounts.find(x => x.id === t.dataset.id);
+      if (acc && acc.username !== "jongbaejung") {
+        acc.role = acc.role === "personal" ? "member" : "personal";
+        await saveFamilyAccounts(); await loadFamilyTrips(); render();
+        toast(`${acc.name} 님을 ${acc.role === "personal" ? "👤 개인 계정" : "👨‍👩‍👧‍👦 가족 계정"}으로 바꿨어요.`);
+      }
       return;
     }
     if (a === "adm-reject" && isAdmin()) {
