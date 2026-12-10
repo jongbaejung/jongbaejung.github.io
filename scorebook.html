@@ -1081,12 +1081,26 @@ function openMediaLightbox(clickedEl) {
     idx = (idx + delta + items.length) % items.length;
     renderItem();
   };
-  const close = () => {
+  let closed = false;
+  let pushedHist = false;
+  try {
+    history.pushState({ sbLightbox: true }, "");
+    pushedHist = true;
+  } catch(_) {}
+  const close = (fromPop = false) => {
+    if (closed) return;
+    closed = true;
     const curVid = stage.querySelector("video");
     if (curVid) { try { curVid.pause(); } catch(_) {} }
     document.removeEventListener("keydown", onKey);
+    window.removeEventListener("popstate", onPopState);
     lb.remove();
+    if (!fromPop && pushedHist && history.state?.sbLightbox) {
+      try { history.back(); } catch(_) {}
+    }
   };
+  const onPopState = () => close(true);
+  window.addEventListener("popstate", onPopState);
   const onKey = e => {
     if (e.key === "Escape") close();
     else if (e.key === "ArrowLeft") step(-1);
@@ -2491,12 +2505,40 @@ function ensureGuestMediaInputs() {
   wrap.id = "lv-guest-inputs-root";
   wrap.style.cssText = "position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;";
   wrap.innerHTML = [
+    `<input id="lv-hole-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
+    `<input id="lv-hole-file" class="cam-input" type="file" accept="image/*" multiple>`,
+    `<input id="lv-hole-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
+    `<input id="lv-hole-vid-file" class="cam-input" type="file" accept="video/*" multiple>`,
     `<input id="lv-guest-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
     `<input id="lv-guest-file" class="cam-input" type="file" accept="image/*" multiple>`,
     `<input id="lv-guest-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
     `<input id="lv-guest-vid-file" class="cam-input" type="file" accept="video/*" multiple>`
   ].join("");
   document.body.appendChild(wrap);
+}
+function hideCamChainBar() {
+  const old = document.getElementById("cam-chain-bar");
+  if (old) old.remove();
+}
+function showCamChainBar(inputId, labelText) {
+  if (typeof document === "undefined") return;
+  hideCamChainBar();
+  const bar = document.createElement("div");
+  bar.id = "cam-chain-bar";
+  bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom,14px));z-index:99990;background:rgba(15,23,42,0.95);color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 10px 28px rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.16)";
+  bar.innerHTML = `
+    <label for="${esc(inputId)}" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;background:#ef4444;color:#fff;font-size:14.5px;font-weight:800;cursor:pointer;white-space:nowrap">📷 ${esc(labelText || "다음 사진 바로 찍기")}</label>
+    <button type="button" id="cam-chain-close" style="min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.12);color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap">끝내기</button>
+  `;
+  bar.querySelector("#cam-chain-close")?.addEventListener("click", hideCamChainBar);
+  document.body.appendChild(bar);
+}
+function reopenNativeCameraOrPrompt(inputId, labelText) {
+  showCamChainBar(inputId, labelText);
+  const el = document.getElementById(inputId);
+  if (el) {
+    try { el.click(); } catch(_) {}
+  }
 }
 function setGuestUploadStatus(msg, isErr) {
   liveGuestUploadMsg = isErr ? "" : (msg || "");
@@ -2873,10 +2915,6 @@ function viewLiveInput() {
         <label for="lv-hole-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
         <label for="lv-hole-vid-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
       </div>
-      <input id="lv-hole-cam" class="cam-input" type="file" accept="image/*" capture="environment">
-      <input id="lv-hole-file" class="cam-input" type="file" accept="image/*" multiple>
-      <input id="lv-hole-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">
-      <input id="lv-hole-vid-file" class="cam-input" type="file" accept="video/*" multiple>
       ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="live-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
         ${curHolePhotos.map((pid, idx) => `<div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
           <img src="${photoUrl(pid)}" alt="${h+1}번 홀 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer" data-act="view-photo" data-pid="${esc(pid)}">
@@ -6835,28 +6873,31 @@ document.addEventListener("change", async e=>{
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     const fs = [...e.target.files].slice(0, 10);
     e.target.value = "";
+    if(isCamShot) reopenNativeCameraOrPrompt("lv-hole-cam", `${h+1}번 홀 다음 사진 찍기`);
     toast(`${h+1}번 홀 사진 넣는 중... 📷`);
-    try {
-      if(!liveDraft.holePhotos || typeof liveDraft.holePhotos !== "object") liveDraft.holePhotos = {};
-      if(!Array.isArray(liveDraft.holePhotos[h])) liveDraft.holePhotos[h] = [];
-      let added = 0;
-      const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
-      for(const f of fs){
-        if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
-        const d = await fileToDataUrl(f, 2560, 0.92);
-        if(d){
-          const u = await uploadPhotoToCloud(d, rid);
-          liveDraft.holePhotos[h].push(u);
-          added++;
+    (async()=>{
+      try {
+        if(!liveDraft.holePhotos || typeof liveDraft.holePhotos !== "object") liveDraft.holePhotos = {};
+        if(!Array.isArray(liveDraft.holePhotos[h])) liveDraft.holePhotos[h] = [];
+        let added = 0;
+        const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
+        for(const f of fs){
+          if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
+          const d = await fileToDataUrl(f, 2560, 0.92);
+          if(d){
+            const u = await uploadPhotoToCloud(d, rid);
+            liveDraft.holePhotos[h].push(u);
+            added++;
+          }
         }
+        saveLiveDraft();
+        render();
+        if(added) toast(`${h+1}번 홀 사진 ${added}장을 첨부했어요! 📷`);
+      } catch(err) {
+        console.warn("Hole photo err:", err);
+        toast("사진을 넣지 못했어요. 다시 시도해 주세요");
       }
-      saveLiveDraft();
-      render();
-      if(added) toast(`${h+1}번 홀 사진 ${added}장을 첨부했어요! 📷`);
-    } catch(err) {
-      console.warn("Hole photo err:", err);
-      toast("사진을 넣지 못했어요. 다시 시도해 주세요");
-    }
+    })();
     return;
   }
   if((e.target.id==="lv-guest-cam" || e.target.id==="lv-guest-file") && e.target.files?.length){
@@ -6865,36 +6906,39 @@ document.addEventListener("change", async e=>{
     const h = Math.max(0, Math.min(17, Number(liveViewerHole)||0));
     const fs = [...e.target.files].slice(0, 6);
     e.target.value = "";
+    if(isCamShot) reopenNativeCameraOrPrompt("lv-guest-cam", `${h+1}번 홀 다음 사진 찍기`);
     liveGuestUploading = true;
     setGuestUploadStatus(`⏳ ${h+1}번 홀 사진 올리는 중...`, false);
     toast(`${h+1}번 홀 사진 올리는 중... 📷`);
-    try {
-      if(!liveGuestMedia.holePhotos) liveGuestMedia.holePhotos = {};
-      if(!Array.isArray(liveGuestMedia.holePhotos[h])) liveGuestMedia.holePhotos[h] = [];
-      let added = 0;
-      for(const f of fs){
-        if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
-        const dataUrl = await fileToDataUrl(f, 2560, 0.92);
-        if(dataUrl){
-          const u = await uploadPhotoToCloud(dataUrl, liveId);
-          liveGuestMedia.holePhotos[h].push(u);
-          added++;
+    (async()=>{
+      try {
+        if(!liveGuestMedia.holePhotos) liveGuestMedia.holePhotos = {};
+        if(!Array.isArray(liveGuestMedia.holePhotos[h])) liveGuestMedia.holePhotos[h] = [];
+        let added = 0;
+        for(const f of fs){
+          if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
+          const dataUrl = await fileToDataUrl(f, 2560, 0.92);
+          if(dataUrl){
+            const u = await uploadPhotoToCloud(dataUrl, liveId);
+            liveGuestMedia.holePhotos[h].push(u);
+            added++;
+          }
         }
+        if(added){
+          const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+          if(!ok) throw new Error("서버 저장에 실패했어요. 다시 시도해 주세요.");
+          if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
+          setGuestUploadStatus("", false);
+          render();
+          toast(`${h+1}번 홀 사진 ${added}장을 올렸어요! 📷`);
+        }
+      } catch(err) {
+        setGuestUploadStatus(err.message || "사진을 올리지 못했어요.", true);
+        toast(err.message || "사진을 올리지 못했어요.");
+      } finally {
+        liveGuestUploading = false;
       }
-      if(added){
-        const ok = await pushGuestMedia(liveUid, liveId, liveGuestMedia);
-        if(!ok) throw new Error("서버 저장에 실패했어요. 다시 시도해 주세요.");
-        if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
-        setGuestUploadStatus("", false);
-        render();
-        toast(`${h+1}번 홀 사진 ${added}장을 올렸어요! 📷`);
-      }
-    } catch(err) {
-      setGuestUploadStatus(err.message || "사진을 올리지 못했어요.", true);
-      toast(err.message || "사진을 올리지 못했어요.");
-    } finally {
-      liveGuestUploading = false;
-    }
+    })();
     return;
   }
   if((e.target.id==="lv-guest-vid-cam" || e.target.id==="lv-guest-vid-file") && e.target.files?.length){
