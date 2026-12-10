@@ -2808,17 +2808,11 @@ function viewLiveInput() {
     const shotCnt = Number((liveDraft.holeShots && liveDraft.holeShots[h] && liveDraft.holeShots[h][n]) || 0);
 
     return `<div class="live-player">
-      <div class="live-player-head" style="flex-wrap:wrap;gap:4px">
+      <div class="live-player-head">
         <div style="min-width:0;flex:1 1 auto">
           <span class="live-pname">${esc(n)}</span>
           <span class="live-pstat" style="margin-left:6px">${sumStr}</span>
           ${(shotCnt || obCnt || hzCnt) ? `<span style="display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:6px;vertical-align:middle">${shotCnt?`<button type="button" data-act="live-apply-shot" data-n="${esc(n)}" style="padding:1px 7px;border-radius:999px;border:1.5px solid #22c55e;background:#dcfce7;color:#166534;font-size:11.5px;font-weight:800;cursor:pointer" title="누적 타수를 최종 점수로 반영">✓ ${shotCnt}타 반영</button><button type="button" data-act="live-step-shot" data-n="${esc(n)}" style="padding:1px 6px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-size:11px;font-weight:800;cursor:pointer" title="카운터 1타 줄이기">-1</button>`:""}${obCnt?`<button type="button" data-act="live-unpen" data-kind="ob" data-n="${esc(n)}" style="padding:1px 6px;border-radius:999px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-size:11px;font-weight:800;cursor:pointer" title="OB 1회 취소">OB ${obCnt} ✕</button>`:""}${hzCnt?`<button type="button" data-act="live-unpen" data-kind="hz" data-n="${esc(n)}" style="padding:1px 6px;border-radius:999px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:800;cursor:pointer" title="해저드 1회 취소">해저드 ${hzCnt} ✕</button>`:""}</span>` : ""}
-        </div>
-        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
-          <div class="live-pcur ${curCls}">${liveScoreLabel(curVal, curPar)}</div>
-          <button type="button" data-act="live-hit" data-n="${esc(n)}" style="min-height:32px;padding:0 8px;border-radius:7px;border:1.5px solid #f59e0b;background:${shotCnt?"#f59e0b":"#fef3c7"};color:${shotCnt?"#fff":"#92400e"};font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:var(--num)" title="샷 횟수 +1 (최종 점수에 바로 반영되지 않음)">${shotCnt?`${shotCnt}타 +1`:"+1타"}</button>
-          <button type="button" data-act="live-ob" data-n="${esc(n)}" style="min-height:32px;padding:0 7px;border-radius:7px;border:1.5px solid #fca5a5;background:${obCnt?"#dc2626":"#fef2f2"};color:${obCnt?"#fff":"#b91c1c"};font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap" title="OB (+1타 카운트)">OB${obCnt?` ${obCnt}`:""}</button>
-          <button type="button" data-act="live-hz" data-n="${esc(n)}" style="min-height:32px;padding:0 7px;border-radius:7px;border:1.5px solid #93c5fd;background:${hzCnt?"#2563eb":"#eff6ff"};color:${hzCnt?"#fff":"#1d4ed8"};font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap" title="해저드 (+1타 카운트)">해저드${hzCnt?` ${hzCnt}`:""}</button>
         </div>
       </div>
       <div class="live-btns">
