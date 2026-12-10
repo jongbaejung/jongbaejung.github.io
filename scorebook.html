@@ -667,7 +667,7 @@ let pwaModalOpen = false;
 let deferredPwaPrompt = null;
 let authMode = "login"; // "login" | "signup"
 
-if (isGroupViewer || isLiveViewer) {
+if (isGroupViewer || isLiveViewer || isGroupLiveEditor) {
   if (isGroupViewer) tab = "group";
   if (isLiveViewer) {
     try {
