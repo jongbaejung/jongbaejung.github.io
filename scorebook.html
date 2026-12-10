@@ -2835,7 +2835,6 @@ function viewLiveInput() {
     return { name: n, ...info };
   }).sort((a,b) => (b.played ? 1 : 0) - (a.played ? 1 : 0) || a.plusSum - b.plusSum);
 
-  const totalFilled = players.reduce((acc, n) => acc + ((liveDraft.scores?.[n]||[]).filter(v => v !== "" && !isNaN(v)).length), 0);
   const totalFilled = players.reduce((acc, n) => acc + ((liveDraft.scores?.[n]||[]).slice(0, hc).filter(v => v !== "" && !isNaN(v)).length), 0);
   const totalNeeded = players.length * hc;
   const all18Done = players.length > 0 && totalFilled === totalNeeded;
