@@ -1666,6 +1666,9 @@ let liveDraft = (() => {
   } catch(_) {}
   return { active: false };
 })();
+if (!isGroupViewer && !isLiveViewer && liveDraft && liveDraft.active) {
+  tab = "live";
+}
 
 let liveShareSyncTimer = null;
 let liveVoiceRec = null;
