@@ -464,6 +464,7 @@ const isGroupViewer = !!(shareUid && shareGroup);
 const liveUid = urlParams.get("live_uid") || "";
 const liveId = urlParams.get("live_id") || "";
 const isLiveViewer = !!(liveUid && liveId);
+const isGroupLiveEditor = false;
 let pendingGliveCode = String(urlParams.get("glive") || "").trim().replace(/[^0-9a-zA-Z]/g, "").slice(0, 8);
 let liveGroupRoomMeta = null;
 let liveGroupRoomTeams = {};
