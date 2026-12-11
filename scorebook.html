@@ -1602,7 +1602,6 @@ function renderAuthModal() {
         <button class="btn ${authMode==='login'?'primary':''}" data-act="switch-auth" data-mode="login" style="flex:1;min-height:36px;font-size:13.5px;font-weight:800">${currentUser ? '내 계정' : '🔐 로그인'}</button>
         <button class="btn ${authMode==='signup'?'primary':''}" data-act="switch-auth" data-mode="signup" style="flex:1;min-height:36px;font-size:13.5px;font-weight:800">✨ 간편 회원가입</button>
       </div>
-      ${pendingGliveCode && !currentUser ? `<div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1e3a8a;font-size:13px;font-weight:700;line-height:1.45">🏆 <b>라이브 단체전 (코드 ${esc(pendingGliveCode)})</b>에 참여하려면 먼저 로그인하거나 간편 회원가입해 주세요!</div>` : ""}
       ${authMode === 'login' ? (currentUser ? `
         <h3 style="margin:0 0 6px 0;font-size:18px;">☁️ 로그인 상태</h3>
         <p style="font-size:13px;color:#666;margin:0 0 14px 0;">현재 클라우드 동기화 모드로 안전하게 연결되어 있습니다.</p>
@@ -3000,7 +2999,6 @@ function viewLiveViewer() {
 function saveLiveDraft() {
   try { localStorage.setItem(LIVE_KEY, JSON.stringify(liveDraft)); } catch(_) {}
   scheduleLiveShareSync();
-  scheduleLiveGroupRoomSync();
 }
 
 function glvStorageKey() {
@@ -3374,11 +3372,6 @@ function viewLiveInput() {
       <p>필드에서 인터넷이 끊겨도 홀마다 큰 버튼으로 한 번에 기록하고, 연결되면 클라우드에 자동 동기화돼요.</p>
       <div style="display:flex;flex-direction:column;gap:10px;max-width:340px;margin:0 auto">
         <button class="live-launch-btn" data-act="live-start">🏌️ 새 라운드 바로 입력 시작</button>
-        <button class="live-launch-btn" data-act="glive-create" style="background:#1e3a8a;border-color:#1e40af">🏆 라이브 단체전 방 만들기</button>
-        <div style="display:flex;gap:6px;margin-top:2px">
-          <input id="glive-join-code" inputmode="numeric" maxlength="8" placeholder="초대 코드 입력 (예: 3842)" style="flex:1;min-height:42px;padding:0 12px;border-radius:10px;border:1.5px solid #93c5fd;font-size:14px;background:#fff">
-          <button type="button" class="btn primary" data-act="glive-join" style="min-height:42px;padding:0 16px;font-weight:800">참여</button>
-        </div>
       </div>
     </div>`;
   }
@@ -3481,82 +3474,15 @@ function viewLiveInput() {
   const curHolePhotos = (liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : []; const curHoleVideos = (liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
   const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
 
-  let groupLiveHtml = "";
-  if (liveDraft.groupRoomCode) {
-    const rCode = String(liveDraft.groupRoomCode);
-    const meta = liveGroupRoomMeta && liveGroupRoomMeta.code === rCode ? liveGroupRoomMeta : {
-      code: rCode,
-      title: liveDraft.groupName || "라이브 단체전",
-      holeCount: hc,
-      par,
-      hostId: currentUser?.id,
-      members: currentUser ? [{ userId: currentUser.id, userName: currentUser.name, teamLabel: liveDraft.groupTeamLabel || `${currentUser.name}조` }] : []
-    };
-    const mergedTeams = {
-      ...liveGroupRoomTeams,
-      ...(currentUser ? {
-        [currentUser.id]: {
-          userId: currentUser.id,
-          userName: currentUser.name || currentUser.username,
-          teamLabel: liveDraft.groupTeamLabel || `${currentUser.name || "1"}조`,
-          players: players.slice(),
-          scores: liveDraft.scores || {},
-          holeMemos: liveDraft.holeMemos || {},
-          holePhotos: liveDraft.holePhotos || {},
-          holeVideos: liveDraft.holeVideos || {}
-        }
-      } : {})
-    };
-    const panelOpen = liveDraft.showGroupPanel !== false;
-    const members = Array.isArray(meta.members) ? meta.members : [];
-    groupLiveHtml = `<div style="border:2px solid #1e40af;border-radius:12px;padding:10px 12px;background:#eff6ff;display:flex;flex-direction:column;gap:8px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:6px;min-width:0">
-          <span style="background:#1e40af;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">🏆 라이브 단체전 · ${esc(rCode)}</span>
-          <b style="font-size:14px;color:#1e3a8a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(meta.title || "라이브 단체전")} (${members.length}팀)</b>
-        </div>
-        <div style="display:flex;gap:4px">
-          <button type="button" class="btn small" data-act="glive-refresh" style="padding:4px 8px;font-size:11.5px">${liveGroupRoomBusy?"⏳":"🔄 새로고침"}</button>
-          <button type="button" class="btn small" data-act="glive-toggle-panel" style="padding:4px 8px;font-size:11.5px">${panelOpen?"▲ 접기":"▼ 열기"}</button>
-        </div>
-      </div>
-      ${panelOpen ? `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <div>
-            <label class="label" for="lv-glive-title" style="margin-bottom:2px">단체전 이름</label>
-            <input id="lv-glive-title" type="text" placeholder="예: 12월 월례회" value="${esc(liveDraft.groupName || meta.title || "")}" style="min-height:34px;padding:0 8px;font-size:13px;background:#fff">
-          </div>
-          <div>
-            <label class="label" for="lv-glive-team" style="margin-bottom:2px">내 조 이름</label>
-            <input id="lv-glive-team" type="text" placeholder="예: 1조" value="${esc(liveDraft.groupTeamLabel || "")}" style="min-height:34px;padding:0 8px;font-size:13px;background:#fff">
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="btn small primary" data-act="glive-share" style="flex:1;justify-content:center;font-weight:800">💬 초대 링크 보내기</button>
-          <button type="button" class="btn small" data-act="glive-copy" style="justify-content:center">🔗 코드 복사 (${esc(rCode)})</button>
-          <button type="button" class="btn small" data-act="glive-leave" style="color:#b91c1c;border-color:#fca5a5">나가기</button>
-        </div>
-        <button type="button" class="btn small" data-act="glive-toggle-board" style="width:100%;justify-content:center;background:#fff;border-color:#93c5fd;color:#1e40af;font-weight:800">${liveGroupRoomBoardOpen?"▲ 실시간 순위·사진 닫기":"🏆 실시간 전체 순위·사진 보기"}</button>
-        ${liveGroupRoomBoardOpen ? `<div style="background:#fff;border-radius:10px;padding:8px;border:1px solid #bfdbfe">${buildLiveGroupRoomBoardHtml(meta, mergedTeams)}</div>` : ""}
-      ` : ""}
-    </div>`;
-  } else {
-    groupLiveHtml = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 8px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe">
-      <button type="button" class="btn small primary" data-act="glive-create" style="background:#1e3a8a;border-color:#1e40af;font-weight:800">🏆 라이브 단체전 만들기</button>
-      <input id="lv-glive-join-code" inputmode="numeric" maxlength="8" placeholder="코드 입력" style="width:92px;min-height:30px;padding:0 8px;border-radius:6px;border:1px solid #93c5fd;font-size:12.5px;background:#fff">
-      <button type="button" class="btn small" data-act="glive-join-inline" style="font-weight:700">참여</button>
-    </div>`;
-  }
-
   return `<div class="card live-card">
     <div class="live-actions">
-      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (liveDraft.groupRoomCode ? `💾 단체전 전체 저장하기` : (all18Done ? `💾 ${hc}홀 저장하기` : "💾 저장하기"))}</button>
+      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? `💾 ${hc}홀 저장하기` : "💾 저장하기")}</button>
       <button class="btn" data-act="live-cancel" style="flex:0 0 110px;color:#b91c1c;border-color:#fca5a5;background:#fef2f2">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 삭제하기"}</button>
     </div>
 
     <div class="live-topbar">
       <div>
-        <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : (liveDraft.groupRoomCode ? "🏆" : "⛳")} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : (liveDraft.groupRoomCode ? (liveDraft.groupName || "라이브 단체전") : "플레이 중 스코어 입력")))}</h2>
+        <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
         <div class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력</div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
@@ -3565,8 +3491,6 @@ function viewLiveInput() {
         <button class="btn small" data-act="live-toggle-setup">${liveDraft.showSetup?"▲ 설정 닫기":"⚙️ 구장·동반자"}</button>
       </div>
     </div>
-
-    ${groupLiveHtml}
 
     ${liveDraft.showSetup ? `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px">
       <div class="row">
@@ -6292,10 +6216,9 @@ function viewGroup() {
     </div>` : ""}
   </div>` : "";
   const topBar = isGroupViewer ? "" : `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-    <div><h2 style="margin:0">🏆 단체전 · 라이브 단체전</h2><div class="label" style="text-transform:none;margin-top:4px">로그인한 회원끼리 라이브 단체전 방으로 묶어 실시간 순위·사진을 함께 보고, 스코어카드도 묶어 관리해요.</div></div>
+    <div><h2 style="margin:0">🏆 단체전</h2><div class="label" style="text-transform:none;margin-top:4px">여러 조의 스코어카드를 하나로 묶어 순위·시상내역·조별 점수를 관리해요.</div></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="btn primary small" data-act="glive-create" style="background:#1e3a8a;border-color:#1e40af">🏆 라이브 단체전 만들기</button>
-      <button class="btn small" data-act="toggle-grp-bulk">📸 사진 일괄 입력</button>
+      <button class="btn primary small" data-act="toggle-grp-bulk">📸 사진 일괄 입력</button>
       <button class="btn small" data-act="open-grp-modal">+ 기존 기록 묶기</button>
     </div>
   </div>` + bulkPanel;
@@ -7016,11 +6939,7 @@ document.addEventListener("click", async e=>{
           authModalOpen = false;
           toast(`${currentUser.name}님 환영합니다!`);
           await loadCloudRounds();
-          if (pendingGliveCode) {
-            await joinLiveGroupRoom(pendingGliveCode);
-          } else {
-            render();
-          }
+          render();
           return;
         }
       }
@@ -7052,11 +6971,7 @@ document.addEventListener("click", async e=>{
         toast(`회원가입 완료! ${currentUser.name}님 환영합니다.`);
         rounds = [];
         localSave();
-        if (pendingGliveCode) {
-          await joinLiveGroupRoom(pendingGliveCode);
-        } else {
-          render();
-        }
+        render();
         return;
       } else {
         const errTxt = await createRes.text();
@@ -7244,66 +7159,6 @@ document.addEventListener("click", async e=>{
   }
   if(a==="save") await doSave(t);
   if(a==="live-start"){ startLiveRound(); return; }
-  if(a==="glive-create"){ await createLiveGroupRoom(); return; }
-  if(a==="glive-join"){
-    const c = String(document.getElementById("glive-join-code")?.value || "").trim();
-    await joinLiveGroupRoom(c);
-    return;
-  }
-  if(a==="glive-join-inline"){
-    const c = String(document.getElementById("lv-glive-join-code")?.value || "").trim();
-    await joinLiveGroupRoom(c);
-    return;
-  }
-  if(a==="glive-toggle-panel"){
-    liveDraft.showGroupPanel = !(liveDraft.showGroupPanel !== false);
-    saveLiveDraft(); render(); return;
-  }
-  if(a==="glive-toggle-board"){
-    liveGroupRoomBoardOpen = !liveGroupRoomBoardOpen;
-    if(liveGroupRoomBoardOpen && liveDraft?.groupRoomCode){
-      liveGroupRoomBusy = true; render();
-      await pushMyLiveGroupTeam();
-      await syncLiveGroupRoomAll(liveDraft.groupRoomCode);
-      liveGroupRoomBusy = false; render();
-      return;
-    }
-    render(); return;
-  }
-  if(a==="glive-refresh"){
-    if(!liveDraft?.groupRoomCode) return;
-    liveGroupRoomBusy = true; render();
-    await pushMyLiveGroupTeam();
-    await syncLiveGroupRoomAll(liveDraft.groupRoomCode);
-    liveGroupRoomBusy = false; render();
-    toast("🔄 라이브 단체전 현황을 새로고침했어요!");
-    return;
-  }
-  if(a==="glive-share" || a==="glive-copy"){
-    const code = String(liveDraft?.groupRoomCode || "").trim();
-    if(!code) return;
-    const gName = String(liveDraft.groupName || liveGroupRoomMeta?.title || "라이브 단체전").trim();
-    const shareUrl = `${location.origin}${location.pathname}?glive=${encodeURIComponent(code)}`;
-    const shareMsg = `[${gName}] 라이브 단체전 초대\n참여 코드: ${code}\n아래 링크에서 로그인(또는 간편 회원가입)하시면 실시간 순위·사진을 함께 볼 수 있어요!\n${shareUrl}`;
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(shareMsg).catch(()=>{});
-    }
-    if(a==="glive-share" && navigator.share){
-      navigator.share({ title: `🏆 ${gName} (코드 ${code})`, text: `[${gName}] 라이브 단체전 초대 (코드: ${code})`, url: shareUrl }).catch(()=>{});
-      toast("💬 초대 공유 창을 열었어요! (링크·코드 복사됨)");
-    } else {
-      toast(`🔗 초대 링크와 코드(${code})를 복사했어요!`);
-    }
-    return;
-  }
-  if(a==="glive-leave"){
-    if(!confirm("라이브 단체전 방에서 나갈까요? (내 라이브 입력은 유지됩니다)")) return;
-    delete liveDraft.groupRoomCode;
-    liveGroupRoomMeta = null;
-    liveGroupRoomTeams = {};
-    saveLiveDraft(); render(); toast("라이브 단체전 방에서 나왔어요.");
-    return;
-  }
   if(a==="glv-unlock"){
     const pinInput = String(document.getElementById("glv-pin")?.value || "").trim();
     const actualPin = String(grpLiveMeta?.livePin || "").trim();
@@ -7806,74 +7661,9 @@ document.addEventListener("click", async e=>{
       players,
       createdAt: Date.now()
     };
-    const wasGroupRoom = !!liveDraft.groupRoomCode;
-    const roomCode = wasGroupRoom ? String(liveDraft.groupRoomCode).trim() : "";
-    const groupTitle = wasGroupRoom ? (String(liveDraft.groupName || liveGroupRoomMeta?.title || "").trim() || `${normCourse(course) || course} 단체전`) : "";
-    if(wasGroupRoom && !orig){
-      r.id = `glive_${roomCode}_${currentUser.id}`;
-      r.groupName = groupTitle;
-      r.groupNo = String(liveDraft.groupTeamLabel || currentUser.name || "1조").trim();
-    }
     r.story = generateSmartStory(r, rounds);
     t.disabled = true;
     await saveRound(r);
-    let extraSaved = 0;
-    if(wasGroupRoom && currentUser && navigator.onLine){
-      await pushMyLiveGroupTeam();
-      await syncLiveGroupRoomAll(roomCode);
-      const members = Array.isArray(liveGroupRoomMeta?.members) ? liveGroupRoomMeta.members : [];
-      for(let idx = 0; idx < members.length; idx++){
-        const m = members[idx];
-        if(!m || m.userId === currentUser.id) continue;
-        const td = liveGroupRoomTeams[m.userId];
-        if(!td || !Array.isArray(td.players) || !td.players.length) continue;
-        const tPlayers = td.players.map(nm => {
-          const sc = td.scores?.[nm] || [];
-          const holes = [];
-          for(let i = 0; i < hc; i++){
-            const v = sc[i];
-            if(v === "" || v === undefined || v === null || isNaN(v)) holes.push(0);
-            else holes.push(Math.max(1, (par[i] || 4) + Number(v)));
-          }
-          return { name: nm, holes, total: sum(holes) };
-        });
-        if(!tPlayers.some(p => p.total > 0)) continue;
-        const tMemos = {};
-        if(td.holeMemos && typeof td.holeMemos === "object"){
-          for(const k of Object.keys(td.holeMemos)){
-            const txt = String(td.holeMemos[k] || "").trim();
-            if(txt) tMemos[k] = txt;
-          }
-        }
-        const tPhotos = (td.holePhotos && typeof td.holePhotos === "object") ? JSON.parse(JSON.stringify(td.holePhotos)) : {};
-        const tVideos = (td.holeVideos && typeof td.holeVideos === "object") ? JSON.parse(JSON.stringify(td.holeVideos)) : {};
-        const tr = {
-          id: `glive_${roomCode}_${m.userId}`,
-          holeCount: hc,
-          date,
-          teeTime: liveDraft.teeTime || null,
-          course: normCourse(td.course || course),
-          courses: [],
-          photos: [],
-          videos: [],
-          holePhotos: tPhotos,
-          holeVideos: tVideos,
-          holeMemos: tMemos,
-          holePenalties: {},
-          groupName: groupTitle,
-          groupNo: String(td.teamLabel || m.teamLabel || `${idx + 1}조`).trim(),
-          greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
-          par,
-          whiteMeters,
-          ladyMeters,
-          players: tPlayers,
-          createdAt: Date.now() + idx + 1
-        };
-        tr.story = generateSmartStory(tr, rounds);
-        await saveRound(tr);
-        extraSaved++;
-      }
-    }
     const wasEdit = !!orig;
     const oldSid = liveDraft?.liveShareId;
     const oldPin = String(liveDraft?.livePin || "").trim();
@@ -7890,7 +7680,7 @@ document.addEventListener("click", async e=>{
     if(wasGroupRoom) grpSelectedKey = "custom:" + groupTitle;
     if(wasEdit) openRound = r.id;
     render();
-    if(navigator.onLine) toast(wasGroupRoom ? `🏆 라이브 단체전 ${1 + extraSaved}개 조를 저장했어요!` : (wasEdit ? "수정 내용을 저장했어요!" : "라운드를 저장했어요!"));
+    if(navigator.onLine) toast(wasEdit ? "수정 내용을 저장했어요!" : "라운드를 저장했어요!");
     return;
   }
 });
@@ -7899,19 +7689,6 @@ document.addEventListener("input", e=>{
   if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); }
-  if(e.target.id==="lv-glive-title"){
-    liveDraft.groupName = String(e.target.value || "").slice(0, 40);
-    if(liveGroupRoomMeta && liveGroupRoomMeta.code === liveDraft.groupRoomCode && liveGroupRoomMeta.hostId === currentUser?.id){
-      liveGroupRoomMeta.title = liveDraft.groupName || "라이브 단체전";
-      clearTimeout(liveGroupRoomSyncTimer);
-      liveGroupRoomSyncTimer = setTimeout(() => { pushLiveGroupRoomMeta(liveGroupRoomMeta); pushMyLiveGroupTeam(); }, 350);
-    }
-    saveLiveDraft();
-  }
-  if(e.target.id==="lv-glive-team"){
-    liveDraft.groupTeamLabel = String(e.target.value || "").slice(0, 20);
-    saveLiveDraft();
-  }
   if(e.target.id==="lv-live-pin"){ liveDraft.livePin = String(e.target.value || "").trim(); saveLiveDraft(); }
   if(e.target.id==="lv-white-m"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
@@ -8444,21 +8221,9 @@ render();
       localLoad();
       render();
       await loadCloudRounds();
-      if (pendingGliveCode) {
-        await joinLiveGroupRoom(pendingGliveCode);
-      } else if (liveDraft && liveDraft.active && liveDraft.groupRoomCode) {
-        syncLiveGroupRoomAll(liveDraft.groupRoomCode).then(() => render()).catch(()=>{});
-      }
       setTimeout(() => { syncRecentGuestMedia(); syncGuestMediaToLiveDraft(); }, 600);
       setInterval(() => {
         if (liveDraft && liveDraft.active && liveDraft.liveShareId) syncGuestMediaToLiveDraft();
-        if (liveDraft && liveDraft.active && liveDraft.groupRoomCode && tab === "live") {
-          const prevSig = JSON.stringify({ m: liveGroupRoomMeta, t: liveGroupRoomTeams });
-          syncLiveGroupRoomAll(liveDraft.groupRoomCode).then(() => {
-            const nextSig = JSON.stringify({ m: liveGroupRoomMeta, t: liveGroupRoomTeams });
-            if (prevSig !== nextSig) render();
-          }).catch(()=>{});
-        }
       }, 5000);
     } else {
       rounds = [];
