@@ -1266,6 +1266,10 @@ textarea.inp{min-height:74px;resize:vertical}
     galleryIdx = ((galleryIdx % galleryItems.length) + galleryItems.length) % galleryItems.length;
     const cur = galleryItems[galleryIdx];
     const multi = galleryItems.length > 1;
+    const playSrc = (() => {
+      const gid0 = extractGDriveId(cur.src);
+      return gid0 ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(gid0)}&export=download&confirm=t` : cur.src;
+    })();
     box.innerHTML = `
       <div class="modal-bg" id="tr-modal-bg" style="flex-direction:column;gap:10px;padding:12px">
         <div style="width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff">
@@ -1280,18 +1284,49 @@ textarea.inp{min-height:74px;resize:vertical}
           ${multi ? `<button class="btn" data-act="gal-prev" aria-label="이전" style="position:absolute;left:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">◀</button>` : ""}
           ${cur.type === "photo"
             ? `<img src="${esc(cur.src)}" style="max-width:100%;max-height:78dvh;object-fit:contain;border-radius:10px">`
-            : `<video id="tr-modal-vid" src="${esc(cur.src)}" controls autoplay playsinline style="max-width:100%;max-height:78dvh;border-radius:10px"></video>`}
+            : `<video id="tr-modal-vid" src="${esc(playSrc)}" controls autoplay playsinline preload="auto" style="max-width:100%;max-height:78dvh;border-radius:10px;background:#000"></video>`}
           ${multi ? `<button class="btn" data-act="gal-next" aria-label="다음" style="position:absolute;right:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">▶</button>` : ""}
         </div>
       </div>`;
     if (cur.type === "video") {
       const vEl = document.getElementById("tr-modal-vid");
+      const st = document.getElementById("tr-modal-stage");
       const gid = extractGDriveId(cur.src);
-      if (vEl && gid) {
-        vEl.onerror = () => {
-          const st = document.getElementById("tr-modal-stage");
-          if (st) vEl.outerHTML = `<iframe src="https://drive.google.com/file/d/${esc(gid)}/preview" allow="autoplay; fullscreen" style="width:100%;max-width:740px;height:68dvh;border:0;border-radius:10px;background:#000"></iframe>`;
+      if (vEl) {
+        const tryAutoPlay = () => {
+          const p = vEl.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(() => {
+              vEl.muted = true;
+              const p2 = vEl.play();
+              if (p2 && typeof p2.catch === "function") p2.catch(() => {});
+              if (st && !st.querySelector(".tr-unmute-btn")) {
+                const ub = document.createElement("button");
+                ub.type = "button";
+                ub.className = "btn small tr-unmute-btn";
+                ub.textContent = "🔇 소리 켜기";
+                ub.style.cssText = "position:absolute;top:12px;right:12px;z-index:6;background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 12px;font-size:12px";
+                ub.onclick = () => { vEl.muted = false; vEl.play().catch(()=>{}); ub.remove(); };
+                st.appendChild(ub);
+              }
+            });
+          }
         };
+        tryAutoPlay();
+        vEl.addEventListener("canplay", () => { if (vEl.paused) tryAutoPlay(); }, { once: true });
+        if (gid) {
+          let triedFallback = false;
+          vEl.onerror = () => {
+            if (!triedFallback && cur.src && vEl.src !== cur.src) {
+              triedFallback = true;
+              vEl.src = cur.src;
+              vEl.load();
+              tryAutoPlay();
+              return;
+            }
+            if (st) vEl.outerHTML = `<iframe src="https://drive.google.com/file/d/${esc(gid)}/preview?autoplay=1" allow="autoplay; fullscreen" style="width:100%;max-width:740px;height:68dvh;border:0;border-radius:10px;background:#000"></iframe>`;
+          };
+        }
       }
     }
     const bg = document.getElementById("tr-modal-bg");

@@ -1080,14 +1080,46 @@ function openMediaLightbox(clickedEl) {
     nextBtn.style.display = multi ? "flex" : "none";
     counterEl.textContent = `${idx + 1} / ${items.length}${item.label ? " · " + item.label : ""}`;
     if (item.type === "video") {
-      stage.innerHTML = `<video src="${esc(item.src)}" controls autoplay playsinline style="max-width:94vw;max-height:82vh;border-radius:10px;background:#000;"></video>`;
-      const vEl = stage.querySelector("video");
       const gm = /\/d\/([a-zA-Z0-9_-]{15,})|[?&]id=([a-zA-Z0-9_-]{15,})/.exec(item.src || "");
       const gid = gm ? (gm[1] || gm[2] || "") : "";
-      if (vEl && gid) {
-        vEl.onerror = () => {
-          stage.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(gid)}/preview" allow="autoplay; fullscreen" style="width:94vw;max-width:740px;height:72vh;border:0;border-radius:10px;background:#000;"></iframe>`;
+      const playSrc = gid ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(gid)}&export=download&confirm=t` : item.src;
+      stage.innerHTML = `<video src="${esc(playSrc)}" controls autoplay playsinline preload="auto" style="max-width:94vw;max-height:82vh;border-radius:10px;background:#000;"></video>`;
+      const vEl = stage.querySelector("video");
+      if (vEl) {
+        const tryAutoPlay = () => {
+          const p = vEl.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(() => {
+              vEl.muted = true;
+              const p2 = vEl.play();
+              if (p2 && typeof p2.catch === "function") p2.catch(() => {});
+              if (!stage.querySelector(".sb-unmute-btn")) {
+                const ub = document.createElement("button");
+                ub.type = "button";
+                ub.className = "sb-unmute-btn";
+                ub.textContent = "🔇 소리 켜기";
+                ub.style.cssText = "position:absolute;top:14px;right:14px;z-index:6;background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;";
+                ub.onclick = () => { vEl.muted = false; vEl.play().catch(()=>{}); ub.remove(); };
+                stage.appendChild(ub);
+              }
+            });
+          }
         };
+        tryAutoPlay();
+        vEl.addEventListener("canplay", () => { if (vEl.paused) tryAutoPlay(); }, { once: true });
+        if (gid) {
+          let triedFallback = false;
+          vEl.onerror = () => {
+            if (!triedFallback && item.src && vEl.src !== item.src) {
+              triedFallback = true;
+              vEl.src = item.src;
+              vEl.load();
+              tryAutoPlay();
+              return;
+            }
+            stage.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(gid)}/preview?autoplay=1" allow="autoplay; fullscreen" style="width:94vw;max-width:740px;height:72vh;border:0;border-radius:10px;background:#000;"></iframe>`;
+          };
+        }
       }
     } else {
       stage.innerHTML = `<img src="${esc(item.src)}" alt="${esc(item.label || "추억 사진")}" style="max-width:94vw;max-height:84vh;">`;
