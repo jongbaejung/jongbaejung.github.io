@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1213nodup">
+<meta name="hub-version" content="1213photoalbum">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -144,6 +144,10 @@ textarea.inp{min-height:74px;resize:vertical}
   let trips = [];
   let familyAccounts = [];
   let familyTrips = [];
+  let familyPhotoAlbums = [];
+  let albumOpen = null; // null = 아직 localStorage에서 읽지 않음
+  let albumFormOpen = false;
+  let albumBusy = false;
   let openedTripId = "";
   let liveDraft = null;
   let liveViewerTrip = null;
@@ -230,8 +234,89 @@ textarea.inp{min-height:74px;resize:vertical}
     return uploadJson("travel/_family/accounts.json", familyAccounts);
   }
 
+  async function loadFamilyPhotoAlbums() {
+    const d = await fetchJson("travel/_family/photo_albums.json");
+    familyPhotoAlbums = Array.isArray(d) ? d.filter(a => a && a.title && a.url) : [];
+    return familyPhotoAlbums;
+  }
+
+  async function saveFamilyPhotoAlbums() {
+    return uploadJson("travel/_family/photo_albums.json", familyPhotoAlbums);
+  }
+
+  function isAlbumOpen() {
+    if (albumOpen === null) {
+      try { albumOpen = localStorage.getItem("jjb_travel_album_open") !== "0"; } catch(_) { albumOpen = true; }
+    }
+    return albumOpen;
+  }
+
+  function canDeleteAlbum(al) {
+    if (!al) return false;
+    if (isAdmin() || (currentUser && currentUser.role === "admin")) return true;
+    return !!(currentUser && al.addedBy && al.addedBy === currentUser.id);
+  }
+
+  function albumDateLabel(al) {
+    const t = Number(al && al.createdAt ? al.createdAt : 0);
+    if (!t) return "";
+    const d = new Date(t);
+    if (isNaN(d.getTime())) return "";
+    return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function renderPhotoAlbumSection() {
+    const albums = Array.isArray(familyPhotoAlbums) ? familyPhotoAlbums : [];
+    const open = isAlbumOpen();
+    const head = `<button type="button" data-act="album-toggle" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:#fff;border:0;cursor:pointer;font:inherit;text-align:left;color:var(--ink)">
+        <span style="display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px">📷 구글 포토 공유 앨범
+          <span style="font-size:11.5px;font-weight:800;color:${albums.length ? "#166534" : "#64748b"};background:${albums.length ? "#dcfce7" : "#f1f5f9"};padding:1px 7px;border-radius:999px">${albums.length}개</span>
+        </span>
+        <span style="font-size:12px;color:var(--muted);font-weight:800;white-space:nowrap">${open ? "접기 ▲" : "펼치기 ▼"}</span>
+      </button>`;
+    if (!open) return `<div class="card" style="padding:0;margin-bottom:12px;overflow:hidden">${head}</div>`;
+    const list = albums.length ? albums.map(al => {
+      const canDel = canDeleteAlbum(al);
+      const when = albumDateLabel(al);
+      return `<div style="display:flex;gap:8px;align-items:stretch;margin-bottom:8px">
+          <a href="${esc(al.url)}" target="_blank" rel="noopener noreferrer" style="flex:1;display:block;min-height:62px;padding:11px 13px;border:1.5px solid #86efac;background:#f0fdf4;border-radius:12px;text-decoration:none;color:var(--ink)">
+            <b style="display:block;font-size:15.5px;line-height:1.35">📷 ${esc(al.title)}</b>
+            ${al.memo ? `<span style="display:block;font-size:12.5px;color:#4b5a51;margin-top:2px">${esc(al.memo)}</span>` : ""}
+            <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px;font-size:11.5px;color:var(--muted)">
+              <b style="color:#166534;font-size:12.5px">열기 ↗</b>
+              ${al.addedName ? `<span>· ${esc(al.addedName)}</span>` : ""}
+              ${when ? `<span>· ${esc(when)}</span>` : ""}
+            </span>
+          </a>
+          ${canDel ? `<button type="button" class="btn small danger" data-act="album-del" data-id="${esc(al.id)}" style="align-self:center">삭제</button>` : ""}
+        </div>`;
+    }).join("") : `<div style="padding:12px;border:1px dashed #cbd5e1;border-radius:11px;background:#f8fafc;font-size:13px;color:var(--muted);line-height:1.55">구글 포토에서 '공유 → 링크 만들기'로 복사한 주소를 여기에 추가하면 가족 모두 바로 볼 수 있어요.</div>`;
+    const form = albumFormOpen ? `
+        <div style="margin-top:10px;padding:12px;border:1px solid #bbf7d0;border-radius:12px;background:#f7fdf9">
+          <label class="lbl" style="margin-top:0">앨범 이름</label>
+          <input id="al-title" class="inp" maxlength="60" placeholder="예: 2026 태국 가족여행" autocapitalize="off">
+          <label class="lbl">구글 포토 공유 링크</label>
+          <input id="al-url" class="inp" inputmode="url" placeholder="https://photos.app.goo.gl/..." autocapitalize="off" autocorrect="off" spellcheck="false">
+          <label class="lbl">한 줄 메모 (선택)</label>
+          <input id="al-memo" class="inp" maxlength="80" placeholder="예: 화삼롱·타통랑 사진 모음">
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button type="button" class="btn primary" data-act="album-save" style="flex:1;min-height:44px">저장</button>
+            <button type="button" class="btn" data-act="album-form-close" style="min-height:44px">취소</button>
+          </div>
+          <div style="margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.5">구글 포토 앱에서 앨범 → 공유 → '링크 만들기'로 만든 주소를 붙여넣으면 돼요.</div>
+        </div>` : `<button type="button" class="btn small primary" data-act="album-form-open" style="width:100%;min-height:42px;margin-top:2px">+ 공유 앨범 추가</button>`;
+    return `<div class="card" style="padding:0;margin-bottom:12px;overflow:hidden">
+      ${head}
+      <div style="padding:0 12px 12px">
+        ${list}
+        ${form}
+      </div>
+    </div>`;
+  }
+
   async function loadFamilyTrips() {
     await loadFamilyAccounts();
+    await loadFamilyPhotoAlbums();
     if (!currentUser || currentUser.role === "personal") {
       familyTrips = [];
       return;
@@ -1112,6 +1197,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (currentUser.role === "personal" && (tab === "family" || tab === "admin")) tab = "live";
     ensureMediaInputs();
     const pendingCnt = familyAccounts.filter(a => a.status === "pending").length;
+    const albumSection = (currentUser && currentUser.role !== "personal" && (tab === "list" || tab === "family"))
+      ? renderPhotoAlbumSection() : "";
     app.innerHTML = `
       <div class="tabs">
         <button class="tab-btn ${tab==="live"?"active":""}" data-act="tab" data-tab="live">📍 기록</button>
@@ -1119,6 +1206,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         ${currentUser?.role !== "personal" ? `<button class="tab-btn ${tab==="family"?"active":""}" data-act="tab" data-tab="family">👨‍👩‍👧‍👦 가족(${familyTrips.length})</button>` : ""}
         ${isAdmin() ? `<button class="tab-btn ${tab==="admin"?"active":""}" data-act="tab" data-tab="admin">🔐 승인${pendingCnt ? `(${pendingCnt})` : ""}</button>` : ""}
       </div>
+      ${albumSection}
       ${tab === "live" ? renderLiveEditor() : (tab === "list" ? renderTripList() : (tab === "family" ? renderFamilyList() : renderAdminPanel()))}
     `;
   }
@@ -1537,10 +1625,74 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     }
     if (a === "tab") {
       tab = t.dataset.tab;
+      albumFormOpen = false;
       if (tab === "family" || tab === "admin") {
         await loadFamilyTrips();
+      } else if (tab === "list") {
+        await loadFamilyPhotoAlbums();
       }
       render(); return;
+    }
+    if (a === "album-toggle") {
+      albumOpen = !isAlbumOpen();
+      try { localStorage.setItem("jjb_travel_album_open", albumOpen ? "1" : "0"); } catch(_) {}
+      render(); return;
+    }
+    if (a === "album-form-open") { albumFormOpen = true; render(); return; }
+    if (a === "album-form-close") { albumFormOpen = false; render(); return; }
+    if (a === "album-save") {
+      if (!currentUser) { toast("로그인 후 사용할 수 있어요."); return; }
+      if (albumBusy) return;
+      const title = String(document.getElementById("al-title")?.value || "").trim();
+      const rawUrl = String(document.getElementById("al-url")?.value || "").trim();
+      const memo = String(document.getElementById("al-memo")?.value || "").trim();
+      if (!title) { toast("앨범 이름을 입력하세요."); return; }
+      if (!rawUrl) { toast("구글 포토 공유 링크를 입력하세요."); return; }
+      if (!/^https:\/\//i.test(rawUrl)) { toast("https:// 로 시작하는 주소만 넣을 수 있어요."); return; }
+      let host = "";
+      try {
+        const u = new URL(rawUrl);
+        if (u.protocol !== "https:") { toast("https:// 로 시작하는 주소만 넣을 수 있어요."); return; }
+        host = String(u.hostname || "").toLowerCase();
+      } catch(_) { toast("주소 형식이 올바르지 않아요. 링크를 다시 확인해 주세요."); return; }
+      const isGooglePhotos = host === "photos.app.goo.gl" || host === "photos.google.com" || /(^|\.)photos\.google\.com$/.test(host) || /(^|\.)photos\.app\.goo\.gl$/.test(host);
+      if (!isGooglePhotos) {
+        if (!confirm("구글 포토 공유 링크가 아닌 것 같아요.\n그래도 이 주소로 저장할까요?")) return;
+      }
+      const item = {
+        id: newId("alb"),
+        title: title.slice(0, 60),
+        url: rawUrl,
+        memo: memo.slice(0, 80),
+        addedBy: currentUser.id,
+        addedName: currentUser.name || currentUser.username || "",
+        createdAt: Date.now()
+      };
+      albumBusy = true;
+      familyPhotoAlbums = [item, ...(Array.isArray(familyPhotoAlbums) ? familyPhotoAlbums : [])];
+      albumOpen = true;
+      const ok = await saveFamilyPhotoAlbums();
+      albumBusy = false;
+      if (!ok) {
+        familyPhotoAlbums = familyPhotoAlbums.filter(x => x.id !== item.id);
+        render(); toast("저장에 실패했어요. 잠시 후 다시 시도해 주세요."); return;
+      }
+      albumFormOpen = false;
+      render();
+      toast(isGooglePhotos ? "공유 앨범을 추가했어요!" : "공유 앨범을 추가했어요. (구글 포토 링크가 아닌 주소예요)");
+      return;
+    }
+    if (a === "album-del") {
+      const al = (familyPhotoAlbums || []).find(x => x.id === t.dataset.id);
+      if (!al) return;
+      if (!canDeleteAlbum(al)) { toast("본인이 추가했거나 관리자만 삭제할 수 있어요."); return; }
+      if (!confirm(`'${al.title}' 공유 앨범 바로가기를 삭제할까요?`)) return;
+      const before = familyPhotoAlbums.slice();
+      familyPhotoAlbums = familyPhotoAlbums.filter(x => x.id !== al.id);
+      const ok = await saveFamilyPhotoAlbums();
+      if (!ok) { familyPhotoAlbums = before; render(); toast("삭제 저장에 실패했어요."); return; }
+      render(); toast("삭제했어요.");
+      return;
     }
     if ((a === "adm-approve" || a === "adm-approve-personal") && isAdmin()) {
       const acc = familyAccounts.find(x => x.id === t.dataset.id);
