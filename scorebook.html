@@ -7817,7 +7817,7 @@ document.addEventListener("change", async e=>{
         if(!Array.isArray(liveDraft.holePhotos[h])) liveDraft.holePhotos[h] = [];
         if(!liveDraft.holeVideos || typeof liveDraft.holeVideos !== "object") liveDraft.holeVideos = {};
         if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = [];
-        let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0;
+        let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0, lastErr = null;
         const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
         const pStore = photoDedupeStore(liveDraft, h, liveDraft.holePhotos[h]);
         const vSigs = videoDedupeStore(liveDraft, h);
@@ -7857,7 +7857,7 @@ document.addEventListener("change", async e=>{
               if(f.size <= 1500000){
                 const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
                 if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); if(sig){ vSigs.push(sig); seenSigs.add("v:"+sig); } addedV++; }
-              } else { failed++; }
+              } else { failed++; lastErr = upErr; }
             } catch(_) { failed++; }
           }
         }
@@ -7865,6 +7865,7 @@ document.addEventListener("change", async e=>{
         render();
         const dupTotal = dupP + dupV;
         if(addedP || addedV || dupTotal || failed) toast(`${h+1}번 홀 ${dedupeSummaryText(addedP, addedV, dupTotal, failed)}`);
+        if(failed && lastErr && lastErr.message) setTimeout(() => toast(lastErr.message), 40);
         setHostUploadStatus(dupTotal && !(addedP || addedV) ? `이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)` : (failed ? `⚠️ ${failed}개 파일은 올리지 못했어요.` : ""), false);
       } catch(err) {
         console.warn("Hole media err:", err);
@@ -7974,7 +7975,7 @@ document.addEventListener("change", async e=>{
       if(!target.holeVideos) target.holeVideos = {};
       if(!Array.isArray(target.holeVideos[h])) target.holeVideos[h] = [];
       const vSigs = videoDedupeStore(target, h);
-      let added = 0, dup = 0, failed = 0;
+      let added = 0, dup = 0, failed = 0, lastErr = null;
       for(let fi=0; fi<fs.length; fi++){
         const f = fs[fi];
         const sig = fileSigKey(f);
@@ -7991,7 +7992,7 @@ document.addEventListener("change", async e=>{
           if(f.size <= 1500000){
             const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
             if(dUrl){ target.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); if(sig) vSigs.push(sig); added++; }
-          } else { failed++; }
+          } else { failed++; lastErr = upErr; }
         }
       }
       const dupTxt = dup ? ` (중복 ${dup}개 제외)` : "";
@@ -8014,7 +8015,7 @@ document.addEventListener("change", async e=>{
         setGuestUploadStatus(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`, false);
         toast(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`);
       }
-      if(failed) toast(`⚠️ ${failed}개 파일은 올리지 못했어요.`);
+      if(failed) toast((lastErr && lastErr.message) ? `${lastErr.message} (${failed}개 실패)` : `⚠️ ${failed}개 파일은 올리지 못했어요.`);
     } catch(err) {
       setGuestUploadStatus(err.message || "동영상을 올리지 못했어요.", true);
       toast(err.message || "동영상을 올리지 못했어요.");
@@ -8036,7 +8037,7 @@ document.addEventListener("change", async e=>{
         if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = [];
         const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
         const vSigs = videoDedupeStore(liveDraft, h);
-        let added = 0, dup = 0, failed = 0;
+        let added = 0, dup = 0, failed = 0, lastErr = null;
         for(let vi = 0; vi < fs.length; vi++){
           const f = fs[vi];
           const sig = fileSigKey(f);
@@ -8051,7 +8052,7 @@ document.addEventListener("change", async e=>{
               if(f.size <= 1500000){
                 const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
                 if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); if(sig) vSigs.push(sig); added++; }
-              } else { failed++; }
+              } else { failed++; lastErr = upErr; }
             } catch(_) { failed++; }
           }
         }
@@ -8061,6 +8062,7 @@ document.addEventListener("change", async e=>{
         if(added) toast(`${h+1}번 홀 동영상 ${added}편을 첨부했어요! 🎬${dupTxt}`);
         else if(dup) toast(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`);
         setHostUploadStatus(dup && !added ? `이미 올라간 파일이에요 (중복 ${dup}개 제외)` : (failed ? `⚠️ ${failed}개 파일은 올리지 못했어요.` : ""), false);
+        if(failed && lastErr && lastErr.message) setTimeout(() => toast(lastErr.message), 40);
       } catch(err) {
         console.warn("Hole video err:", err);
         setHostUploadStatus(err.message || "동영상을 올리지 못했어요. 35MB 이하로 시도해 주세요", true);
