@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1213nodup"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1e5330">
 <meta name="mobile-web-app-capable" content="yes">
@@ -480,6 +480,8 @@ let liveViewerLastAt = 0;
 let liveGuestUploading = false;
 let liveGuestUploadMsg = "";
 let liveGuestUploadErr = "";
+let liveHostUploadMsg = "";
+let liveHostUploadErr = "";
 
 let grpSelectedKey = (isGroupViewer && shareGroup !== "all") ? shareGroup : "";
 let grpSubTab = "board";
@@ -1373,6 +1375,65 @@ async function fileToDataUrl(file, maxDim = 2560, quality = 0.92) {
     };
     img.src = url;
   });
+}
+
+/* ---------- 중복 파일 자동 제외 (같은 사진·동영상 여러 번 올리기 방지) ---------- */
+function mediaSigHash(str){
+  const s = String(str || "");
+  let h1 = 0x811c9dc5, h2 = 0x1b873593;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 ^= c; h1 = Math.imul(h1, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995); h2 ^= h2 >>> 15;
+  }
+  return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+}
+function fileSigKey(f){
+  if (!f) return "";
+  return mediaSigHash((f.name || "") + "::" + (f.size || 0) + "::" + (f.lastModified || 0));
+}
+function dataUrlSigHash(dataUrl){
+  if (typeof dataUrl !== "string" || !dataUrl) return "";
+  return mediaSigHash(dataUrl.length + ":" + dataUrl);
+}
+function existingVideoDup(list, f){
+  const nm = String((f && f.name) || "").slice(0, 60);
+  const sz = Number((f && f.size) || 0);
+  return (Array.isArray(list) ? list : []).some(v => v && typeof v === "object" && String(v.name || "") === nm && Number(v.size || 0) === sz);
+}
+function photoDedupeStore(target, key, photoList){
+  if (!target) return { sigs: [], hashes: [] };
+  const k = String(key == null ? "_" : key);
+  if (!target._photoSigs || typeof target._photoSigs !== "object") target._photoSigs = {};
+  if (!target._photoHashes || typeof target._photoHashes !== "object") target._photoHashes = {};
+  if (!Array.isArray(target._photoSigs[k])) target._photoSigs[k] = [];
+  if (!Array.isArray(target._photoHashes[k])) {
+    const arr = [];
+    (Array.isArray(photoList) ? photoList : []).forEach(p => {
+      if (typeof p === "string" && p.startsWith("data:image/")) { const h = dataUrlSigHash(p); if (h) arr.push(h); }
+    });
+    target._photoHashes[k] = arr;
+  }
+  return { sigs: target._photoSigs[k], hashes: target._photoHashes[k] };
+}
+function videoDedupeStore(target, key){
+  if (!target) return [];
+  const k = String(key == null ? "_" : key);
+  if (!target._videoSigs || typeof target._videoSigs !== "object") target._videoSigs = {};
+  if (!Array.isArray(target._videoSigs[k])) target._videoSigs[k] = [];
+  return target._videoSigs[k];
+}
+function dedupeSummaryText(addedP, addedV, dupTotal, failed){
+  const parts = [];
+  if (addedP && addedV) parts.push(`사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
+  else if (addedP) parts.push(`사진 ${addedP}장을 올렸어요! 📷`);
+  else if (addedV) parts.push(`동영상 ${addedV}편을 올렸어요! 🎬`);
+  if (dupTotal) {
+    if (parts.length) parts[parts.length - 1] += ` (중복 ${dupTotal}개 제외)`;
+    else parts.push(`이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)`);
+  }
+  if (failed) parts.push(`⚠️ ${failed}개 파일은 올리지 못했어요.`);
+  return parts.join(" ");
 }
 
 /* ---------- 유틸 ---------- */
@@ -2900,6 +2961,18 @@ function setGuestUploadStatus(msg, isErr) {
   el.style.borderColor = isErr ? "#fecaca" : "#bfdbfe";
   el.textContent = msg;
 }
+function setHostUploadStatus(msg, isErr) {
+  liveHostUploadMsg = isErr ? "" : (msg || "");
+  liveHostUploadErr = isErr ? (msg || "") : "";
+  const el = document.getElementById("lv-host-upload-status");
+  if (!el) return;
+  if (!msg) { el.style.display = "none"; el.textContent = ""; return; }
+  el.style.display = "block";
+  el.style.color = isErr ? "#b91c1c" : "#1d4ed8";
+  el.style.background = isErr ? "#fef2f2" : "#eff6ff";
+  el.style.borderColor = isErr ? "#fecaca" : "#bfdbfe";
+  el.textContent = msg;
+}
 function viewLiveViewer() {
   const updStr = liveViewerLastAt
     ? new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
@@ -3541,6 +3614,7 @@ function viewLiveInput() {
         <label for="lv-hole-file" class="btn small" style="flex:1;min-height:34px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
         <label for="lv-hole-all-file" class="btn small" style="min-height:34px;justify-content:center;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
       </div>
+      <div id="lv-host-upload-status" style="display:${(liveHostUploadMsg||liveHostUploadErr)?"block":"none"};margin-top:6px;padding:7px 10px;border-radius:8px;border:1px solid ${liveHostUploadErr?"#fecaca":"#bfdbfe"};background:${liveHostUploadErr?"#fef2f2":"#eff6ff"};color:${liveHostUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveHostUploadErr || liveHostUploadMsg)}</div>
       ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="live-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
         ${curHolePhotos.map((pid, idx) => `<div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
           <img src="${photoUrl(pid)}" alt="${h+1}번 홀 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer" data-act="view-photo" data-pid="${esc(pid)}">
@@ -7730,53 +7804,71 @@ document.addEventListener("change", async e=>{
     if(!liveDraft || !liveDraft.active) return;
     const isCamShot = e.target.id === "lv-hole-cam";
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
-    const fs = [...e.target.files].slice(0, 30);
+    const fs = [...e.target.files];
     e.target.value = "";
     if(isCamShot) reopenNativeCameraOrPrompt("lv-hole-cam", `${h+1}번 홀 다음 사진 찍기`);
     const isVid = f => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
     const imgFiles = fs.filter(f => isCamShot || !isVid(f));
     const vidFiles = isCamShot ? [] : fs.filter(f => isVid(f));
-    toast(`${h+1}번 홀 ${imgFiles.length && vidFiles.length ? "사진·동영상" : (vidFiles.length ? "동영상" : "사진")} 넣는 중...`);
+    setHostUploadStatus(`⏳ ${h+1}번 홀 ${imgFiles.length && vidFiles.length ? "사진·동영상" : (vidFiles.length ? "동영상" : "사진")} 올리는 중...`, false);
     (async()=>{
       try {
         if(!liveDraft.holePhotos || typeof liveDraft.holePhotos !== "object") liveDraft.holePhotos = {};
         if(!Array.isArray(liveDraft.holePhotos[h])) liveDraft.holePhotos[h] = [];
         if(!liveDraft.holeVideos || typeof liveDraft.holeVideos !== "object") liveDraft.holeVideos = {};
         if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = [];
-        let addedP = 0, addedV = 0, failed = 0;
+        let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0;
         const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
-        for(const f of imgFiles){
+        const pStore = photoDedupeStore(liveDraft, h, liveDraft.holePhotos[h]);
+        const vSigs = videoDedupeStore(liveDraft, h);
+        const seenSigs = new Set();
+        for(let idx = 0; idx < imgFiles.length; idx++){
+          const f = imgFiles[idx];
+          const sig = isCamShot ? "" : fileSigKey(f);
+          if(sig && (seenSigs.has("p:"+sig) || pStore.sigs.includes(sig))){ dupP++; continue; }
           try {
+            setHostUploadStatus(`⏳ 사진 올리는 중... (${idx+1}/${imgFiles.length}장)`, false);
             if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
             const d = await fileToDataUrl(f, 2560, 0.92);
+            const dh = dataUrlSigHash(d);
+            if(dh && pStore.hashes.includes(dh)){ dupP++; continue; }
             if(d){
               const u = await uploadPhotoToCloud(d, rid);
               liveDraft.holePhotos[h].push(u);
+              if(sig){ pStore.sigs.push(sig); seenSigs.add("p:"+sig); }
+              if(dh) pStore.hashes.push(dh);
               addedP++;
             }
           } catch(_) { failed++; }
+          if((idx+1) % 10 === 0 && idx+1 < imgFiles.length) saveLiveDraft();
         }
-        for(const f of vidFiles){
+        for(let vi = 0; vi < vidFiles.length; vi++){
+          const f = vidFiles[vi];
+          const sig = fileSigKey(f);
+          if((sig && (seenSigs.has("v:"+sig) || vSigs.includes(sig))) || existingVideoDup(liveDraft.holeVideos[h], f)){ dupV++; continue; }
           try {
-            const uploaded = await uploadVideoToCloud(f, rid);
-            if(uploaded){ liveDraft.holeVideos[h].push(uploaded); addedV++; }
+            setHostUploadStatus(`⏳ 동영상 올리는 중... (${vi+1}/${vidFiles.length}편)`, false);
+            const uploaded = await uploadVideoToCloud(f, rid, pct => {
+              setHostUploadStatus(`⏳ 동영상 올리는 중... (${vi+1}/${vidFiles.length}편) ${pct}%`, false);
+            });
+            if(uploaded){ liveDraft.holeVideos[h].push(uploaded); if(sig){ vSigs.push(sig); seenSigs.add("v:"+sig); } addedV++; }
           } catch(upErr) {
             try {
               if(f.size <= 1500000){
                 const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
-                if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); addedV++; }
+                if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); if(sig){ vSigs.push(sig); seenSigs.add("v:"+sig); } addedV++; }
               } else { failed++; }
             } catch(_) { failed++; }
           }
         }
         saveLiveDraft();
         render();
-        if(addedP && addedV) toast(`${h+1}번 홀 사진 ${addedP}장 · 동영상 ${addedV}편을 첨부했어요!`);
-        else if(addedP) toast(`${h+1}번 홀 사진 ${addedP}장을 첨부했어요! 📷`);
-        else if(addedV) toast(`${h+1}번 홀 동영상 ${addedV}편을 첨부했어요! 🎬`);
-        if(failed) toast(`⚠️ ${failed}개 파일은 올리지 못했어요.`);
+        const dupTotal = dupP + dupV;
+        if(addedP || addedV || dupTotal || failed) toast(`${h+1}번 홀 ${dedupeSummaryText(addedP, addedV, dupTotal, failed)}`);
+        setHostUploadStatus(dupTotal && !(addedP || addedV) ? `이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)` : (failed ? `⚠️ ${failed}개 파일은 올리지 못했어요.` : ""), false);
       } catch(err) {
         console.warn("Hole media err:", err);
+        setHostUploadStatus("미디어를 넣지 못했어요. 다시 시도해 주세요", true);
         toast("미디어를 넣지 못했어요. 다시 시도해 주세요");
       }
     })();
@@ -7787,7 +7879,7 @@ document.addEventListener("change", async e=>{
     if((!isLiveViewer || !liveViewerUnlocked) && !canGlv) return;
     const isCamShot = e.target.id === "lv-guest-cam";
     const h = canGlv ? Math.max(0, Math.min(17, Number(grpLiveHole)||0)) : Math.max(0, Math.min(17, Number(liveViewerHole)||0));
-    const fs = [...e.target.files].slice(0, 20);
+    const fs = [...e.target.files];
     e.target.value = "";
     if(isCamShot) reopenNativeCameraOrPrompt("lv-guest-cam", `${h+1}번 홀 다음 사진 찍기`);
     const isVid = f => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
@@ -7795,7 +7887,6 @@ document.addEventListener("change", async e=>{
     const vidFiles = isCamShot ? [] : fs.filter(f => isVid(f));
     liveGuestUploading = true;
     setGuestUploadStatus(`⏳ ${h+1}번 홀 ${imgFiles.length && vidFiles.length ? "사진·동영상" : (vidFiles.length ? "동영상" : "사진")} 올리는 중...`, false);
-    toast(`${h+1}번 홀 올리는 중...`);
     (async()=>{
       try {
         const rid = canGlv ? `${liveGid}_t${liveTeamNo}` : liveId;
@@ -7804,26 +7895,42 @@ document.addEventListener("change", async e=>{
         if(!Array.isArray(target.holePhotos[h])) target.holePhotos[h] = [];
         if(!target.holeVideos) target.holeVideos = {};
         if(!Array.isArray(target.holeVideos[h])) target.holeVideos[h] = [];
-        let addedP = 0, addedV = 0, failed = 0;
-        for(const f of imgFiles){
+        let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0;
+        const pStore = photoDedupeStore(target, h, target.holePhotos[h]);
+        const vSigs = videoDedupeStore(target, h);
+        const seenSigs = new Set();
+        for(let idx = 0; idx < imgFiles.length; idx++){
+          const f = imgFiles[idx];
+          const sig = isCamShot ? "" : fileSigKey(f);
+          if(sig && (seenSigs.has("p:"+sig) || pStore.sigs.includes(sig))){ dupP++; continue; }
           try {
+            setGuestUploadStatus(`⏳ ${h+1}번 홀 사진 올리는 중... (${idx+1}/${imgFiles.length}장)`, false);
             if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
             const dataUrl = await fileToDataUrl(f, 2560, 0.92);
+            const dh = dataUrlSigHash(dataUrl);
+            if(dh && pStore.hashes.includes(dh)){ dupP++; continue; }
             if(dataUrl){
               const u = await uploadPhotoToCloud(dataUrl, rid);
               target.holePhotos[h].push(u);
+              if(sig){ pStore.sigs.push(sig); seenSigs.add("p:"+sig); }
+              if(dh) pStore.hashes.push(dh);
               addedP++;
             }
           } catch(_) { failed++; }
         }
-        for(const f of vidFiles){
+        for(let vi = 0; vi < vidFiles.length; vi++){
+          const f = vidFiles[vi];
+          const sig = fileSigKey(f);
+          if((sig && (seenSigs.has("v:"+sig) || vSigs.includes(sig))) || existingVideoDup(target.holeVideos[h], f)){ dupV++; continue; }
           try {
+            setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... (${vi+1}/${vidFiles.length}편)`, false);
             const uploaded = await uploadVideoToCloud(f, rid, pct=>{
-              setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... ${pct}%`, false);
+              setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... (${vi+1}/${vidFiles.length}편) ${pct}%`, false);
             });
-            if(uploaded){ target.holeVideos[h].push(uploaded); addedV++; }
+            if(uploaded){ target.holeVideos[h].push(uploaded); if(sig){ vSigs.push(sig); seenSigs.add("v:"+sig); } addedV++; }
           } catch(_) { failed++; }
         }
+        const dupTotal = dupP + dupV;
         if(addedP || addedV){
           if(canGlv){
             grpLiveTeamData.updatedAt = Date.now();
@@ -7835,11 +7942,12 @@ document.addEventListener("change", async e=>{
             if(!ok) throw new Error("서버 저장에 실패했어요. 다시 시도해 주세요.");
             if(liveViewerRound) mergeLiveMedia(liveViewerRound, liveGuestMedia);
           }
-          setGuestUploadStatus(failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : "", false);
+          setGuestUploadStatus(failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : (dupTotal ? `중복 ${dupTotal}개는 빼고 올렸어요.` : ""), false);
           render();
-          if(addedP && addedV) toast(`${h+1}번 홀 사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
-          else if(addedP) toast(`${h+1}번 홀 사진 ${addedP}장을 올렸어요! 📷`);
-          else if(addedV) toast(`${h+1}번 홀 동영상 ${addedV}편을 올렸어요! 🎬`);
+          toast(`${h+1}번 홀 ${dedupeSummaryText(addedP, addedV, dupTotal, failed)}`);
+        } else if(dupTotal || failed){
+          setGuestUploadStatus(dupTotal ? `이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)` : `⚠️ ${failed}개 파일은 올리지 못했어요.`, !dupTotal);
+          toast(`${h+1}번 홀 ${dedupeSummaryText(0, 0, dupTotal, failed)}`);
         }
       } catch(err) {
         setGuestUploadStatus(err.message || "미디어를 올리지 못했어요.", true);
@@ -7855,7 +7963,7 @@ document.addEventListener("change", async e=>{
     if((!isLiveViewer || !liveViewerUnlocked) && !canGlv) return;
     const isCamShot = e.target.id === "lv-guest-vid-cam";
     const h = canGlv ? Math.max(0, Math.min(17, Number(grpLiveHole)||0)) : Math.max(0, Math.min(17, Number(liveViewerHole)||0));
-    const fs = [...e.target.files].slice(0, 5);
+    const fs = [...e.target.files];
     e.target.value = "";
     liveGuestUploading = true;
     setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중...`, false);
@@ -7865,23 +7973,28 @@ document.addEventListener("change", async e=>{
       const target = canGlv ? grpLiveTeamData : liveGuestMedia;
       if(!target.holeVideos) target.holeVideos = {};
       if(!Array.isArray(target.holeVideos[h])) target.holeVideos[h] = [];
-      let added = 0;
+      const vSigs = videoDedupeStore(target, h);
+      let added = 0, dup = 0, failed = 0;
       for(let fi=0; fi<fs.length; fi++){
         const f = fs[fi];
+        const sig = fileSigKey(f);
+        if((sig && vSigs.includes(sig)) || existingVideoDup(target.holeVideos[h], f)){ dup++; continue; }
         if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "mp4"));
         const mb = (f.size / (1024 * 1024)).toFixed(1);
         try {
+          setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... (${fi+1}/${fs.length}편)`, false);
           const uploaded = await uploadVideoToCloud(f, rid, (pct) => {
-            setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... ${pct}% (${mb}MB)`, false);
+            setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... (${fi+1}/${fs.length}편) ${pct}% (${mb}MB)`, false);
           });
-          if(uploaded){ target.holeVideos[h].push(uploaded); added++; }
+          if(uploaded){ target.holeVideos[h].push(uploaded); if(sig) vSigs.push(sig); added++; }
         } catch(upErr) {
           if(f.size <= 1500000){
             const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
-            if(dUrl){ target.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); added++; }
-          } else { throw upErr; }
+            if(dUrl){ target.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); if(sig) vSigs.push(sig); added++; }
+          } else { failed++; }
         }
       }
+      const dupTxt = dup ? ` (중복 ${dup}개 제외)` : "";
       if(added){
         setGuestUploadStatus(`⏳ ${h+1}번 홀 동영상 저장 마무리 중...`, false);
         if(canGlv){
@@ -7896,8 +8009,12 @@ document.addEventListener("change", async e=>{
         }
         setGuestUploadStatus("", false);
         render();
-        toast(`${h+1}번 홀 동영상 ${added}편을 올렸어요! 🎬`);
+        toast(`${h+1}번 홀 동영상 ${added}편을 올렸어요! 🎬${dupTxt}`);
+      } else if(dup){
+        setGuestUploadStatus(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`, false);
+        toast(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`);
       }
+      if(failed) toast(`⚠️ ${failed}개 파일은 올리지 못했어요.`);
     } catch(err) {
       setGuestUploadStatus(err.message || "동영상을 올리지 못했어요.", true);
       toast(err.message || "동영상을 올리지 못했어요.");
@@ -7907,7 +8024,52 @@ document.addEventListener("change", async e=>{
     return;
   }
   if(e.target.id==="lv-viewer-hole-sel"){ liveViewerHole = Math.max(0, Math.min(17, Number(e.target.value)||0)); return; }
-  if((e.target.id==="lv-hole-vid-cam" || e.target.id==="lv-hole-vid-file") && e.target.files?.length){ if(!liveDraft || !liveDraft.active) return; const isCamShot = e.target.id === "lv-hole-vid-cam"; const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0)); const fs = [...e.target.files].slice(0, 5); e.target.value = ""; toast(`${h+1}번 홀 동영상 올리는 중... 🎬`); try { if(!liveDraft.holeVideos || typeof liveDraft.holeVideos !== "object") liveDraft.holeVideos = {}; if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = []; let added = 0; const rid = liveDraft.editingId || liveDraft.liveShareId || "live"; for(const f of fs){ if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "mp4")); try { const uploaded = await uploadVideoToCloud(f, rid); if(uploaded){ liveDraft.holeVideos[h].push(uploaded); added++; } } catch(upErr) { if(f.size <= 1500000){ const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); }); if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); added++; } } else { throw upErr; } } } saveLiveDraft(); render(); if(added) toast(`${h+1}번 홀 동영상 ${added}편을 첨부했어요! 🎬`); } catch(err) { console.warn("Hole video err:", err); toast(err.message || "동영상을 올리지 못했어요. 50MB 이하로 시도해 주세요"); } return; } if(e.target.id==="grp-bulk-files" && e.target.files?.length){
+  if((e.target.id==="lv-hole-vid-cam" || e.target.id==="lv-hole-vid-file") && e.target.files?.length){
+    if(!liveDraft || !liveDraft.active) return;
+    const isCamShot = e.target.id === "lv-hole-vid-cam";
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    const fs = [...e.target.files];
+    e.target.value = "";
+    (async()=>{
+      try {
+        if(!liveDraft.holeVideos || typeof liveDraft.holeVideos !== "object") liveDraft.holeVideos = {};
+        if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = [];
+        const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
+        const vSigs = videoDedupeStore(liveDraft, h);
+        let added = 0, dup = 0, failed = 0;
+        for(let vi = 0; vi < fs.length; vi++){
+          const f = fs[vi];
+          const sig = fileSigKey(f);
+          if((sig && vSigs.includes(sig)) || existingVideoDup(liveDraft.holeVideos[h], f)){ dup++; continue; }
+          try {
+            setHostUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... (${vi+1}/${fs.length}편)`, false);
+            if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "mp4"));
+            const uploaded = await uploadVideoToCloud(f, rid, pct => setHostUploadStatus(`⏳ 동영상 올리는 중... (${vi+1}/${fs.length}편) ${pct}%`, false));
+            if(uploaded){ liveDraft.holeVideos[h].push(uploaded); if(sig) vSigs.push(sig); added++; }
+          } catch(upErr) {
+            try {
+              if(f.size <= 1500000){
+                const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
+                if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); if(sig) vSigs.push(sig); added++; }
+              } else { failed++; }
+            } catch(_) { failed++; }
+          }
+        }
+        saveLiveDraft();
+        render();
+        const dupTxt = dup ? ` (중복 ${dup}개 제외)` : "";
+        if(added) toast(`${h+1}번 홀 동영상 ${added}편을 첨부했어요! 🎬${dupTxt}`);
+        else if(dup) toast(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`);
+        setHostUploadStatus(dup && !added ? `이미 올라간 파일이에요 (중복 ${dup}개 제외)` : (failed ? `⚠️ ${failed}개 파일은 올리지 못했어요.` : ""), false);
+      } catch(err) {
+        console.warn("Hole video err:", err);
+        setHostUploadStatus(err.message || "동영상을 올리지 못했어요. 35MB 이하로 시도해 주세요", true);
+        toast(err.message || "동영상을 올리지 못했어요. 35MB 이하로 시도해 주세요");
+      }
+    })();
+    return;
+  }
+  if(e.target.id==="grp-bulk-files" && e.target.files?.length){
     const fs = [...e.target.files].slice(0, 20);
     const nm = String($("#grp-bulk-name")?.value || "").trim();
     e.target.value = "";
@@ -7919,7 +8081,7 @@ document.addEventListener("change", async e=>{
     const r = rounds.find(x => x.id === rid) || (typeof allAdminRounds !== "undefined" ? allAdminRounds.find(x => x.id === rid) : null);
     if(!r) return;
     if(!currentUser){ e.target.value=""; authModalOpen=true; toast("로그인해야 동영상을 저장할 수 있어요."); render(); return; }
-    const fs = [...(e.target.files || [])].slice(0, 5);
+    const fs = [...(e.target.files || [])];
     e.target.value = "";
     if(!fs.length) return;
     if(editingRoundId === rid) {
@@ -7935,15 +8097,23 @@ document.addEventListener("change", async e=>{
     toast("동영상을 클라우드에 올리고 있어요... 🎬");
     try {
       if(!Array.isArray(r.videos)) r.videos = [];
-      let uploaded = 0;
-      for(const f of fs){
-        const vObj = await uploadVideoToCloud(f, r.id);
-        r.videos.push(vObj);
-        uploaded++;
+      if(!Array.isArray(r._videoSigs)) r._videoSigs = [];
+      let uploaded = 0, dup = 0, failed = 0;
+      for(let vi = 0; vi < fs.length; vi++){
+        const f = fs[vi];
+        const sig = fileSigKey(f);
+        if((sig && r._videoSigs.includes(sig)) || existingVideoDup(r.videos, f)){ dup++; continue; }
+        try {
+          toast(`⏳ 동영상 올리는 중... (${vi+1}/${fs.length}편)`);
+          const vObj = await uploadVideoToCloud(f, r.id, pct => toast(`⏳ 동영상 올리는 중... (${vi+1}/${fs.length}편) ${pct}%`));
+          if(vObj){ r.videos.push(vObj); if(sig) r._videoSigs.push(sig); uploaded++; }
+        } catch(_) { failed++; }
       }
       await saveRound(r);
       render();
-      toast(`동영상 ${uploaded}편을 저장했어요! 🎬`);
+      if(uploaded) toast(`동영상 ${uploaded}편을 저장했어요! 🎬${dup ? ` (중복 ${dup}개 제외)` : ""}`);
+      else if(dup) toast(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`);
+      if(failed && !uploaded && !dup) toast(`⚠️ ${failed}개 동영상은 올리지 못했어요.`);
     } catch(err) {
       console.warn("Video upload err:", err);
       toast(err?.message || "동영상 업로드에 실패했어요.");
@@ -7974,13 +8144,31 @@ document.addEventListener("change", async e=>{
     toast("사진을 저장하고 있어요... 📷");
     try {
       if(!Array.isArray(r.photos)) r.photos = [];
-      for(const f of fs){
-        const d = await fileToDataUrl(f);
-        if(d) r.photos.push(d);
+      const pStore = photoDedupeStore(r, "_", r.photos);
+      const seenSigs = new Set();
+      let saved = 0, dup = 0, failed = 0;
+      for(let idx = 0; idx < fs.length; idx++){
+        const f = fs[idx];
+        const sig = fileSigKey(f);
+        if(sig && (seenSigs.has(sig) || pStore.sigs.includes(sig))){ dup++; continue; }
+        try {
+          toast(`⏳ 사진 저장 중... (${idx+1}/${fs.length}장)`);
+          const d = await fileToDataUrl(f);
+          const dh = dataUrlSigHash(d);
+          if(dh && pStore.hashes.includes(dh)){ dup++; continue; }
+          if(d){
+            r.photos.push(d);
+            if(sig){ pStore.sigs.push(sig); seenSigs.add(sig); }
+            if(dh) pStore.hashes.push(dh);
+            saved++;
+          }
+        } catch(_) { failed++; }
       }
       await saveRound(r);
       render();
-      toast(`사진 ${fs.length}장을 저장했어요! 📷`);
+      if(saved) toast(`사진 ${saved}장을 저장했어요! 📷${dup ? ` (중복 ${dup}개 제외)` : ""}`);
+      else if(dup) toast(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`);
+      if(failed) toast(`⚠️ ${failed}개 사진은 저장하지 못했어요.`);
     } catch(err) {
       console.warn("Photo save err:", err);
       toast("사진 저장 완료 (" + (r.photos||[]).length + "장 보관)");
@@ -8048,19 +8236,29 @@ document.addEventListener("change", async e=>{
     bulkGroupName = String($("#f-bulk-grp-name")?.value || bulkGroupName || "").trim();
     const fs=[...e.target.files].slice(0,20); e.target.value=""; bulkRegister(fs);
   }
-  if(e.target.id==="f-mem-video" && e.target.files?.length){ const fs=[...e.target.files].slice(0,5); e.target.value="";
+  if(e.target.id==="f-mem-video" && e.target.files?.length){ const fs=[...e.target.files]; e.target.value="";
+    const isVid = f => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
+    const vidFs = fs.filter(f => isVid(f));
     memBusy=true; render();
     toast("동영상을 클라우드에 올리고 있어요... 🎬");
     (async()=>{
       try{
         if(!Array.isArray(draft.videos)) draft.videos=[];
-        let uploaded=0;
-        for(const f of fs){
-          const vObj = await uploadVideoToCloud(f, "draft");
-          draft.videos.push(vObj);
-          uploaded++;
+        if(!Array.isArray(draft._videoSigs)) draft._videoSigs=[];
+        let uploaded=0, dup=0, failed=0;
+        for(let vi=0; vi<vidFs.length; vi++){
+          const f = vidFs[vi];
+          const sig = fileSigKey(f);
+          if((sig && draft._videoSigs.includes(sig)) || existingVideoDup(draft.videos, f)){ dup++; continue; }
+          try {
+            toast(`⏳ 동영상 올리는 중... (${vi+1}/${vidFs.length}편)`);
+            const vObj = await uploadVideoToCloud(f, "draft", pct => toast(`⏳ 동영상 올리는 중... (${vi+1}/${vidFs.length}편) ${pct}%`));
+            if(vObj){ draft.videos.push(vObj); if(sig) draft._videoSigs.push(sig); uploaded++; }
+          } catch(_) { failed++; }
         }
-        toast(`동영상 ${uploaded}편을 넣었어요. 라운드를 저장하면 함께 보관돼요 🎬`);
+        if(uploaded) toast(`동영상 ${uploaded}편을 넣었어요. 라운드를 저장하면 함께 보관돼요 🎬${dup ? ` (중복 ${dup}개 제외)` : ""}`);
+        else if(dup) toast(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`);
+        if(failed && !uploaded) toast(`⚠️ ${failed}개 동영상은 올리지 못했어요.`);
       }catch(err){
         toast(err?.message || "동영상을 올리지 못했어요.");
       }finally{
@@ -8069,25 +8267,57 @@ document.addEventListener("change", async e=>{
     })();
     return;
   }
-  if(e.target.id==="f-mem" && e.target.files?.length){ const fs=[...e.target.files].slice(0,30); e.target.value="";
+  if(e.target.id==="f-mem" && e.target.files?.length){ const fs=[...e.target.files]; e.target.value="";
     const isVid = f => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
     const imgFs = fs.filter(f => !isVid(f));
     const vidFs = fs.filter(f => isVid(f));
     memBusy=true; render();
     (async()=>{
       try {
-        let pCnt = 0, vCnt = 0;
-        if(imgFs.length){ const ids = await uploadPhotos(imgFs); draft.photos=(draft.photos||[]).concat(ids); pCnt=ids.length; }
-        if(vidFs.length){
-          draft.videos = draft.videos || [];
-          for(const vf of vidFs){
-            const up = await uploadVideoToCloud(vf, draft.editingId || "manual");
-            if(up){ draft.videos.push(up); vCnt++; }
+        let pCnt = 0, vCnt = 0, dup = 0, failed = 0;
+        if(imgFs.length){
+          if(!Array.isArray(draft.photos)) draft.photos = [];
+          const pStore = photoDedupeStore(draft, "_", draft.photos);
+          const seenSigs = new Set();
+          for(let idx = 0; idx < imgFs.length; idx++){
+            const f = imgFs[idx];
+            const sig = fileSigKey(f);
+            if(sig && (seenSigs.has(sig) || pStore.sigs.includes(sig))){ dup++; continue; }
+            try {
+              toast(`⏳ 사진 올리는 중... (${idx+1}/${imgFs.length}장)`);
+              const d = await fileToDataUrl(f);
+              const dh = dataUrlSigHash(d);
+              if(dh && pStore.hashes.includes(dh)){ dup++; continue; }
+              if(d){
+                draft.photos.push(d);
+                if(sig){ pStore.sigs.push(sig); seenSigs.add(sig); }
+                if(dh) pStore.hashes.push(dh);
+                pCnt++;
+              }
+            } catch(_) { failed++; }
+            if((idx+1) % 10 === 0 && idx+1 < imgFs.length) toast(`⏳ 사진 올리는 중... (${idx+1}/${imgFs.length}장)`);
           }
         }
-        if(pCnt && vCnt) toast(`사진 ${pCnt}장 · 동영상 ${vCnt}편을 넣었어요.`);
-        else if(pCnt) toast(`사진 ${pCnt}장을 넣었어요. 라운드를 저장하면 함께 보관돼요`);
-        else if(vCnt) toast(`동영상 ${vCnt}편을 넣었어요. 라운드를 저장하면 함께 보관돼요`);
+        if(vidFs.length){
+          draft.videos = draft.videos || [];
+          if(!Array.isArray(draft._videoSigs)) draft._videoSigs = [];
+          for(let vi = 0; vi < vidFs.length; vi++){
+            const vf = vidFs[vi];
+            const sig = fileSigKey(vf);
+            if((sig && draft._videoSigs.includes(sig)) || existingVideoDup(draft.videos, vf)){ dup++; continue; }
+            try {
+              toast(`⏳ 동영상 올리는 중... (${vi+1}/${vidFs.length}편)`);
+              const up = await uploadVideoToCloud(vf, draft.editingId || "manual", pct => toast(`⏳ 동영상 올리는 중... (${vi+1}/${vidFs.length}편) ${pct}%`));
+              if(up){ draft.videos.push(up); if(sig) draft._videoSigs.push(sig); vCnt++; }
+            } catch(_) { failed++; }
+          }
+        }
+        const dupTxt = dup ? ` (중복 ${dup}개 제외)` : "";
+        if(pCnt && vCnt) toast(`사진 ${pCnt}장 · 동영상 ${vCnt}편을 넣었어요.${dupTxt}`);
+        else if(pCnt) toast(`사진 ${pCnt}장을 넣었어요. 라운드를 저장하면 함께 보관돼요${dupTxt}`);
+        else if(vCnt) toast(`동영상 ${vCnt}편을 넣었어요. 라운드를 저장하면 함께 보관돼요${dupTxt}`);
+        else if(dup) toast(`이미 올라간 파일이에요 (중복 ${dup}개 제외)`);
+        if(failed) toast(`⚠️ ${failed}개 파일은 올리지 못했어요.`);
       } catch(err){ toast(photoErr(err)); }
       finally { memBusy=false; render(); }
     })();

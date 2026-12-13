@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
+<meta name="hub-version" content="1213nodup">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -511,6 +512,60 @@ textarea.inp{min-height:74px;resize:vertical}
       else localStorage.removeItem("jjb_travel_draft");
     } catch(_) {}
   }
+
+/* ---------- 중복 파일 자동 제외 (같은 사진·동영상 여러 번 올리기 방지) ---------- */
+function mediaSigHash(str){
+  const s = String(str || "");
+  let h1 = 0x811c9dc5, h2 = 0x1b873593;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 ^= c; h1 = Math.imul(h1, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995); h2 ^= h2 >>> 15;
+  }
+  return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+}
+function fileSigKey(f){
+  if (!f) return "";
+  return mediaSigHash((f.name || "") + "::" + (f.size || 0) + "::" + (f.lastModified || 0));
+}
+function dataUrlSigHash(dataUrl){
+  if (typeof dataUrl !== "string" || !dataUrl) return "";
+  return mediaSigHash(dataUrl.length + ":" + dataUrl);
+}
+function existingVideoDup(list, f){
+  const nm = String((f && f.name) || "").slice(0, 60);
+  const sz = Number((f && f.size) || 0);
+  return (Array.isArray(list) ? list : []).some(v => v && typeof v === "object" && String(v.name || "") === nm && Number(v.size || 0) === sz);
+}
+function travelPhotoStore(target, photoList){
+  if (!target) return { sigs: [], hashes: [] };
+  if (!Array.isArray(target._photoSigs)) target._photoSigs = [];
+  if (!Array.isArray(target._photoHashes)) {
+    const arr = [];
+    (Array.isArray(photoList) ? photoList : []).forEach(p => {
+      if (typeof p === "string" && p.startsWith("data:image/")) { const h = dataUrlSigHash(p); if (h) arr.push(h); }
+    });
+    target._photoHashes = arr;
+  }
+  return { sigs: target._photoSigs, hashes: target._photoHashes };
+}
+function travelVideoSigs(target){
+  if (!target) return [];
+  if (!Array.isArray(target._videoSigs)) target._videoSigs = [];
+  return target._videoSigs;
+}
+function dedupeSummaryText(addedP, addedV, dupTotal, failed){
+  const parts = [];
+  if (addedP && addedV) parts.push(`사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
+  else if (addedP) parts.push(`사진 ${addedP}장을 올렸어요! 📷`);
+  else if (addedV) parts.push(`동영상 ${addedV}편을 올렸어요! 🎬`);
+  if (dupTotal) {
+    if (parts.length) parts[parts.length - 1] += ` (중복 ${dupTotal}개 제외)`;
+    else parts.push(`이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)`);
+  }
+  if (failed) parts.push(`⚠️ ${failed}개 파일은 올리지 못했어요.`);
+  return parts.join(" ");
+}
 
   function mergeGuestIntoTrip(trip, gm) {
     if (!trip || !gm) return;
@@ -1796,10 +1851,15 @@ textarea.inp{min-height:74px;resize:vertical}
         try {
           sp.photos = sp.photos || [];
           sp.videos = sp.videos || [];
-          let addedP = 0, addedV = 0, failed = 0;
+          let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0;
           let geoHint = sp._geoHint || "";
+          const pStore = travelPhotoStore(sp, sp.photos);
+          const vSigs = travelVideoSigs(sp);
+          const seenSigs = new Set();
           for (let idx = 0; idx < imgFiles.length; idx++) {
             const f = imgFiles[idx];
+            const sig = isCamShot ? "" : fileSigKey(f);
+            if (sig && (seenSigs.has("p:" + sig) || pStore.sigs.includes(sig))) { dupP++; continue; }
             try {
               setStatusBox("tr-host-upload-status", `⏳ 사진 올리는 중... (${idx + 1}/${imgFiles.length}장)`, false, true);
               if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "jpg"));
@@ -1808,35 +1868,30 @@ textarea.inp{min-height:74px;resize:vertical}
                 if (gps) { geoHint = await reverseGeocode(gps.lat, gps.lon); if (geoHint) sp._geoHint = geoHint; }
               }
               const d = await fileToDataUrl(f, 2560, 0.92);
-              if (d) { sp.photos.push(await uploadPhotoToCloud(d, liveDraft.id)); addedP++; }
+              const dh = dataUrlSigHash(d);
+              if (dh && pStore.hashes.includes(dh)) { dupP++; continue; }
+              if (d) {
+                sp.photos.push(await uploadPhotoToCloud(d, liveDraft.id));
+                if (sig) { pStore.sigs.push(sig); seenSigs.add("p:" + sig); }
+                if (dh) pStore.hashes.push(dh);
+                addedP++;
+              }
             } catch(_) { failed++; }
             if ((idx + 1) % 10 === 0 && idx + 1 < imgFiles.length) { saveLiveDraft(); scheduleLivePush(); }
           }
           for (let vIdx = 0; vIdx < vidFiles.length; vIdx++) {
             const f = vidFiles[vIdx];
+            const sig = fileSigKey(f);
+            if ((sig && (seenSigs.has("v:" + sig) || vSigs.includes(sig))) || existingVideoDup(sp.videos, f)) { dupV++; continue; }
             try {
               if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "mp4"));
               const mb = (f.size / (1024 * 1024)).toFixed(1);
+              setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편)`, false, true);
               const up = await uploadVideoToCloud(f, liveDraft.id, pct => {
                 setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, true);
               });
-              if (up) { sp.videos.push(up); addedV++; }
+              if (up) { sp.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++; }
             } catch(_) { failed++; }
-          }
-          saveLiveDraft(); scheduleLivePush();
-          setStatusBox("tr-host-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : "", failed > 0 && !(addedP || addedV), true);
-          render();
-          if (addedP && addedV) toast(`사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
-          else if (addedP) toast(`사진 ${addedP}장을 올렸어요! 📷`);
-          else if (addedV) toast(`동영상 ${addedV}편을 올렸어요! 🎬`);
-          if (addedP) suggestFromSpotPhotos(sp, geoHint, true);
-        } catch(err) {
-          setStatusBox("tr-host-upload-status", err.message || "미디어 업로드 실패", true, true);
-        }
-      })();
-      return;
-    }
-
     if ((id === "tr-guest-cam" || id === "tr-guest-file" || id === "tr-guest-all-file" || id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
       const isCamShot = id === "tr-guest-cam";
       const isVidCam = id === "tr-guest-vid-cam";
@@ -1852,32 +1907,64 @@ textarea.inp{min-height:74px;resize:vertical}
       (async () => {
         try {
           if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
-          let addedP = 0, addedV = 0, failed = 0;
+          const spot = liveGuestMedia.spots[s];
+          let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0;
+          const pStore = travelPhotoStore(spot, spot.photos);
+          const vSigs = travelVideoSigs(spot);
+          const seenSigs = new Set();
           for (let idx = 0; idx < imgFiles.length; idx++) {
             const f = imgFiles[idx];
+            const sig = isCamShot ? "" : fileSigKey(f);
+            if (sig && (seenSigs.has("p:" + sig) || pStore.sigs.includes(sig))) { dupP++; continue; }
             try {
               setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 사진 올리는 중... (${idx + 1}/${imgFiles.length}장)`, false, false);
               if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "jpg"));
               const d = await fileToDataUrl(f, 2560, 0.92);
-              if (d) { liveGuestMedia.spots[s].photos.push(await uploadPhotoToCloud(d, liveId)); addedP++; }
+              const dh = dataUrlSigHash(d);
+              if (dh && pStore.hashes.includes(dh)) { dupP++; continue; }
+              if (d) {
+                spot.photos.push(await uploadPhotoToCloud(d, liveId));
+                if (sig) { pStore.sigs.push(sig); seenSigs.add("p:" + sig); }
+                if (dh) pStore.hashes.push(dh);
+                addedP++;
+              }
             } catch(_) { failed++; }
           }
           for (let vIdx = 0; vIdx < vidFiles.length; vIdx++) {
             const f = vidFiles[vIdx];
+            const sig = fileSigKey(f);
+            if ((sig && (seenSigs.has("v:" + sig) || vSigs.includes(sig))) || existingVideoDup(spot.videos, f)) { dupV++; continue; }
             try {
               if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "mp4"));
               const mb = (f.size / (1024 * 1024)).toFixed(1);
+              setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편)`, false, false);
               const up = await uploadVideoToCloud(f, liveId, pct => {
                 setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, false);
               });
-              if (up) { liveGuestMedia.spots[s].videos.push(up); addedV++; }
+              if (up) { spot.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++; }
             } catch(_) { failed++; }
           }
+          const dupTotal = dupP + dupV;
           if (addedP || addedV) {
             setStatusBox("lv-guest-upload-status", `⏳ 저장 마무리 중...`, false, false);
             const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
             if (!ok) throw new Error("저장에 실패했어요.");
             mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
+            setStatusBox("lv-guest-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : (dupTotal ? `중복 ${dupTotal}개는 빼고 올렸어요.` : ""), false, false);
+            render();
+            toast(`${dedupeSummaryText(addedP, addedV, dupTotal, failed)}`);
+          } else if (dupTotal || failed) {
+            setStatusBox("lv-guest-upload-status", dupTotal ? `이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)` : `⚠️ ${failed}개 파일은 올리지 못했어요.`, false, false);
+            toast(`${dedupeSummaryText(0, 0, dupTotal, failed)}`);
+          }
+        } catch(err) {
+          setStatusBox("lv-guest-upload-status", err.message || "미디어 업로드 실패", true, false);
+        } finally {
+          liveGuestUploading = false;
+        }
+      })();
+      return;
+    }
             setStatusBox("lv-guest-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : "", false, false);
             render();
             if (addedP && addedV) toast(`사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
