@@ -1783,7 +1783,7 @@ textarea.inp{min-height:74px;resize:vertical}
     if ((id === "tr-host-cam" || id === "tr-host-file" || id === "tr-host-all-file" || id === "tr-host-vid-cam" || id === "tr-host-vid-file") && e.target.files?.length && liveDraft) {
       const isCamShot = id === "tr-host-cam";
       const isVidCam = id === "tr-host-vid-cam";
-      const fs = [...e.target.files].slice(0, 30);
+      const fs = [...e.target.files];
       e.target.value = "";
       const sIdxNow = liveDraft.spotIdx || 0;
       if (isCamShot) reopenNativeCameraOrPrompt("tr-host-cam", `장면 #${sIdxNow + 1} 다음 사진 찍기`);
@@ -1798,8 +1798,10 @@ textarea.inp{min-height:74px;resize:vertical}
           sp.videos = sp.videos || [];
           let addedP = 0, addedV = 0, failed = 0;
           let geoHint = sp._geoHint || "";
-          for (const f of imgFiles) {
+          for (let idx = 0; idx < imgFiles.length; idx++) {
+            const f = imgFiles[idx];
             try {
+              setStatusBox("tr-host-upload-status", `⏳ 사진 올리는 중... (${idx + 1}/${imgFiles.length}장)`, false, true);
               if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "jpg"));
               if (!geoHint) {
                 const gps = await extractExifGps(f);
@@ -1808,13 +1810,15 @@ textarea.inp{min-height:74px;resize:vertical}
               const d = await fileToDataUrl(f, 2560, 0.92);
               if (d) { sp.photos.push(await uploadPhotoToCloud(d, liveDraft.id)); addedP++; }
             } catch(_) { failed++; }
+            if ((idx + 1) % 10 === 0 && idx + 1 < imgFiles.length) { saveLiveDraft(); scheduleLivePush(); }
           }
-          for (const f of vidFiles) {
+          for (let vIdx = 0; vIdx < vidFiles.length; vIdx++) {
+            const f = vidFiles[vIdx];
             try {
               if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "mp4"));
               const mb = (f.size / (1024 * 1024)).toFixed(1);
               const up = await uploadVideoToCloud(f, liveDraft.id, pct => {
-                setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... ${pct}% (${mb}MB)`, false, true);
+                setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, true);
               });
               if (up) { sp.videos.push(up); addedV++; }
             } catch(_) { failed++; }
@@ -1836,7 +1840,7 @@ textarea.inp{min-height:74px;resize:vertical}
     if ((id === "tr-guest-cam" || id === "tr-guest-file" || id === "tr-guest-all-file" || id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
       const isCamShot = id === "tr-guest-cam";
       const isVidCam = id === "tr-guest-vid-cam";
-      const fs = [...e.target.files].slice(0, 20);
+      const fs = [...e.target.files];
       e.target.value = "";
       const s = liveViewerSpotIdx || 0;
       if (isCamShot) reopenNativeCameraOrPrompt("tr-guest-cam", `장면 #${s + 1} 다음 사진 찍기`);
@@ -1849,19 +1853,22 @@ textarea.inp{min-height:74px;resize:vertical}
         try {
           if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
           let addedP = 0, addedV = 0, failed = 0;
-          for (const f of imgFiles) {
+          for (let idx = 0; idx < imgFiles.length; idx++) {
+            const f = imgFiles[idx];
             try {
+              setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 사진 올리는 중... (${idx + 1}/${imgFiles.length}장)`, false, false);
               if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "jpg"));
               const d = await fileToDataUrl(f, 2560, 0.92);
               if (d) { liveGuestMedia.spots[s].photos.push(await uploadPhotoToCloud(d, liveId)); addedP++; }
             } catch(_) { failed++; }
           }
-          for (const f of vidFiles) {
+          for (let vIdx = 0; vIdx < vidFiles.length; vIdx++) {
+            const f = vidFiles[vIdx];
             try {
               if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "mp4"));
               const mb = (f.size / (1024 * 1024)).toFixed(1);
               const up = await uploadVideoToCloud(f, liveId, pct => {
-                setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... ${pct}% (${mb}MB)`, false, false);
+                setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, false);
               });
               if (up) { liveGuestMedia.spots[s].videos.push(up); addedV++; }
             } catch(_) { failed++; }
