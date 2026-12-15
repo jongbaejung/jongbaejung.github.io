@@ -208,6 +208,10 @@ padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .modal nav{display:flex;gap:10px;justify-content:flex-end}
 .modal button{height:44px;padding:0 18px;border-radius:12px;background:var(--bg)}
 .modal .del{background:var(--rec);color:#fff}
+.autoToast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-140%);z-index:3000;
+max-width:90vw;background:#14313dee;color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;
+box-shadow:0 6px 18px #0003;opacity:0;transition:transform .25s,opacity .25s;pointer-events:none;text-align:center}
+.autoToast.on{transform:translate(-50%,0);opacity:1}
 </style>
 <div class="dock"><div class="wrap">
   <div class="st" id="st"><b>기록 꺼짐</b>버튼을 누르면 지금부터 동선을 모아요</div>
@@ -780,7 +784,7 @@ function start(){
   tracking=true;try{localStorage.setItem('dongseon:on','1')}catch(e){}
   watchId=navigator.geolocation.watchPosition(onPos,e=>{
     $('st').innerHTML='<b>위치 권한 필요</b>'+(e.code===1?'브라우저 설정에서 위치를 허용해 주세요':'위치를 받지 못했어요, 다시 시도 중');
-    if(e.code===1)stop();
+    if(e.code===1){stop();$('st').innerHTML='<b>위치 권한 필요</b>브라우저 설정에서 위치를 허용한 뒤 다시 시도해 주세요';if(autoTalk)autoToast('위치 권한이 꺼져 있어 기록을 시작하지 못했어요')}
   },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
   keepAwake();$('go').textContent='기록 멈춤';$('go').classList.add('rec');status();
   view=new Date();render(true);
@@ -799,9 +803,47 @@ $('clr').onclick=()=>{$('mTxt').textContent=$('dlabel').firstChild.textContent+'
 $('mNo').onclick=()=>$('modal').style.display='none';
 $('mYes').onclick=()=>{try{localStorage.removeItem('dongseon:'+dkey(view))}catch(e){}delete dayCache[dkey(view)];$('modal').style.display='none';render(true);renderStats()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tracking)keepAwake()});
+// 다른 탭에서 중지(자동 중지 포함)하면 이 탭의 기록도 함께 멈춤
+window.addEventListener('storage',e=>{if(e&&e.key==='dongseon:on'&&e.newValue===null&&tracking)stop()});
+
+/* ---------- 자동 시작·중지 (갤럭시 '모드 및 루틴') ---------- */
+const qs=new URLSearchParams(location.search);
+const autoStartAsked=qs.get('autostart')==='1',autoStopAsked=qs.get('autostop')==='1';
+let autoTalk=autoStartAsked,autoToastT=null;
+function autoToast(msg){
+  let t=$('autoToast');
+  if(!t){t=document.createElement('div');t.id='autoToast';t.className='autoToast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');document.body.appendChild(t)}
+  t.textContent=msg;t.classList.add('on');
+  clearTimeout(autoToastT);autoToastT=setTimeout(()=>{t.classList.remove('on')},4200);
+}
+const watching=()=>tracking||watchId!==null;
+function permGuide(){
+  $('st').innerHTML='<b>위치 권한 필요</b>브라우저 설정에서 위치를 허용한 뒤 다시 열어 주세요';
+  autoToast('위치 권한이 꺼져 있어요. 브라우저 설정에서 허용해 주세요');
+}
+function autoStart(){
+  if(!('geolocation' in navigator)){autoToast('이 브라우저는 위치를 지원하지 않아요');return}
+  if(watching()){autoToast('이미 기록 중이에요. 그대로 이어 갈게요');return}
+  const begin=asked=>{if(watching())return;start();autoToast(asked?'위치 권한을 허용하면 바로 기록이 시작돼요':'자동으로 기록을 시작했어요')};
+  if(!(navigator.permissions&&navigator.permissions.query)){begin(false);return}
+  navigator.permissions.query({name:'geolocation'}).then(s=>{
+    if(s.state==='denied'){permGuide();return}
+    begin(s.state==='prompt');
+  }).catch(()=>begin(false));
+}
+function autoStop(){
+  let on=false;try{on=localStorage.getItem('dongseon:on')==='1'}catch(e){}
+  if(!watching()&&!on)return; // 이미 꺼져 있으면 그대로 대기
+  stop();
+  const k=dkey(new Date()),n=load(k).length;
+  autoToast('집 도착 등 자동 중지로 기록을 마쳤어요'+(n?' · 오늘 '+n+'개 지점 저장됨':''));
+}
+
 initMap();render(true);renderStats();
 let wasOn=false;try{wasOn=localStorage.getItem('dongseon:on')==='1'}catch(e){}
-if(wasOn)start();
+if(autoStopAsked){autoStop()}
+else{if(wasOn)start()}
+if(autoStartAsked&&!autoStopAsked)autoStart();
 }
 </script>
 </body>
