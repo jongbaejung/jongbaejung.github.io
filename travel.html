@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1215travel_live">
+<meta name="hub-version" content="1215travel_live2">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -171,6 +171,10 @@ textarea.inp{min-height:74px;resize:vertical}
   let cachedGeminiKey = "";
   let aiBusy = false;
   let aiSuggestion = null;
+  let scorePickOpen = false;
+  let scorePickBusy = false;
+  let scorePickRounds = [];
+  let scorePickErr = "";
 
   const esc = s => String(s == null ? "" : s)
     .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -647,6 +651,251 @@ textarea.inp{min-height:74px;resize:vertical}
     } catch(_) {}
   }
 
+  /* ---------- 스코어북 라운드 데이터 불러오기 (진행 중 라이브 + 저장된 라운드) ---------- */
+  const SCORE_LIVE_KEY = "golf-scorebook-live-v1";
+  const SCORE_USER_KEY = "golf-scorebook-user";
+
+  function readScorebookLive() {
+    try {
+      const raw = localStorage.getItem(SCORE_LIVE_KEY);
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || !d.active) return null;
+      return d;
+    } catch(_) { return null; }
+  }
+  function scorebookUserId() {
+    try {
+      const u = JSON.parse(localStorage.getItem(SCORE_USER_KEY) || "null");
+      if (u && u.id) return u.id;
+    } catch(_) {}
+    return currentUser?.id || "";
+  }
+  function scoreMediaKey(x) {
+    if (typeof x === "string") return x;
+    if (!x) return "";
+    return String(x.url || x.path || "");
+  }
+  function roundMediaStats(r) {
+    let photos = 0, videos = 0, memos = 0, holesPlayed = 0;
+    const hp = (r.holePhotos && typeof r.holePhotos === "object") ? r.holePhotos : {};
+    const hv = (r.holeVideos && typeof r.holeVideos === "object") ? r.holeVideos : {};
+    Object.keys(hp).forEach(k => { if (Array.isArray(hp[k])) photos += hp[k].length; });
+    Object.keys(hv).forEach(k => { if (Array.isArray(hv[k])) videos += hv[k].length; });
+    if (Array.isArray(r.photos)) photos += r.photos.length;
+    if (Array.isArray(r.videos)) videos += r.videos.length;
+    const hm = (r.holeMemos && typeof r.holeMemos === "object") ? r.holeMemos : {};
+    Object.keys(hm).forEach(k => { if (String(hm[k] || "").trim()) memos++; });
+    const pl = Array.isArray(r.players) ? r.players : [];
+    if (r.scores && typeof r.scores === "object") {
+      Object.keys(r.scores).forEach(n => { if (Array.isArray(r.scores[n])) holesPlayed = Math.max(holesPlayed, r.scores[n].filter(v => v !== "" && v !== null && !isNaN(v)).length); });
+    } else {
+      pl.forEach(p => { if (Array.isArray(p?.holes)) holesPlayed = Math.max(holesPlayed, p.holes.filter(v => Number(v) > 0).length); });
+    }
+    return { photos, videos, memos, holesPlayed };
+  }
+  function roundPlayerLine(r) {
+    const pl = Array.isArray(r.players) ? r.players : [];
+    return pl.map(p => {
+      const nm = String((typeof p === "string" ? p : p?.name) || "").trim();
+      if (!nm) return "";
+      let total = Number(typeof p === "object" ? p?.total : 0) || 0;
+      if (!total && Array.isArray(p?.holes)) total = p.holes.reduce((a, b) => a + (Number(b) || 0), 0);
+      return total ? `${esc(nm)} ${total}` : esc(nm);
+    }).filter(Boolean).join(" · ");
+  }
+  function scoreRoundLabel(r) {
+    const course = String(r.course || "골프장 미입력").trim();
+    const date = String(r.date || "").trim();
+    const st = roundMediaStats(r);
+    return { course, date, st };
+  }
+
+  async function loadScorebookRounds() {
+    if (scorePickBusy) return;
+    scorePickBusy = true;
+    scorePickErr = "";
+    render();
+    try {
+      const uid = scorebookUserId();
+      if (!uid) throw new Error("스코어북 로그인 정보 없음");
+      const res = await suRpc("sb_get_rounds", { p_user_id: uid, p_include_all: false });
+      if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "-"));
+      const rows = await res.json();
+      scorePickRounds = (Array.isArray(rows) ? rows : []).map(r => {
+        const d = r.data || {};
+        d.id = r.id;
+        d.date = r.date || d.date;
+        d.course = r.course || d.course;
+        return d;
+      }).filter(x => x && !x._isLiveDraft)
+        .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
+        .slice(0, 20);
+    } catch(e) {
+      scorePickErr = "저장된 라운드를 불러오지 못했어요. " + (e && e.message ? "(" + e.message + ")" : "");
+    } finally {
+      scorePickBusy = false;
+      render();
+    }
+  }
+
+  function travelSpotForHoleLocal(holeIdx, courseName) {
+    const h = Math.max(0, Math.min(17, Number(holeIdx) || 0));
+    if (!Array.isArray(liveDraft.spots)) liveDraft.spots = [];
+    let sp = liveDraft.spots.find(x => x && Number(x._hole) === h);
+    if (sp) return sp;
+    sp = { id: newId("sp"), title: `${h + 1}번 홀`, time: nowTimeStr(), place: String(courseName || "").slice(0, 60), note: "", photos: [], videos: [], _hole: h };
+    liveDraft.spots.push(sp);
+    return sp;
+  }
+
+  function roundSummaryText(r, fromLive) {
+    const course = String(r.course || "").trim() || "라운드";
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || "")) ? r.date : "";
+    const hc = Number(r.holeCount) === 9 ? 9 : 18;
+    const par = Array.isArray(r.par) && r.par.length >= 9 ? r.par : [];
+    const pl = Array.isArray(r.players) ? r.players : [];
+    const lines = pl.map(p => {
+      const nm = String((typeof p === "string" ? p : p?.name) || "").trim();
+      if (!nm) return "";
+      const holes = Array.isArray(p?.holes) ? p.holes.slice(0, hc) : [];
+      const played = holes.filter(x => Number(x) > 0).length;
+      const total = Number(p?.total) || holes.reduce((a, b) => a + (Number(b) || 0), 0);
+      let rel = "";
+      if (par.length && played) {
+        let ps = 0;
+        for (let i = 0; i < hc; i++) if (Number(holes[i]) > 0) ps += Number(holes[i]) - (Number(par[i]) || 4);
+        rel = ps === 0 ? " E" : (ps > 0 ? ` +${ps}` : ` ${ps}`);
+      }
+      return `· ${nm} ${total}타${rel} (${played}홀)`;
+    }).filter(Boolean);
+    const head = `⛳ ${course}${date ? " · " + date : ""}${fromLive ? " · 진행 중" : ""} (${hc}홀 기준)`;
+    return lines.length ? `${head}\n${lines.join("\n")}` : `${head}\n· 입력된 타수가 없어요`;
+  }
+
+  async function importScorebookRound(r, fromLive) {
+    if (!liveDraft) { toast("먼저 여행·상황 기록을 시작해 주세요."); return; }
+    if (scorePickBusy) return;
+    scorePickBusy = true;
+    render();
+    try {
+      const course = String(r.course || "").trim();
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || "")) ? r.date : "";
+      const pl = Array.isArray(r.players) ? r.players : [];
+      const names = pl.map(p => String((typeof p === "string" ? p : p?.name) || "").trim()).filter(Boolean);
+      const myName = String(currentUser?.name || "").trim();
+      // 1) 빈 항목 채우기
+      if (course) {
+        if (!String(liveDraft.title || "").trim()) liveDraft.title = `${course} 라운딩`;
+        if (!String(liveDraft.place || "").trim()) liveDraft.place = course.slice(0, 60);
+      }
+      if (date) {
+        const today = todayStr();
+        if (!liveDraft.startDate || liveDraft.startDate === today) liveDraft.startDate = date;
+        if (!liveDraft.endDate || liveDraft.endDate === today) liveDraft.endDate = date;
+      }
+      if (!String(liveDraft.companions || "").trim() && names.length) {
+        const others = names.filter(n => n !== myName);
+        liveDraft.companions = (others.length ? others : names).join(", ").slice(0, 90);
+      }
+      if (!Array.isArray(liveDraft.spots)) liveDraft.spots = [];
+      // 2) 스코어 요약 장면
+      const summary = roundSummaryText(r, fromLive);
+      let sumSpot = liveDraft.spots.find(s => s && s._roundSummary);
+      const first = liveDraft.spots[0];
+      const firstEmpty = liveDraft.spots.length === 1 && first && first._hole === undefined && !(first.photos || []).length && !(first.videos || []).length && !String(first.note || "").trim();
+      if (!sumSpot) {
+        if (firstEmpty) {
+          sumSpot = first;
+          sumSpot.title = "⛳ 라운드 스코어 요약";
+          sumSpot.time = nowTimeStr();
+        } else {
+          sumSpot = { id: newId("sp"), title: "⛳ 라운드 스코어 요약", time: nowTimeStr(), place: course, note: "", photos: [], videos: [] };
+          liveDraft.spots.unshift(sumSpot);
+        }
+        sumSpot._roundSummary = true;
+      }
+      sumSpot.photos = Array.isArray(sumSpot.photos) ? sumSpot.photos : [];
+      sumSpot.videos = Array.isArray(sumSpot.videos) ? sumSpot.videos : [];
+      const prevNote = String(sumSpot.note || "").trim();
+      sumSpot.note = prevNote ? (prevNote.includes(summary) ? prevNote : `${prevNote}\n\n${summary}`) : summary;
+      if (course && !String(sumSpot.place || "").trim()) sumSpot.place = course;
+      // 3) 홀별 사진·동영상·메모 가져오기
+      const hp = (r.holePhotos && typeof r.holePhotos === "object") ? r.holePhotos : {};
+      const hv = (r.holeVideos && typeof r.holeVideos === "object") ? r.holeVideos : {};
+      const hm = (r.holeMemos && typeof r.holeMemos === "object") ? r.holeMemos : {};
+      const holeKeys = [...new Set([...Object.keys(hp), ...Object.keys(hv), ...Object.keys(hm)])].sort((a, b) => (Number(a) || 0) - (Number(b) || 0));
+      let addedP = 0, addedV = 0, memoCnt = 0;
+      holeKeys.forEach(k => {
+        const h = Number(k);
+        if (!Number.isFinite(h) || h < 0 || h > 17) return;
+        const photos = Array.isArray(hp[k]) ? hp[k] : [];
+        const videos = Array.isArray(hv[k]) ? hv[k] : [];
+        const memo = String(hm[k] || "").trim();
+        if (!photos.length && !videos.length && !memo) return;
+        const sp = travelSpotForHoleLocal(h, course);
+        sp.photos = Array.isArray(sp.photos) ? sp.photos : [];
+        sp.videos = Array.isArray(sp.videos) ? sp.videos : [];
+        photos.forEach(u => { if (u && !sp.photos.some(x => scoreMediaKey(x) === scoreMediaKey(u))) { sp.photos.push(u); addedP++; } });
+        videos.forEach(v => { const key = scoreMediaKey(v); if (!key) return; if (!sp.videos.some(x => scoreMediaKey(x) === key)) { sp.videos.push(v); addedV++; } });
+        if (memo) {
+          const cur = String(sp.note || "").trim();
+          if (!cur.includes(memo)) { sp.note = cur ? `${cur}\n${memo}` : memo; memoCnt++; }
+        }
+      });
+      // 4) 라운드 전체 사진·동영상은 요약 장면에
+      (Array.isArray(r.photos) ? r.photos : []).forEach(u => { if (u && !sumSpot.photos.some(x => scoreMediaKey(x) === scoreMediaKey(u))) { sumSpot.photos.push(u); addedP++; } });
+      (Array.isArray(r.videos) ? r.videos : []).forEach(v => { const key = scoreMediaKey(v); if (!key) return; if (!sumSpot.videos.some(x => scoreMediaKey(x) === key)) { sumSpot.videos.push(v); addedV++; } });
+      // 5) 저장·공유
+      saveLiveDraft();
+      scheduleLivePush();
+      scorePickOpen = false;
+      toast(`⛳ 스코어북에서 사진 ${addedP}장 · 동영상 ${addedV}편 · 홀 메모 ${memoCnt}개를 가져왔어요`);
+    } catch(err) {
+      console.warn("Score import err:", err);
+      toast("스코어북 데이터를 가져오지 못했어요. 다시 시도해 주세요");
+    } finally {
+      scorePickBusy = false;
+      render();
+    }
+  }
+
+  function renderScorePicker() {
+    if (!scorePickOpen) return "";
+    const live = readScorebookLive();
+    const liveInfo = live ? scoreRoundLabel(live) : null;
+    const rowBtn = `display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border-radius:9px;border:0;background:var(--green);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer`;
+    return `<div class="card" style="border:1.5px solid #93c5fd;background:#f8fbff">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+        <b style="font-size:15.5px">⛳ 스코어북에서 불러오기</b>
+        <button class="btn small" data-act="score-pick-close">닫기</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px">스코어북의 라운드 스코어·홀 메모·사진·동영상을 이 기록으로 가져와요. 이미 있는 항목은 중복되지 않아요.</div>
+      ${live && liveInfo ? `<div style="padding:10px 12px;border-radius:10px;background:#fff;border:1.5px solid #fca5a5;margin-bottom:10px">
+        <div style="font-size:12.5px;font-weight:800;color:#b91c1c;margin-bottom:2px">🔴 진행 중인 라이브 라운드</div>
+        <div style="font-size:13.5px;font-weight:800">${esc(liveInfo.course)} <span style="font-weight:600;color:var(--muted)">${esc(liveInfo.date || "")}</span></div>
+        <div style="font-size:12px;color:#334155;margin-top:2px">${roundPlayerLine(live) || "플레이어 없음"}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin:3px 0 8px">${liveInfo.st.holesPlayed}홀 입력 · 📷 ${liveInfo.st.photos} · 🎬 ${liveInfo.st.videos} · 📝 ${liveInfo.st.memos}</div>
+        <button type="button" data-act="score-pick-import" data-src="live" style="${rowBtn};width:100%">이 라이브 라운드 가져오기</button>
+      </div>` : `<div style="padding:10px 12px;border-radius:10px;background:#fff;border:1px dashed var(--line);margin-bottom:10px;font-size:12.5px;color:var(--muted)">지금 진행 중인 스코어북 라이브 라운드가 없어요.</div>`}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <b style="font-size:13.5px">📚 저장된 라운드</b>
+        <button class="btn small" data-act="score-pick-refresh">${scorePickBusy ? "불러오는 중…" : "🔄 새로고침"}</button>
+      </div>
+      ${scorePickErr ? `<div style="font-size:12.5px;color:#b91c1c;padding:6px 0">${esc(scorePickErr)}</div>` : ""}
+      ${scorePickBusy && !scorePickRounds.length ? `<div style="font-size:12.5px;color:var(--muted);padding:8px 0">불러오는 중…</div>` : ""}
+      ${scorePickRounds.length ? scorePickRounds.map(r => {
+        const info = scoreRoundLabel(r);
+        return `<div style="padding:9px 11px;border-radius:10px;background:#fff;border:1px solid var(--line);margin-bottom:7px">
+          <div style="font-size:13.5px;font-weight:800">${esc(info.course)} <span style="font-weight:600;font-size:12px;color:var(--muted)">${esc(info.date || "")}</span></div>
+          <div style="font-size:12px;color:#334155;margin-top:2px">${roundPlayerLine(r) || "-"}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin:3px 0 7px">📷 ${info.st.photos} · 🎬 ${info.st.videos} · 📝 ${info.st.memos}${info.st.holesPlayed ? ` · ${info.st.holesPlayed}홀` : ""}</div>
+          <button type="button" data-act="score-pick-import" data-src="saved" data-id="${esc(r.id)}" style="${rowBtn};width:100%">이 라운드 가져오기</button>
+        </div>`;
+      }).join("") : (!scorePickBusy && !scorePickErr ? `<div style="font-size:12.5px;color:var(--muted);padding:6px 0">저장된 라운드가 없어요.</div>` : "")}
+    </div>`;
+  }
+
 /* ---------- 중복 파일 자동 제외 (같은 사진·동영상 여러 번 올리기 방지) ---------- */
 function mediaSigHash(str){
   const s = String(str || "");
@@ -853,6 +1102,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const spotOpts = spots.map((s, i) => `<option value="${i}" ${i===sIdx?"selected":""}>#${i+1} ${esc(s.title || ("장면 " + (i+1)))}</option>`).join("");
 
     return `
+      ${renderScorePicker()}
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
           <b style="font-size:16px">📝 여행·상황 상세 설정</b>
@@ -874,6 +1124,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             ✈️ 사진·동영상 자동 동시 저장
           </label>
           <button type="button" class="btn primary" data-act="open-score-live" style="width:100%;min-height:46px;margin-top:8px;font-size:15px;font-weight:800">⛳ 스코어 라이브 입력 열기 ↗</button>
+          <button type="button" class="btn" data-act="score-pick-open" style="width:100%;min-height:42px;margin-top:6px;font-size:13.5px;font-weight:800;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8">📥 스코어북 데이터 불러오기</button>
         </div>` : ""}
         <div class="row2">
           <div><label class="lbl">시작일</label><input id="tr-start" type="date" class="inp" value="${esc(liveDraft.startDate)}"></div>
@@ -919,6 +1170,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             <select id="tr-spot-sel" class="inp" style="width:auto;padding:5px 8px;font-size:13px;font-weight:700">${spotOpts}</select>
             <button class="btn small" data-act="spot-next">▶</button>
             <button class="btn small primary" data-act="spot-add">+ 장면 추가</button>
+            <button class="btn small" data-act="score-pick-open" style="background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:800">📥 스코어북</button>
           </div>
         </div>
 
@@ -1842,6 +2094,29 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       saveLiveDraft(); scheduleLivePush(); render();
       toast("⛳ 스코어 라이브 기록을 열었어요. 제목·장소를 채운 뒤 '스코어 라이브 입력 열기'를 누르세요.");
       try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch(_) {}
+      return;
+    }
+    if (a === "score-pick-open") {
+      if (!liveDraft) { toast("먼저 여행·상황 기록을 시작해 주세요."); return; }
+      scorePickOpen = true;
+      render();
+      if (!scorePickRounds.length && !scorePickBusy) await loadScorebookRounds();
+      return;
+    }
+    if (a === "score-pick-close") { scorePickOpen = false; render(); return; }
+    if (a === "score-pick-refresh") { await loadScorebookRounds(); return; }
+    if (a === "score-pick-import") {
+      const src = t.dataset.src || "saved";
+      if (src === "live") {
+        const live = readScorebookLive();
+        if (!live) { toast("진행 중인 라이브 라운드가 없어요."); return; }
+        await importScorebookRound(live, true);
+        return;
+      }
+      const rid = t.dataset.id || "";
+      const r = scorePickRounds.find(x => x.id === rid);
+      if (!r) { toast("라운드를 찾지 못했어요. 새로고침해 주세요."); return; }
+      await importScorebookRound(r, false);
       return;
     }
     if (a === "open-score-live") {
