@@ -1990,11 +1990,32 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const u = String(document.getElementById("lg-user")?.value || "").trim().toLowerCase();
       const p = document.getElementById("lg-pass")?.value || "";
       if (!u || !p) { toast("아이디와 비밀번호를 입력하세요."); return; }
-      if (u === "jongbaejung") {
+
+      // sb_login RPC는 {ok, user}가 아니라 [{id, username, name}] 배열을 돌려줍니다.
+      let serverUser = null;
+      try {
         const res = await suRpc("sb_login", { p_username: u, p_password: p });
-        const data = await res.json();
-        if (!data?.ok || !data.user) { toast(data?.error || "로그인 실패"); return; }
-        currentUser = data.user;
+        if (res.ok) {
+          const rows = await res.json().catch(() => null);
+          const usr = Array.isArray(rows) ? rows[0] : (rows && rows.user ? rows.user : null);
+          if (usr && usr.id) serverUser = usr;
+        }
+      } catch (_) {}
+
+      if (serverUser) {
+        // 서버 계정으로 확인된 경우 — 여행 가족 명부에 같은 아이디가 있으면 그 명부의 id·권한을 씁니다.
+        await loadFamilyAccounts(); // 명부를 못 읽어도 서버 로그인은 그대로 진행
+        const uname = serverUser.username || u;
+        const fam = Array.isArray(familyAccounts) ? familyAccounts.find(x => x.username === uname) : null;
+        if (fam && fam.status === "pending") { toast("⏳ 정종배 님의 승인 대기 중입니다."); return; }
+        if (fam && fam.status && fam.status !== "approved") { toast("⛔ 사용이 제한된 계정입니다."); return; }
+        const isBoss = uname === "jongbaejung";
+        currentUser = {
+          id: (fam && fam.id) || serverUser.id,
+          username: uname,
+          name: (fam && fam.name) || serverUser.name || uname,
+          role: isBoss ? "admin" : ((fam && fam.role) || "member")
+        };
       } else {
         if (!(await ensureFamilyAccountsLoaded())) return;
         const acc = familyAccounts.find(x => x.username === u);

@@ -1,11 +1,9 @@
-const CACHE_NAME = "jjb-hub-v1215wife_share";
+const CACHE_NAME = "jjb-hub-v1215clean";
 const PRECACHE = [
   "./",
   "./index.html",
   "./scorebook.html",
   "./travel.html",
-  "./putting-sensor-test.html",
-  "./putting-camera-test.html",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"
