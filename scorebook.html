@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1215editfix"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1215wife_share"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1e5330">
 <meta name="mobile-web-app-capable" content="yes">
@@ -654,6 +654,54 @@ const suHeaders = {
   "Content-Type": "application/json"
 };
 
+/* ---------- 아내(조선희) 계정 공유 ---------- */
+const WIFE_SHARE_OWNER_ID = "efe3ad1a-9779-4c2a-b442-0f4868116460";
+const WIFE_SHARE_OWNER_USERNAME = "jongbaejung";
+const WIFE_SHARE_OWNER_NAME = "정종배";
+const WIFE_SHARE_USERNAME = "sunnyda76";
+const WIFE_SHARE_LABEL = "아내(조선희)";
+const WIFE_SHARE_PATH = `round-media/wife_share/${WIFE_SHARE_OWNER_ID}/rounds.json`;
+function isHubOwner(){
+  return !!(currentUser && (currentUser.id === WIFE_SHARE_OWNER_ID || currentUser.username === WIFE_SHARE_OWNER_USERNAME || currentUser.username === "jongbae" || currentUser.is_admin));
+}
+function canReceiveWifeShare(){
+  return !!(currentUser && !isHubOwner() && currentUser.username === WIFE_SHARE_USERNAME);
+}
+function wifeShareOwnerTag(r){
+  return (r && r._shared) ? String(r._sharedFrom || WIFE_SHARE_OWNER_NAME) : WIFE_SHARE_OWNER_NAME;
+}
+async function pushWifeShareNow(){
+  if (!isHubOwner() || !navigator.onLine) return false;
+  const shared = rounds.filter(r => r && !r._isLiveDraft && !r._shared && r.shareWife);
+  const payload = {
+    owner: { id: currentUser.id, username: currentUser.username, name: currentUser.name || WIFE_SHARE_OWNER_NAME },
+    updatedAt: Date.now(),
+    count: shared.length,
+    rounds: sorted(shared)
+  };
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${WIFE_SHARE_PATH}`, {
+      method: "POST",
+      headers: { ...suHeaders, "x-upsert": "true", "cache-control": "no-cache" },
+      body: JSON.stringify(payload)
+    });
+    return !!(res && res.ok);
+  } catch (_) { return false; }
+}
+async function loadWifeSharedRounds(){
+  if (!canReceiveWifeShare()) return [];
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${WIFE_SHARE_PATH}?t=${Date.now()}`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, "cache-control": "no-cache" }
+    });
+    if (!res.ok) return [];
+    const j = await res.json();
+    const list = Array.isArray(j && j.rounds) ? j.rounds : [];
+    const fromName = (j && j.owner && (j.owner.name || j.owner.username)) || WIFE_SHARE_OWNER_NAME;
+    return list.filter(r => r && r.id).map(r => ({ ...r, _shared: true, _sharedFrom: fromName }));
+  } catch (_) { return []; }
+}
+
 let currentUser = null;
 let authModalOpen = false;
 let pwaModalOpen = false;
@@ -824,7 +872,9 @@ async function loadCloudRounds() {
         if (idx >= 0) merged[idx] = pr;
         else merged.unshift(pr);
       });
-      rounds = merged;
+      const sharedRows = await loadWifeSharedRounds();
+      const ownIds = new Set(merged.map(x => x.id));
+      rounds = sharedRows.length ? merged.concat(sharedRows.filter(sr => !ownIds.has(sr.id))) : merged;
       localSave();
     } else {
       localLoad();
@@ -1509,6 +1559,33 @@ function markClass(score, par){ if(!score||!par) return ""; const d=score-par;
 function allRounds(){
   return rounds.filter(r => !r._isLiveDraft);
 }
+/* 공유받은 라운드는 목록·상세에만 보이고 내 통계·그린피 합계에는 넣지 않는다 */
+function statRounds(){
+  return rounds.filter(r => !r._isLiveDraft && !r._shared);
+}
+function roundActionChips(r){
+  const ro = !!r._shared;
+  const id = r.id;
+  const badge = ro
+    ? `<span class="chip" style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;font-weight:800">🤝 ${esc(wifeShareOwnerTag(r))} 님 공유 · 읽기 전용</span>`
+    : (r.shareWife ? `<span class="chip" style="background:#fce7f3;color:#9d174d;border:1px solid #f9a8d4;font-weight:800">👩‍❤️‍👨 공유중</span>` : "");
+  const share = `<button class="btn small" style="background:#e8f5e9;border:1.5px solid #81c784;color:#1b5e20;font-weight:700;display:inline-flex;align-items:center;gap:3px;" data-act="share-card-img" data-id="${id}">📸 공유</button>`;
+  if (ro) return badge + share;
+  const star = r.demo ? "" : `<button class="btn small${r.star?" primary":""}" data-act="star" data-id="${id}" aria-pressed="${!!r.star}">${r.star?"★ 기억":"☆ 기억"}</button>`;
+  const photo = `<label class="btn small" for="qp-${id}" style="background:#e3f2fd;border:1.5px solid #64b5f6;color:#0d47a1;font-weight:700;display:inline-flex;align-items:center;gap:3px;cursor:pointer;" title="수정 안 눌러도 바로 사진 추가">
+          <span>➕ 사진</span>
+        </label>
+        <input id="qp-${id}" class="cam-input" type="file" accept="image/*" multiple data-quick-photo="${id}">`;
+  const video = `<label class="btn small" for="qv-${id}" style="background:#ede9fe;border:1.5px solid #a78bfa;color:#4c1d95;font-weight:700;display:inline-flex;align-items:center;gap:3px;cursor:pointer;" title="수정 안 눌러도 바로 동영상 추가">
+          <span>🎬 동영상</span>
+        </label>
+        <input id="qv-${id}" class="cam-input" type="file" accept="video/*" multiple data-quick-video="${id}">`;
+  const edit = `<button class="btn small${editingRoundId===id?" primary":""}" data-act="toggle-edit" data-id="${id}">${editingRoundId===id?"수정 닫기":"✏️ 수정"}</button>`;
+  const del = pendingDelete === id
+    ? `<div class="confirm">이 라운드를 지울까요? <button class="btn small danger" data-act="del-yes" data-id="${id}">지우기</button> <button class="btn small" data-act="del-no">취소</button></div>`
+    : `<button class="btn small" data-act="del" data-id="${id}">삭제</button>`;
+  return badge + star + photo + video + edit + share + del;
+}
 function sorted(list){ return list.slice().sort((a,b)=> (b.date||"").localeCompare(a.date||"") || (b.createdAt||0)-(a.createdAt||0)); }
 function knownNames(){ const s=new Set(); rounds.forEach(r=>r.players.forEach(p=>s.add(p.name))); return [...s]; }
 
@@ -1552,9 +1629,11 @@ function localSave(){
 
 async function saveRound(r){
   await saveCloudRound(r);
+  if (isHubOwner()) { try { await pushWifeShareNow(); } catch(_) {} }
 }
 async function deleteRound(id){
   await deleteCloudRound(id);
+  if (isHubOwner()) { try { await pushWifeShareNow(); } catch(_) {} }
 }
 
 /* ---------- 렌더 ---------- */
@@ -2768,6 +2847,7 @@ function countHoleMedia(obj) {
 const _syncedGuestSet = new Set();
 async function syncGuestMediaToRound(r, force) {
   if (!r || !currentUser || !navigator.onLine) return false;
+  if (r._shared) return false;
   const sids = [...new Set([r.id, r.liveShareId].filter(Boolean))];
   if (!sids.length) return false;
   let changed = false;
@@ -3792,6 +3872,10 @@ function viewLiveInput() {
       <button type="button" class="btn small" data-act="live-to-travel-note" style="min-height:34px;font-weight:800;background:#fefce8;border-color:#fde047;color:#854d0e">📝 스코어 요약 남기기</button>
       <span style="font-size:11px;color:${travelOn ? "#166534" : "var(--muted)"};font-weight:700;width:100%">${esc(travelSpotTitle(tDraft))}${travelOn && travelLastSync ? ` · 마지막 동시 저장 ${travelLastSync.hole + 1}번 홀 ${new Date(travelLastSync.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} (사진 ${travelLastSync.photos} · 영상 ${travelLastSync.videos})` : ""}</span>` : `<span style="font-size:11.5px;color:var(--muted)">여행 기록을 시작하면 올린 사진이 그 기록에도 함께 쌓여요</span>`}
     </div>
+    ${isHubOwner()?`<label for="lv-share-wife" style="display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:10px 12px;border-radius:10px;background:#fdf2f8;border:1.5px solid #f9a8d4;font-size:13.5px;font-weight:800;color:#9d174d;cursor:pointer;">
+      <input type="checkbox" id="lv-share-wife" ${liveDraft.shareWife?"checked":""} style="width:20px;height:20px;accent-color:#db2777;margin:0;">
+      <span>👨‍👩‍👧‍👦 아내(조선희)에게 공유</span>
+    </label>`:""}
     <div class="live-actions">
       <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? `💾 ${hc}홀 저장하기` : "💾 저장하기")}</button>
       <button class="btn" data-act="live-cancel" style="flex:0 0 110px;color:#b91c1c;border-color:#fca5a5;background:#fef2f2">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 삭제하기"}</button>
@@ -4806,20 +4890,7 @@ function viewRounds(){
     return `${grp}<div class="card ${ri % 2 === 1 ? "round-alt" : "round-pink"}">
       <div class="round-head">
         <div class="meta"><span class="date">${esc(r.date)}${r.teeTime?` · ${esc(r.teeTime)} 티업`:""}${(adminViewMode !== "mine")&&r.by?` · <b style="color:#1b5e20">작성자: ${esc(adminUsersMap[r.by]?`${adminUsersMap[r.by].name} (@${adminUsersMap[r.by].username})`:((r.by==="efe3ad1a-9779-4c2a-b442-0f4868116460"||r.by==="20a154f4-ce41-4513-ad5e-b0a14d746554")?`대표님 (@${currentUser?.username||'jongbaejung'})`:r.by.slice(0,8)))}</b>`:""}</span><span class="course">${esc(r.course||"골프장 미입력")}${Array.isArray(r.courses)&&r.courses.length?`<span class="course-sub"> · ${esc(r.courses.join("/"))}</span>`:""}</span>${r.greenFee?`<span class="date" style="color:#111827">그린피 <b>${won(r.greenFee)}</b></span>`:""}</div>
-        <div class="chips" style="align-items:center">${r.demo?"":`<button class="btn small${r.star?" primary":""}" data-act="star" data-id="${r.id}" aria-pressed="${!!r.star}">${r.star?"★ 기억":"☆ 기억"}</button>`}
-        <label class="btn small" for="qp-${r.id}" style="background:#e3f2fd;border:1.5px solid #64b5f6;color:#0d47a1;font-weight:700;display:inline-flex;align-items:center;gap:3px;cursor:pointer;" title="수정 안 눌러도 바로 사진 추가">
-          <span>➕ 사진</span>
-        </label>
-        <input id="qp-${r.id}" class="cam-input" type="file" accept="image/*" multiple data-quick-photo="${r.id}">
-        <label class="btn small" for="qv-${r.id}" style="background:#ede9fe;border:1.5px solid #a78bfa;color:#4c1d95;font-weight:700;display:inline-flex;align-items:center;gap:3px;cursor:pointer;" title="수정 안 눌러도 바로 동영상 추가">
-          <span>🎬 동영상</span>
-        </label>
-        <input id="qv-${r.id}" class="cam-input" type="file" accept="video/*" multiple data-quick-video="${r.id}">
-        <button class="btn small${editingRoundId===r.id?" primary":""}" data-act="toggle-edit" data-id="${r.id}">${editingRoundId===r.id?"수정 닫기":"✏️ 수정"}</button>
-        <button class="btn small" style="background:#e8f5e9;border:1.5px solid #81c784;color:#1b5e20;font-weight:700;display:inline-flex;align-items:center;gap:3px;" data-act="share-card-img" data-id="${r.id}">📸 공유</button>
-        ${pendingDelete === r.id
-  ? `<div class="confirm">이 라운드를 지울까요? <button class="btn small danger" data-act="del-yes" data-id="${r.id}">지우기</button> <button class="btn small" data-act="del-no">취소</button></div>`
-  : `<button class="btn small" data-act="del" data-id="${r.id}">삭제</button>`}</div>
+        <div class="chips" style="align-items:center">${roundActionChips(r)}</div>
       </div>
       <div class="totals" data-act="open" data-id="${r.id}" style="cursor:pointer">${totals.map(x=>`<div class="tot ${x.t===best?"win":""}">${esc(x.n)} <b>${x.t?x.t:"-"}</b>${x.t?`<span class="rel">${relStr(x.t-pt)}</span>`:""}</div>`).join("")}</div>
       ${roundBadges(r)}${r.greenFee ? `<span class="badge" style="background:#eaf5ec;color:#1b5e20;border:1px solid #9ccc9c;font-weight:700">💳 그린피 ${Number(r.greenFee).toLocaleString()}원</span>` : ""}${roundSummary(r)}
@@ -4828,7 +4899,7 @@ function viewRounds(){
           ${(Array.isArray(r.photos) ? r.photos : []).map((pid, pidx) => `
             <div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
               <img src="${photoUrl(pid)}" alt="추억 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer;" data-act="view-photo" data-pid="${esc(pid)}">
-              <button class="btn small danger" data-act="del-round-photo" data-id="${r.id}" data-pidx="${pidx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;" title="사진 삭제">✕</button>
+              <button class="btn small danger" data-act="del-round-photo" data-id="${r.id}" data-pidx="${pidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;" title="사진 삭제">✕</button>
             </div>`).join("")}
           ${(Array.isArray(r.videos) ? r.videos : []).map((vid, vidx) => `
             <div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #a78bfa;background:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,0.12);cursor:pointer;" data-act="view-video" data-vurl="${esc(videoUrl(vid))}" title="동영상 재생">
@@ -4836,14 +4907,14 @@ function viewRounds(){
               <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);pointer-events:none;">
                 <span style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,0.9);color:#111;display:flex;align-items:center;justify-content:center;font-size:12px;padding-left:2px;">▶</span>
               </div>
-              <button class="btn small danger" data-act="del-round-video" data-id="${r.id}" data-vidx="${vidx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;z-index:2;" title="동영상 삭제">✕</button>
+              <button class="btn small danger" data-act="del-round-video" data-id="${r.id}" data-vidx="${vidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;z-index:2;" title="동영상 삭제">✕</button>
             </div>`).join("")}
-          <label for="qpt-${r.id}" style="flex:0 0 68px;width:68px;height:68px;border-radius:8px;border:2px dashed #90caf9;background:#f0f7ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#1976d2;font-size:11px;font-weight:700;gap:2px;" title="사진 바로 추가">
+          <label for="qpt-${r.id}" style="${r._shared?"display:none;":""}flex:0 0 68px;width:68px;height:68px;border-radius:8px;border:2px dashed #90caf9;background:#f0f7ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#1976d2;font-size:11px;font-weight:700;gap:2px;" title="사진 바로 추가">
             <span style="font-size:18px;line-height:1;">➕</span>
             <span>사진</span>
           </label>
           <input id="qpt-${r.id}" class="cam-input" type="file" accept="image/*" multiple data-quick-photo="${r.id}">
-          <label for="qvt-${r.id}" style="flex:0 0 68px;width:68px;height:68px;border-radius:8px;border:2px dashed #c4b5fd;background:#f5f3ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#5b21b6;font-size:11px;font-weight:700;gap:2px;" title="동영상 바로 추가">
+          <label for="qvt-${r.id}" style="${r._shared?"display:none;":""}flex:0 0 68px;width:68px;height:68px;border-radius:8px;border:2px dashed #c4b5fd;background:#f5f3ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#5b21b6;font-size:11px;font-weight:700;gap:2px;" title="동영상 바로 추가">
             <span style="font-size:18px;line-height:1;">🎬</span>
             <span>동영상</span>
           </label>
@@ -4921,6 +4992,14 @@ function roundDetail(r,hasHoles){
           </div>
         </div>
 
+        <div class="field" style="flex-basis:100%;margin-top:6px;padding:10px 12px;border-radius:10px;background:#fdf2f8;border:1.5px solid #f9a8d4;">
+          <label for="ed-share-${r.id}" style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;color:#9d174d;cursor:pointer;margin:0;">
+            <input type="checkbox" id="ed-share-${r.id}" ${r.shareWife?"checked":""} style="width:20px;height:20px;accent-color:#db2777;margin:0;">
+            <span>👨‍👩‍👧‍👦 아내(조선희)에게 공유</span>
+          </label>
+          <div style="font-size:11.5px;color:#9d174d;opacity:0.85;margin-top:4px;">체크한 라운드만 조선희 님 계정에서 볼 수 있어요. (보기 전용 · 수정·삭제 불가)</div>
+        </div>
+
         <div class="chips" style="margin-top:12px;flex-basis:100%">
           <button class="btn small primary" style="padding:10px 18px;font-weight:700" data-act="save-when" data-id="${r.id}">수정 내용 저장</button>
           <button class="btn small" style="padding:10px 14px" data-act="toggle-edit" data-id="${r.id}">수정 취소</button>
@@ -4943,6 +5022,7 @@ function roundDetail(r,hasHoles){
 }
 /* 저장한 스코어 수정 */
 function scoreEditBtn(r){
+  if (r && r._shared) return "";
   return r.demo ? "" : `<div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" style="background:#f0f5f1;border:1px solid #b2d6b7;color:#1e5429;font-weight:600;padding:8px 14px" data-act="score-edit" data-id="${r.id}">⛳ 홀별 스코어 / 파 수정하기</button><button class="btn small" style="background:#fff5f5;border:1px solid #fca5a5;color:#b91c1c;font-weight:700;padding:8px 14px" data-act="share-saved-round" data-id="${r.id}">🔗 동반자 보기 링크 공유</button></div>`;
 }
 function scoreEditor(r){
@@ -5834,8 +5914,8 @@ function feePeriod(R=feeRange){
   return {from:R.from||"0000-01-01", to:R.to||"9999-12-31", label:"전체 기간"};
 }
 
-function renderPeriodControl(prefix, R, totalCount = allRounds().length){
-  const every = allRounds();
+function renderPeriodControl(prefix, R, totalCount = statRounds().length){
+  const every = statRounds();
   const availableYears = Array.from(new Set(every.map(r => (r.date||"").slice(0,4)).filter(y => /^\d{4}$/.test(y)))).sort().reverse();
   const chipsHtml = `<div class="chips" style="margin:8px 0 6px;overflow-x:auto;white-space:nowrap;padding-bottom:3px;-webkit-overflow-scrolling:touch">
     <button class="btn small${R.p==='all'?' primary':''}" data-act="${prefix}-p" data-p="all">전체</button>
@@ -5866,7 +5946,7 @@ function renderPeriodControl(prefix, R, totalCount = allRounds().length){
 
 function viewFee(){
   const P=feePeriod();
-  const inRange=sorted(rounds).filter(r=>r.date>=P.from && r.date<=P.to);
+  const inRange=sorted(statRounds()).filter(r=>r.date>=P.from && r.date<=P.to);
   const paid=inRange.filter(r=>+r.greenFee>0);
   const total=sum(paid.map(r=>+r.greenFee));
   const byMonth={}, byCourse={};
@@ -5945,15 +6025,15 @@ function spark(vals){
 }
 function viewPlayers(){
   const P=feePeriod(plRange);
-  const inRange=allRounds().filter(r=>r.date>=P.from && r.date<=P.to);
+  const inRange=statRounds().filter(r=>r.date>=P.from && r.date<=P.to);
   const st = statsFor(inRange);
   const period=`<div class="card">
     <h2>선수별 통계</h2>
-    ${renderPeriodControl("pl", plRange, allRounds().length)}
+    ${renderPeriodControl("pl", plRange, statRounds().length)}
     <div class="label" style="text-transform:none;margin-top:8px">${esc(P.label)}${plRange.p!=="all"&&!(plRange.p==="custom"&&!plRange.from&&!plRange.to)?` · ${esc(P.from.replace("0000-01-01","처음"))} ~ ${esc(P.to.replace("9999-12-31","오늘"))}`:""} · 라운드 ${inRange.length}개</div>
     <div><button class="btn small" data-act="share" data-kind="players">📤 통계 카톡·외부로 공유</button></div>
   </div>`;
-  if(!allRounds().length) return emptyState("라운드를 저장하면 사람별 통계가 만들어져요.");
+  if(!statRounds().length) return emptyState("라운드를 저장하면 사람별 통계가 만들어져요.");
   if(!st.length) return demoBanner() + period + `<div class="card"><div class="label" style="text-transform:none">이 기간에는 라운드가 없어요.</div></div>`;
   const avg=a=>a.length?(sum(a)/a.length).toFixed(1):"-";
   const pct=(s,k)=>s.holes?(s.dist[k]/s.holes*100).toFixed(0)+"%":"-";
@@ -6126,7 +6206,7 @@ function styleCard(list, st){
 let vsRange = {p:"all", from:"", to:""}, vsA = "", vsB = "";
 function vsData(){
   const P=feePeriod(vsRange);
-  const every=allRounds();
+  const every=statRounds();
   const list=sorted(every.filter(r=>r.date>=P.from&&r.date<=P.to)).reverse();
   const cnt={}; every.forEach(r=>r.players.forEach(p=>{ if(playerTotal(p)) cnt[p.name]=(cnt[p.name]||0)+1; }));
   const pn=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,"ko"));
@@ -6207,7 +6287,7 @@ function vsVerdict(D){
   return out;
 }
 function viewVs(){
-  if(!allRounds().length) return emptyState("라운드를 저장하면 두 사람을 골라 맞대결 분석을 볼 수 있어요.");
+  if(!statRounds().length) return emptyState("라운드를 저장하면 두 사람을 골라 맞대결 분석을 볼 수 있어요.");
   const D=vsData(), {P,pn,A,B,g}=D;
   const presets=[["month","이번 달"],["prev","지난 달"],["m3","최근 3개월"],["year","올해"],["lastyear","작년"],["all","전체"],["custom","직접 선택"]];
   const opt=(sel,skip)=>pn.filter(n=>n!==skip).map(n=>`<option value="${esc(n)}"${n===sel?" selected":""}>${esc(n)}</option>`).join("");
@@ -6218,7 +6298,7 @@ function viewVs(){
       <button class="btn small" data-act="vs-swap" aria-label="두 사람 자리 바꾸기" style="flex:0 0 auto">⇄</button>
       <div class="field" style="flex:1 1 110px"><label class="label" for="vs-b">플레이어 2</label><select id="vs-b">${opt(B,A)}</select></div>
     </div>
-    ${renderPeriodControl("vs", vsRange, allRounds().length)}
+    ${renderPeriodControl("vs", vsRange, statRounds().length)}
     <div class="label" style="text-transform:none;margin-top:8px">${esc(P.label)} · 같이 친 라운드 ${g.length}개</div>
     ${g.length?`<div><button class="btn small" data-act="share" data-kind="vs">📤 맞대결 카톡·외부로 공유</button></div>`:""}
   </div>`;
@@ -6886,13 +6966,13 @@ function renderGroupModal() {
 
 /* 랭킹 */
 function viewRank(){
-  if(!allRounds().length) return emptyState("라운드를 저장하면 친구들 순위가 나와요.");
+  if(!statRounds().length) return emptyState("라운드를 저장하면 친구들 순위가 나와요.");
   const P=feePeriod(rkRange);
-  const list = allRounds().filter(r=>r.date>=P.from && r.date<=P.to);
+  const list = statRounds().filter(r=>r.date>=P.from && r.date<=P.to);
   const st = statsFor(list);
   const period=`<div class="card">
     <h2>랭킹 기간</h2>
-    ${renderPeriodControl("rk", rkRange, allRounds().length)}
+    ${renderPeriodControl("rk", rkRange, statRounds().length)}
     <div class="label" style="text-transform:none;margin-top:8px">${esc(P.label)}${rkRange.p!=="all"&&!(rkRange.p==="custom"&&!rkRange.from&&!rkRange.to)?` · ${esc(P.from.replace("0000-01-01","처음"))} ~ ${esc(P.to.replace("9999-12-31","오늘"))}`:""} · 라운드 ${list.length}개</div>
     <div><button class="btn small" data-act="share" data-kind="rank">📤 랭킹 카톡·외부로 공유</button></div>
   </div>`;
@@ -7050,6 +7130,11 @@ document.addEventListener("click", async e=>{
     return;
   }
   const a=t.dataset.act;
+  const _roId = t.dataset.id;
+  if (_roId && ["toggle-edit","del","del-yes","star","score-edit","save-when","score-save","del-round-photo","del-round-video"].includes(a)) {
+    const _roR = rounds.find(x => x.id === _roId);
+    if (_roR && _roR._shared) { toast("공유받은 라운드는 읽기 전용이에요. 수정·삭제할 수 없습니다."); return; }
+  }
 
   if(a==="set-admin-mode"){
     adminViewMode = t.dataset.mode;
@@ -7348,7 +7433,8 @@ document.addEventListener("click", async e=>{
         teeTime: tv||null,
         courses: cv,
         greenFee: fv,
-        memo: mv
+        memo: mv,
+        shareWife: !!$("#ed-share-"+id)?.checked
       };
       delete updated.caddieFee;
       updated.story = generateSmartStory(updated, rounds);
@@ -7382,6 +7468,7 @@ document.addEventListener("click", async e=>{
       holeCount: hc,
       liveShareId: r.liveShareId || r.id,
       livePin: r.livePin || "",
+      shareWife: !!r.shareWife,
       date: r.date || nowKst().slice(0,10),
       teeTime: r.teeTime || "",
       course: r.course || "",
@@ -7960,6 +8047,7 @@ document.addEventListener("click", async e=>{
     }
     const savedPin = String(liveDraft.livePin || orig?.livePin || "").trim();
     const savedShareId = liveDraft.liveShareId || orig?.liveShareId || null;
+    const nextShareWife = isHubOwner() ? !!(document.getElementById("lv-share-wife")?.checked ?? liveDraft.shareWife) : (orig ? !!orig.shareWife : false);
     const whiteMeters = Array.isArray(liveDraft.whiteMeters) && liveDraft.whiteMeters.length === 18 ? liveDraft.whiteMeters.slice() : Array(18).fill("");
     const ladyMeters = Array.isArray(liveDraft.ladyMeters) && liveDraft.ladyMeters.length === 18 ? liveDraft.ladyMeters.slice() : Array(18).fill("");
     const holeMemos = {};
@@ -7985,7 +8073,8 @@ document.addEventListener("click", async e=>{
       holeMemos,
       holePenalties,
       livePin: savedPin,
-      liveShareId: savedShareId
+      liveShareId: savedShareId,
+      shareWife: nextShareWife
     } : {
       id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
       holeCount: hc,
@@ -8000,6 +8089,7 @@ document.addEventListener("click", async e=>{
       holePenalties,
       livePin: savedPin,
       liveShareId: savedShareId,
+      shareWife: nextShareWife,
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
       par,
       whiteMeters,
@@ -8042,6 +8132,7 @@ document.addEventListener("input", e=>{
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); }
   if(e.target.id==="lv-live-pin"){ liveDraft.livePin = String(e.target.value || "").trim(); saveLiveDraft(); }
+  if(e.target.id==="lv-share-wife"){ liveDraft.shareWife = !!e.target.checked; saveLiveDraft(); }
   if(e.target.id==="lv-white-m"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     if(!Array.isArray(liveDraft.whiteMeters) || liveDraft.whiteMeters.length !== 18) liveDraft.whiteMeters = Array(18).fill("");
@@ -8411,6 +8502,7 @@ document.addEventListener("change", async e=>{
     const rid = e.target.dataset.quickPhoto || e.target.dataset.actPhotoInput || e.target.dataset.roundPhoto;
     const r = rounds.find(x => x.id === rid) || (typeof allAdminRounds !== "undefined" ? allAdminRounds.find(x => x.id === rid) : null);
     if(!r) return;
+    if(r._shared){ e.target.value = ""; toast("공유받은 라운드는 읽기 전용이에요. 사진·동영상을 넣을 수 없습니다."); return; }
     const fs = [...(e.target.files || [])];
     e.target.value = "";
     if(!fs.length) return;
@@ -8738,6 +8830,7 @@ render();
       applyUrlTabFromQuery();
       render();
       await loadCloudRounds();
+      if (isHubOwner() && allRounds().some(r => r.shareWife)) pushWifeShareNow();
       setTimeout(() => { syncRecentGuestMedia(); syncGuestMediaToLiveDraft(); }, 600);
       setInterval(() => {
         if (liveDraft && liveDraft.active && liveDraft.liveShareId) syncGuestMediaToLiveDraft();
