@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1215directvid">
+<meta name="hub-version" content="1215travel_live">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -131,7 +131,7 @@ textarea.inp{min-height:74px;resize:vertical}
   const SUPABASE_KEY = "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY";
   const BUCKET = "round-media";
   const GDRIVE_MEDIA_API = "https://script.google.com/macros/s/AKfycbzyLP7pzZX32I57nA2d6wL_DWxXv3vSwo2t3dcuo4lT-og-HQS29jmKUZUOBXMbeCNu/exec";
-  const CATS = ["✈️ 여행", "⛳ 골프투어", "🍽️ 맛집·모임", "🎉 기념일·행사", "📌 특정상황·일상"];
+  const CATS = ["✈️ 여행", "⛳ 골프투어", "⛳ 스코어 라이브", "🍽️ 맛집·모임", "🎉 기념일·행사", "📌 특정상황·일상"];
 
   const urlParams = new URLSearchParams(location.search);
   const liveUid = urlParams.get("live_uid") || "";
@@ -842,6 +842,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         <h2 style="margin:0 0 6px;font-size:18px">새 여행·특정상황 기록 시작하기</h2>
         <p style="margin:0 0 16px;font-size:13.5px;color:var(--muted)">상세 설정을 넣고 장면별로 사진·동영상·메모를 올리면<br>동반자와 실시간 뷰어로 함께 채울 수 있어요.</p>
         <button class="btn primary" data-act="start-live" style="min-height:46px;padding:0 22px">📸 새 기록 시작하기</button>
+        <button class="btn" data-act="start-live-score" style="display:flex;width:100%;max-width:340px;margin:10px auto 0;min-height:46px;padding:0 16px;justify-content:center;font-size:14.5px;font-weight:800;background:#f0fdf4;border:1.5px solid #4ade80;color:#166534">⛳ 스코어 라이브 + 여행 같이 시작 ↗</button>
+        <div style="margin-top:8px;font-size:12px;color:var(--muted);line-height:1.5">라운딩하며 스코어북 라이브에 올린 사진·동영상이<br>이 여행 기록에도 함께 쌓여요.</div>
       </div>`;
     }
     const spots = liveDraft.spots || [];
@@ -863,6 +865,16 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         <input id="tr-title" class="inp" value="${esc(liveDraft.title)}" placeholder="예: 태국 방콕·차층사오 골프 여행">
         <label class="lbl">유형</label>
         <div class="chips">${CATS.map(c => `<button type="button" class="chip ${liveDraft.category===c?"on":""}" data-act="set-cat" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+        ${(liveDraft.category === "⛳ 스코어 라이브" || liveDraft.category === "⛳ 골프투어") ? `
+        <div style="margin:10px 0 2px;padding:11px 12px;border-radius:11px;background:#f0fdf4;border:1.5px solid #86efac">
+          <div style="font-size:13px;font-weight:800;color:#166534;margin-bottom:4px">⛳ 스코어 라이브와 같이 기록해요</div>
+          <div style="font-size:12.5px;color:#14532d;line-height:1.5">라운딩 중 스코어북 라이브에서 올린 사진·동영상은 이 여행 기록의 현재 장면에도 자동으로 함께 쌓여요.</div>
+          <label style="display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12.5px;font-weight:800;color:#166534;cursor:pointer">
+            <input id="tr-sync-media" type="checkbox" ${liveDraft.syncMedia === false ? "" : "checked"} style="width:17px;height:17px;accent-color:var(--green)">
+            ✈️ 사진·동영상 자동 동시 저장
+          </label>
+          <button type="button" class="btn primary" data-act="open-score-live" style="width:100%;min-height:46px;margin-top:8px;font-size:15px;font-weight:800">⛳ 스코어 라이브 입력 열기 ↗</button>
+        </div>` : ""}
         <div class="row2">
           <div><label class="lbl">시작일</label><input id="tr-start" type="date" class="inp" value="${esc(liveDraft.startDate)}"></div>
           <div><label class="lbl">종료일</label><input id="tr-end" type="date" class="inp" value="${esc(liveDraft.endDate)}"></div>
@@ -1819,6 +1831,33 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       return;
     }
     if (a === "start-live") { liveDraft = defaultDraft(); saveLiveDraft(); scheduleLivePush(); render(); return; }
+    if (a === "start-live-score") {
+      liveDraft = defaultDraft();
+      liveDraft.category = "⛳ 스코어 라이브";
+      liveDraft.syncMedia = true;
+      if (liveDraft.spots && liveDraft.spots[0]) {
+        liveDraft.spots[0].title = "1번 홀";
+        liveDraft.spots[0]._hole = 0;
+      }
+      saveLiveDraft(); scheduleLivePush(); render();
+      toast("⛳ 스코어 라이브 기록을 열었어요. 제목·장소를 채운 뒤 '스코어 라이브 입력 열기'를 누르세요.");
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch(_) {}
+      return;
+    }
+    if (a === "open-score-live") {
+      if (!liveDraft) return;
+      saveLiveDraft();
+      try { await pushLiveNow(); } catch(_) {}
+      const q = new URLSearchParams({ tab: "live", from: "travel", v: "1215travel_live" });
+      const place = String(liveDraft.place || "").trim();
+      const comp = String(liveDraft.companions || "").trim();
+      const startDate = String(liveDraft.startDate || "").trim();
+      if (place) q.set("place", place.slice(0, 40));
+      if (comp) q.set("comp", comp.slice(0, 90));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(startDate)) q.set("date", startDate);
+      location.href = "scorebook.html?" + q.toString();
+      return;
+    }
     if (a === "cancel-live") {
       if (!confirm("작성 중인 라이브 기록을 취소할까요?")) return;
       liveDraft = null; saveLiveDraft(); render(); toast("취소했어요."); return;
@@ -2037,6 +2076,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     }
     if (id === "tr-spot-sel" && liveDraft) { liveDraft.spotIdx = Number(e.target.value) || 0; saveLiveDraft(); render(); return; }
     if (id === "tr-share-family" && liveDraft) { liveDraft.shareFamily = !!e.target.checked; saveLiveDraft(); scheduleLivePush(); render(); return; }
+    if (id === "tr-sync-media" && liveDraft) { liveDraft.syncMedia = !!e.target.checked; saveLiveDraft(); scheduleLivePush(); render(); toast(e.target.checked ? "스코어북 라이브 사진·동영상을 이 기록에도 함께 저장해요." : "자동 동시 저장을 껐어요."); return; }
     if (id === "lv-spot-sel") { liveViewerSpotIdx = Number(e.target.value) || 0; return; }
 
     if ((id === "tr-host-cam" || id === "tr-host-file" || id === "tr-host-all-file" || id === "tr-host-vid-cam" || id === "tr-host-vid-file") && e.target.files?.length && liveDraft) {
@@ -2610,6 +2650,34 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       document.getElementById(fbId)?.click();
     }
   }
+
+  /* ---------- 스코어북 라이브에서 쌓인 사진·동영상 조용히 반영 ---------- */
+  function travelMediaCount(d) {
+    if (!d || !Array.isArray(d.spots)) return 0;
+    return d.spots.reduce((s, sp) => s + (Array.isArray(sp?.photos) ? sp.photos.length : 0) + (Array.isArray(sp?.videos) ? sp.videos.length : 0), 0) + (Array.isArray(d.spots) ? d.spots.length : 0);
+  }
+  function refreshTravelDraftFromStorage(showToast) {
+    if (isLiveViewer || !liveDraft || !liveDraft.active) return;
+    const ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    const next = loadLiveDraft();
+    if (!next || next.id !== liveDraft.id) return;
+    const before = travelMediaCount(liveDraft);
+    const after = travelMediaCount(next);
+    if (before === after) {
+      liveDraft = next;
+      return;
+    }
+    liveDraft = next;
+    render();
+    if (showToast && after > before) toast("⛳ 스코어 라이브에서 올린 사진·동영상을 이 기록에도 담았어요.");
+  }
+  window.addEventListener("storage", (e) => {
+    if (e.key === "jjb_travel_draft") refreshTravelDraftFromStorage(true);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshTravelDraftFromStorage(false);
+  });
 
   (async function init() {
     if (isLiveViewer) {

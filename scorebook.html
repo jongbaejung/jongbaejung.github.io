@@ -3115,6 +3115,130 @@ function saveLiveDraft() {
   scheduleLiveShareSync();
 }
 
+/* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
+const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
+const TRAVEL_PAGE_URL = "travel.html?v=1215travel_live";
+let travelLastSync = null; // { at, hole, photos, videos }
+
+function readTravelDraft() {
+  try {
+    const raw = localStorage.getItem(TRAVEL_DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!d || !Array.isArray(d.spots) || !d.spots.length) return null;
+    return d;
+  } catch(_) { return null; }
+}
+function writeTravelDraft(td) {
+  try { localStorage.setItem(TRAVEL_DRAFT_KEY, JSON.stringify(td)); return true; } catch(_) { return false; }
+}
+function isTravelGolfDraft(td) {
+  if (!td || !td.active) return false;
+  const c = String(td.category || "");
+  return c.includes("스코어 라이브") || c.includes("골프투어");
+}
+function travelSyncEnabled(td) {
+  if (!td || !td.active) return false;
+  if (td.syncMedia === false) return false;
+  return td.syncMedia === true || isTravelGolfDraft(td);
+}
+function pushTravelDraftCloud(td) {
+  if (!currentUser || !td || !td.active || !navigator.onLine) return;
+  const sid = td.shareId || td.id;
+  if (!sid) return;
+  try {
+    fetch(`${SUPABASE_URL}/storage/v1/object/round-media/travel-live/${encodeURIComponent(currentUser.id)}/${encodeURIComponent(sid)}.json`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+      body: JSON.stringify({ ...td, updatedAt: Date.now() })
+    }).catch(() => {});
+  } catch(_) {}
+}
+function travelSpotTitle(td) {
+  if (!td) return "";
+  const idx = Math.max(0, Math.min((td.spots || []).length - 1, Number(td.spotIdx) || 0));
+  const sp = (td.spots || [])[idx];
+  const title = String(td.title || "").trim() || "여행 기록";
+  return sp && String(sp.title || "").trim() ? `${title} · ${sp.title}` : title;
+}
+// 현재 홀에 해당하는 여행 장면을 찾거나 새로 만든다
+function travelSpotForHole(td, holeIdx) {
+  const h = Math.max(0, Math.min(17, Number(holeIdx) || 0));
+  td.spots = Array.isArray(td.spots) ? td.spots : [];
+  let sp = td.spots.find(x => x && Number(x._hole) === h);
+  if (sp) { td.spotIdx = td.spots.indexOf(sp); return sp; }
+  const only = td.spots.length === 1 ? td.spots[0] : null;
+  const onlyEmpty = only && only._hole === undefined && !(Array.isArray(only.photos) && only.photos.length) && !(Array.isArray(only.videos) && only.videos.length) && !String(only.note || "").trim();
+  if (onlyEmpty) {
+    only._hole = h;
+    const t = String(only.title || "").trim();
+    if (!t || t === "첫 번째 장면") only.title = `${h + 1}번 홀`;
+    if (!String(only.place || "").trim() && liveDraft && liveDraft.course) only.place = String(liveDraft.course).slice(0, 60);
+    td.spotIdx = 0;
+    return only;
+  }
+  sp = {
+    id: "sp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+    title: `${h + 1}번 홀`,
+    time: nowKst().slice(0, 16).replace("T", " "),
+    place: String((liveDraft && liveDraft.course) || "").slice(0, 60),
+    note: "",
+    photos: [],
+    videos: [],
+    _hole: h
+  };
+  td.spots.push(sp);
+  td.spotIdx = td.spots.length - 1;
+  return sp;
+}
+// 스코어북 라이브에 올라간 사진·동영상을 여행 기록에도 같이 저장
+function syncLiveMediaToTravel(kind, items, holeIdx) {
+  let added = 0;
+  try {
+    const list = (Array.isArray(items) ? items : [items]).filter(Boolean);
+    if (!list.length) return 0;
+    const td = readTravelDraft();
+    if (!travelSyncEnabled(td)) return 0;
+    const sp = travelSpotForHole(td, holeIdx);
+    const isVideo = kind === "video";
+    const bucket = isVideo ? (sp.videos = Array.isArray(sp.videos) ? sp.videos : []) : (sp.photos = Array.isArray(sp.photos) ? sp.photos : []);
+    const keyOf = x => (typeof x === "string" ? x : String((x && (x.url || x.path)) || ""));
+    list.forEach(it => {
+      const key = keyOf(it);
+      if (!key) return;
+      if (bucket.some(x => keyOf(x) === key)) return;
+      bucket.push(it);
+      added++;
+    });
+    if (!added) return 0;
+    writeTravelDraft(td);
+    pushTravelDraftCloud(td);
+    const prev = travelLastSync && travelLastSync.hole === (Number(holeIdx) || 0) ? travelLastSync : null;
+    travelLastSync = {
+      at: Date.now(),
+      hole: Number(holeIdx) || 0,
+      photos: (prev ? prev.photos : 0) + (isVideo ? 0 : added),
+      videos: (prev ? prev.videos : 0) + (isVideo ? added : 0)
+    };
+  } catch(err) {
+    console.warn("Travel sync err:", err);
+  }
+  return added;
+}
+// 홀별 스코어 요약 문구
+function liveScoreSummaryText() {
+  const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
+  const players = liveDraft.players || [];
+  const rows = players.map(n => {
+    const info = livePlayerSummary(n);
+    if (!info.played) return "";
+    const ov = info.plusSum === 0 ? "E" : (info.plusSum > 0 ? `+${info.plusSum}` : `${info.plusSum}`);
+    return `${n} ${ov} (${info.grossSum}타 · ${info.played}홀)`;
+  }).filter(Boolean);
+  const head = `⛳ 스코어 요약 (${nowKst().slice(11, 16)}${liveDraft.course ? " · " + liveDraft.course : ""})`;
+  return rows.length ? `${head}\n· ${rows.join(" / ")}` : `${head}\n· 아직 입력한 타수가 없어요`;
+}
+
 function glvStorageKey() {
   return `jjb_glive_${liveGid}_t${liveTeamNo}`;
 }
@@ -3376,7 +3500,7 @@ function viewGroupLiveEditor() {
   </div>`;
 }
 
-function startLiveRound() {
+function startLiveRound(fromTravel) {
   const me = (currentUser && currentUser.name) ? currentUser.name : "정종배";
   liveDraft = {
     active: true,
@@ -3396,8 +3520,50 @@ function startLiveRound() {
     showSetup: true,
     showTable: false
   };
+  if (fromTravel) applyTravelPrefillToLive();
   saveLiveDraft();
   render();
+}
+
+// 여행 기록에서 넘어온 값으로 라이브 입력 기본값 채우기
+function applyTravelPrefillToLive() {
+  if (!liveDraft || !liveDraft.active) return false;
+  const qPlace = String(urlParams.get("place") || "").trim();
+  const qComp = String(urlParams.get("comp") || "").trim();
+  const qDate = String(urlParams.get("date") || "").trim();
+  const td = readTravelDraft();
+  const place = qPlace || String((td && td.place) || "").trim();
+  const comp = qComp || String((td && td.companions) || "").trim();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(qDate) ? qDate : (/^\d{4}-\d{2}-\d{2}$/.test(String((td && td.startDate) || "")) ? String(td.startDate) : "");
+  let changed = false;
+  if (place && !String(liveDraft.course || "").trim()) { liveDraft.course = place.slice(0, 40); changed = true; }
+  if (date && date !== liveDraft.date) { liveDraft.date = date; changed = true; }
+  if (comp) {
+    if (!Array.isArray(liveDraft.players)) liveDraft.players = [];
+    if (!liveDraft.scores || typeof liveDraft.scores !== "object") liveDraft.scores = {};
+    const me = liveDraft.players[0] || "";
+    comp.split(/[,\/·、]/).map(s => s.trim()).filter(Boolean).forEach(n => {
+      const nm = n.slice(0, 12);
+      if (!nm || nm === me || liveDraft.players.includes(nm) || liveDraft.players.length >= 8) return;
+      liveDraft.players.push(nm);
+      liveDraft.scores[nm] = Array(18).fill("");
+      changed = true;
+    });
+  }
+  if (changed) saveLiveDraft();
+  return changed;
+}
+
+// URL 파라미터(?tab=live&from=travel) 반영
+function applyUrlTabFromQuery() {
+  if (isGroupViewer || isLiveViewer) return;
+  const want = String(urlParams.get("tab") || "").toLowerCase();
+  const allowed = ["input", "live", "rounds", "fee", "players", "vs", "rank", "group"];
+  if (want && allowed.includes(want)) tab = want;
+  const fromTravel = urlParams.get("from") === "travel";
+  if (tab !== "live" || !fromTravel) return;
+  if (!liveDraft || !liveDraft.active) startLiveRound(true);
+  else { applyTravelPrefillToLive(); }
 }
 
 function addLivePlayer(name) {
@@ -3480,12 +3646,21 @@ function liveScoreLabel(v, parVal) {
 
 function viewLiveInput() {
   ensureGuestMediaInputs();
+  const tDraft = readTravelDraft();
+  const travelActive = !!(tDraft && tDraft.active);
+  const travelOn = travelActive && travelSyncEnabled(tDraft);
+  const travelJumpBtn = `<a class="btn small" href="${TRAVEL_PAGE_URL}" style="background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;text-decoration:none;font-weight:800;min-height:34px">✈️ 여행 기록 ↗</a>`;
   if (!liveDraft || !liveDraft.active) {
     return `<div class="live-launch">
       <h2>⛳ 플레이 중 바로 입력 (스마트스코어 모드)</h2>
       <p>필드에서 인터넷이 끊겨도 홀마다 큰 버튼으로 한 번에 기록하고, 연결되면 클라우드에 자동 동기화돼요.</p>
       <div style="display:flex;flex-direction:column;gap:10px;max-width:340px;margin:0 auto">
         <button class="live-launch-btn" data-act="live-start">🏌️ 새 라운드 바로 입력 시작</button>
+        ${travelActive
+          ? `<div style="padding:10px 12px;border-radius:10px;background:#f0fdf4;border:1.5px solid #86efac;font-size:12.5px;color:#166534;line-height:1.5;text-align:left">
+              ✈️ 여행 기록 <b>${esc(travelSpotTitle(tDraft))}</b>이 진행 중이에요.<br>라운드를 시작하면 올린 사진·동영상이 그 기록에도 같이 담겨요.
+            </div>`
+          : `<div style="font-size:12px;color:var(--muted);line-height:1.5">여행·추억 기록도 함께 남기려면 ${travelJumpBtn}</div>`}
       </div>
     </div>`;
   }
@@ -3589,6 +3764,12 @@ function viewLiveInput() {
   const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
 
   return `<div class="card live-card">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:${travelActive ? "#f0fdf4" : "#f8fafc"};border:1px solid ${travelActive ? "#86efac" : "var(--line)"}">
+      ${travelJumpBtn}
+      ${travelActive ? `<button type="button" class="btn small ${travelOn ? "primary" : ""}" data-act="toggle-travel-sync" style="min-height:34px;font-weight:800">${travelOn ? "☑" : "☐"} ✈️ 사진·동영상 여행 기록에도 저장</button>
+      <button type="button" class="btn small" data-act="live-to-travel-note" style="min-height:34px;font-weight:800;background:#fefce8;border-color:#fde047;color:#854d0e">📝 스코어 요약 남기기</button>
+      <span style="font-size:11px;color:${travelOn ? "#166534" : "var(--muted)"};font-weight:700;width:100%">${esc(travelSpotTitle(tDraft))}${travelOn && travelLastSync ? ` · 마지막 동시 저장 ${travelLastSync.hole + 1}번 홀 ${new Date(travelLastSync.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} (사진 ${travelLastSync.photos} · 영상 ${travelLastSync.videos})` : ""}</span>` : `<span style="font-size:11.5px;color:var(--muted)">여행 기록을 시작하면 올린 사진이 그 기록에도 함께 쌓여요</span>`}
+    </div>
     <div class="live-actions">
       <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? `💾 ${hc}홀 저장하기` : "💾 저장하기")}</button>
       <button class="btn" data-act="live-cancel" style="flex:0 0 110px;color:#b91c1c;border-color:#fca5a5;background:#fef2f2">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 삭제하기"}</button>
@@ -7274,6 +7455,33 @@ document.addEventListener("click", async e=>{
   }
   if(a==="save") await doSave(t);
   if(a==="live-start"){ startLiveRound(); return; }
+  if(a==="open-travel" || a==="go-travel"){ location.href = TRAVEL_PAGE_URL; return; }
+  if(a==="toggle-travel-sync"){
+    const td = readTravelDraft();
+    if (!td || !td.active) { toast("여행 기록이 진행 중일 때만 함께 저장할 수 있어요"); render(); return; }
+    const cur = travelSyncEnabled(td);
+    td.syncMedia = !cur;
+    writeTravelDraft(td);
+    pushTravelDraftCloud(td);
+    render();
+    toast(!cur ? "✈️ 여행 기록에도 사진·동영상을 함께 저장해요" : "여행 기록 동시 저장을 껐어요");
+    return;
+  }
+  if(a==="live-to-travel-note"){
+    if (!liveDraft || !liveDraft.active) return;
+    const td = readTravelDraft();
+    if (!td || !td.active) { toast("여행 기록이 진행 중이 아니에요. 여행·추억 기록에서 먼저 시작해 주세요"); return; }
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole) || 0));
+    const sp = travelSpotForHole(td, h);
+    const txt = liveScoreSummaryText();
+    const prev = String(sp.note || "").trim();
+    sp.note = prev ? `${prev}\n\n${txt}` : txt;
+    writeTravelDraft(td);
+    pushTravelDraftCloud(td);
+    render();
+    toast(`📝 ${h + 1}번 홀 장면 메모에 스코어 요약을 남겼어요`);
+    return;
+  }
   if(a==="glv-unlock"){
     const pinInput = String(document.getElementById("glv-pin")?.value || "").trim();
     const actualPin = String(grpLiveMeta?.livePin || "").trim();
@@ -7859,6 +8067,7 @@ document.addEventListener("change", async e=>{
         if(!liveDraft.holeVideos || typeof liveDraft.holeVideos !== "object") liveDraft.holeVideos = {};
         if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = [];
         let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0, lastErr = null;
+        const travelNewPhotos = [], travelNewVideos = [];
         const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
         const pStore = photoDedupeStore(liveDraft, h, liveDraft.holePhotos[h]);
         const vSigs = videoDedupeStore(liveDraft, h);
@@ -7876,6 +8085,7 @@ document.addEventListener("change", async e=>{
             if(d){
               const u = await uploadPhotoToCloud(d, rid);
               liveDraft.holePhotos[h].push(u);
+              travelNewPhotos.push(u);
               if(sig){ pStore.sigs.push(sig); seenSigs.add("p:"+sig); }
               if(dh) pStore.hashes.push(dh);
               addedP++;
@@ -7892,17 +8102,19 @@ document.addEventListener("change", async e=>{
             const uploaded = await uploadVideoToCloud(f, rid, pct => {
               setHostUploadStatus(`⏳ 동영상 올리는 중... (${vi+1}/${vidFiles.length}편) ${pct}%`, false);
             });
-            if(uploaded){ liveDraft.holeVideos[h].push(uploaded); if(sig){ vSigs.push(sig); seenSigs.add("v:"+sig); } addedV++; }
+            if(uploaded){ liveDraft.holeVideos[h].push(uploaded); travelNewVideos.push(uploaded); if(sig){ vSigs.push(sig); seenSigs.add("v:"+sig); } addedV++; }
           } catch(upErr) {
             try {
               if(f.size <= 1500000){
                 const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
-                if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); if(sig){ vSigs.push(sig); seenSigs.add("v:"+sig); } addedV++; }
+                if(dUrl){ const vObj = { url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }; liveDraft.holeVideos[h].push(vObj); travelNewVideos.push(vObj); if(sig){ vSigs.push(sig); seenSigs.add("v:"+sig); } addedV++; }
               } else { failed++; lastErr = upErr; }
             } catch(_) { failed++; }
           }
         }
         saveLiveDraft();
+        if(travelNewPhotos.length) syncLiveMediaToTravel("photo", travelNewPhotos, h);
+        if(travelNewVideos.length) syncLiveMediaToTravel("video", travelNewVideos, h);
         render();
         const dupTotal = dupP + dupV;
         if(addedP || addedV || dupTotal || failed) toast(`${h+1}번 홀 ${dedupeSummaryText(addedP, addedV, dupTotal, failed)}`);
@@ -8492,6 +8704,7 @@ render();
       await loadPublicGroupRounds(shareUid);
     } else if (currentUser) {
       localLoad();
+      applyUrlTabFromQuery();
       render();
       await loadCloudRounds();
       setTimeout(() => { syncRecentGuestMedia(); syncGuestMediaToLiveDraft(); }, 600);
@@ -8632,6 +8845,7 @@ async function processBurstQueue() {
           });
           if (uploaded) {
             liveDraft.holeVideos[item.hole].push(uploaded);
+            syncLiveMediaToTravel("video", [uploaded], item.hole);
             saveLiveDraft();
             burstCam.vidUploaded++;
             render();
@@ -8667,6 +8881,7 @@ async function processBurstQueue() {
           const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
           const photoUrl = await uploadPhotoToCloud(item.dataUrl, rid);
           liveDraft.holePhotos[item.hole].push(photoUrl);
+          syncLiveMediaToTravel("photo", [photoUrl], item.hole);
           saveLiveDraft();
           burstCam.uploaded++;
           render();
