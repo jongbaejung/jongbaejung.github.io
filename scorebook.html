@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1215directvid"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1215travel_live4"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1e5330">
 <meta name="mobile-web-app-capable" content="yes">
@@ -3117,7 +3117,7 @@ function saveLiveDraft() {
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1215travel_live3";
+const TRAVEL_PAGE_URL = "travel.html?v=1215travel_live4";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -8290,6 +8290,7 @@ document.addEventListener("change", async e=>{
         if(!Array.isArray(liveDraft.holeVideos[h])) liveDraft.holeVideos[h] = [];
         const rid = liveDraft.editingId || liveDraft.liveShareId || "live";
         const vSigs = videoDedupeStore(liveDraft, h);
+        const travelNewVideos = [];
         let added = 0, dup = 0, failed = 0, lastErr = null;
         for(let vi = 0; vi < fs.length; vi++){
           const f = fs[vi];
@@ -8299,17 +8300,18 @@ document.addEventListener("change", async e=>{
             setHostUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... (${vi+1}/${fs.length}편)`, false);
             if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "mp4"));
             const uploaded = await uploadVideoToCloud(f, rid, pct => setHostUploadStatus(`⏳ 동영상 올리는 중... (${vi+1}/${fs.length}편) ${pct}%`, false));
-            if(uploaded){ liveDraft.holeVideos[h].push(uploaded); if(sig) vSigs.push(sig); added++; }
+            if(uploaded){ liveDraft.holeVideos[h].push(uploaded); travelNewVideos.push(uploaded); if(sig) vSigs.push(sig); added++; }
           } catch(upErr) {
             try {
               if(f.size <= 1500000){
                 const dUrl = await new Promise((res, rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(f); });
-                if(dUrl){ liveDraft.holeVideos[h].push({ url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }); if(sig) vSigs.push(sig); added++; }
+                if(dUrl){ const vObj = { url: dUrl, name: (f.name||"video.mp4").slice(0,60), size: f.size }; liveDraft.holeVideos[h].push(vObj); travelNewVideos.push(vObj); if(sig) vSigs.push(sig); added++; }
               } else { failed++; lastErr = upErr; }
             } catch(_) { failed++; }
           }
         }
         saveLiveDraft();
+        if(travelNewVideos.length) syncTravelMedia(h, [], travelNewVideos);
         render();
         const dupTxt = dup ? ` (중복 ${dup}개 제외)` : "";
         if(added) toast(`${h+1}번 홀 동영상 ${added}편을 첨부했어요! 🎬${dupTxt}`);

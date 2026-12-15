@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1215travel_live3">
+<meta name="hub-version" content="1215travel_live4">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -846,7 +846,9 @@ textarea.inp{min-height:74px;resize:vertical}
       // 4) 라운드 전체 사진·동영상은 요약 장면에
       (Array.isArray(r.photos) ? r.photos : []).forEach(u => { if (u && !sumSpot.photos.some(x => scoreMediaKey(x) === scoreMediaKey(u))) { sumSpot.photos.push(u); addedP++; } });
       (Array.isArray(r.videos) ? r.videos : []).forEach(v => { const key = scoreMediaKey(v); if (!key) return; if (!sumSpot.videos.some(x => scoreMediaKey(x) === key)) { sumSpot.videos.push(v); addedV++; } });
-      // 5) 저장·공유
+      // 5) 사진·동영상이 있는 첫 장면으로 바로 보여주고 저장·공유
+      const firstMediaIdx = liveDraft.spots.findIndex(s => s && ((Array.isArray(s.photos) && s.photos.length) || (Array.isArray(s.videos) && s.videos.length)));
+      if (firstMediaIdx >= 0) liveDraft.spotIdx = firstMediaIdx;
       saveLiveDraft();
       scheduleLivePush();
       scorePickOpen = false;
@@ -1052,12 +1054,15 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const photos = Array.isArray(sp.photos) ? sp.photos : [];
     const videos = Array.isArray(sp.videos) ? sp.videos : [];
     if (!photos.length && !videos.length) return `<div style="font-size:12.5px;color:var(--muted);margin-top:8px">아직 등록된 사진·동영상이 없어요.</div>`;
-    const pHtml = photos.map((src, i) => `
+    const pHtml = photos.map((src, i) => {
+      const u = typeof src === "string" ? src : (src?.url || src?.previewUrl || "");
+      return `
       <div class="ph">
-        <button class="open" data-act="open-photo" data-src="${esc(src)}"><img src="${esc(src)}" loading="lazy" alt="사진"></button>
+        <button class="open" data-act="open-photo" data-src="${esc(u)}"><img src="${esc(u)}" loading="lazy" alt="사진"></button>
         <span class="badge-spot">#${spotIdx+1}</span>
         ${allowDel ? `<button class="del" data-act="${isGuest?'guest-del-photo':'host-del-photo'}" data-s="${spotIdx}" data-i="${i}">✕</button>` : ""}
-      </div>`).join("");
+      </div>`;
+    }).join("");
     const vHtml = videos.map((v, i) => {
       const u = typeof v === "string" ? v : (v?.url || "");
       return `
@@ -1173,6 +1178,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             <button class="btn small" data-act="score-pick-open" style="background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:800">📥 스코어북</button>
           </div>
         </div>
+        ${spots.length > 1 ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin:-2px 0 10px">${spots.map((s, i) => {
+          const pc = (s.photos || []).length, vc = (s.videos || []).length;
+          const cnt = (pc || vc) ? ` ${pc ? "📷" + pc : ""}${vc ? " 🎬" + vc : ""}`.trim() : "";
+          return `<button type="button" data-act="spot-jump" data-idx="${i}" style="padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:800;cursor:pointer;border:1px solid ${i===sIdx?"#166534":"#cbd5e1"};background:${i===sIdx?"#166534":"#f8fafc"};color:${i===sIdx?"#fff":"#334155"}">${esc(s.title || ("장면 "+(i+1)))}${cnt ? " · " + cnt : ""}</button>`;
+        }).join("")}</div>` : ""}
 
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px">
           <label for="tr-host-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
@@ -2123,7 +2133,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!liveDraft) return;
       saveLiveDraft();
       try { await pushLiveNow(); } catch(_) {}
-      const q = new URLSearchParams({ tab: "live", from: "travel", v: "1215travel_live" });
+      const q = new URLSearchParams({ tab: "live", from: "travel", v: "1215travel_live4" });
       const place = String(liveDraft.place || "").trim();
       const comp = String(liveDraft.companions || "").trim();
       const startDate = String(liveDraft.startDate || "").trim();
@@ -2140,6 +2150,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (a === "set-cat" && liveDraft) { liveDraft.category = t.dataset.cat; saveLiveDraft(); scheduleLivePush(); render(); return; }
     if (a === "open-burst-cam") { openBurstCamera(t.dataset.mode || "host", t.dataset.media || "photo"); return; }
     if (a === "spot-prev" && liveDraft) { liveDraft.spotIdx = Math.max(0, (liveDraft.spotIdx||0) - 1); saveLiveDraft(); render(); return; }
+    if (a === "spot-jump" && liveDraft) { liveDraft.spotIdx = Math.max(0, Math.min((liveDraft.spots?.length||1)-1, Number(t.dataset.idx)||0)); saveLiveDraft(); render(); return; }
     if (a === "spot-next" && liveDraft) { liveDraft.spotIdx = Math.min((liveDraft.spots?.length||1)-1, (liveDraft.spotIdx||0) + 1); saveLiveDraft(); render(); return; }
     if (a === "spot-add" && liveDraft) {
       liveDraft.spots.push({ id: newId("sp"), title: `장면 ${liveDraft.spots.length + 1}`, time: nowTimeStr(), place: "", note: "", photos: [], videos: [] });
