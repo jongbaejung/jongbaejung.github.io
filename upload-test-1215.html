@@ -6,6 +6,8 @@
 <input type="file" id="f" accept="video/*">
 <button id="go">업로드 테스트 실행</button>
 <button id="big">40MB 파일 만들어 업로드</button>
+<button id="hb1">httpbin 1MB 전송</button>
+<button id="hb8">httpbin 8MB 전송</button>
 <button id="del">마지막 파일 삭제</button>
 <pre id="log" style="background:#111;color:#0f0;padding:12px;min-height:200px;white-space:pre-wrap"></pre>
 <script>
@@ -160,4 +162,26 @@ document.getElementById('big').onclick = async function(){
     log("성공 (" + Math.round((Date.now()-t0)/1000) + "초): " + JSON.stringify({driveId: out.driveId, size: out.size, url: out.url}));
   } catch(e){ log("실패: " + (e && e.message)); }
 };
+function xhrPutRaw(url, blob, label){
+  return new Promise(function(resolve){
+    const t0 = Date.now();
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url, true);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.timeout = 120000;
+    let lastPct = -1, evCount = 0;
+    xhr.upload.onprogress = function(ev){
+      evCount++;
+      const pct = ev.lengthComputable ? Math.round(ev.loaded / ev.total * 100) : -1;
+      if (pct !== lastPct && pct % 10 === 0) { lastPct = pct; log(label + " 진행 " + pct + "% (events " + evCount + ")"); }
+    };
+    xhr.onload = function(){ log(label + " 완료 status=" + xhr.status + " 초=" + ((Date.now()-t0)/1000).toFixed(1) + " events=" + evCount); resolve(); };
+    xhr.onerror = function(){ log(label + " 오류 (네트워크) 초=" + ((Date.now()-t0)/1000).toFixed(1)); resolve(); };
+    xhr.ontimeout = function(){ log(label + " 시간초과"); resolve(); };
+    xhr.send(blob);
+  });
+}
+function makeBlob(mb){ const chunk = new Uint8Array(1024*1024); for (let i=0;i<chunk.length;i++) chunk[i]=(i*13)%251; const parts=[]; for(let i=0;i<mb;i++) parts.push(chunk.slice(0)); return new Blob(parts, {type:"application/octet-stream"}); }
+document.getElementById('hb1').onclick = function(){ xhrPutRaw("https://httpbin.org/put", makeBlob(1), "httpbin1MB"); };
+document.getElementById('hb8').onclick = function(){ xhrPutRaw("https://httpbin.org/put", makeBlob(8), "httpbin8MB"); };
 </script></body></html>
