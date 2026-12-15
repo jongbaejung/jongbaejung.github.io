@@ -1,10 +1,11 @@
-const CACHE_NAME = "jjb-hub-v1215putting";
+const CACHE_NAME = "jjb-hub-v1215cam";
 const PRECACHE = [
   "./",
   "./index.html",
   "./scorebook.html",
   "./travel.html",
   "./putting-sensor-test.html",
+  "./putting-camera-test.html",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"
