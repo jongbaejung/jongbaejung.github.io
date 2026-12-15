@@ -165,6 +165,12 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
         <span class="d">2017년부터 쌓인 라운드 기록·사진·통계·랭킹</span>
         <span class="go">열기 →</span>
       </a>
+      <a class="tile" href="./travel.html?v=1215clean">
+        <span class="emoji">✈️</span>
+        <span class="t">여행·추억 기록</span>
+        <span class="d">여행·상황별 사진·동영상·메모 실시간 기록 &amp; 동반자 공유</span>
+        <span class="go">열기 →</span>
+      </a>
       <a class="tile" data-owner-only href="https://docs.google.com/spreadsheets/d/1QuKBDVcbmU2A6Ce2RtB-Tum1j1QBVgChgEfC0Fr2GAU/edit" target="_blank" rel="noopener noreferrer">
         <span class="emoji">🧾</span>
         <span class="t">자금 관리대장</span>
@@ -177,16 +183,10 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
         <span class="d">내 구글 스프레드시트 전체 목록 바로가기</span>
         <span class="go">바로가기 ↗</span>
       </a>
-      <button class="tile tile-btn" id="openInsuranceBtn" type="button" data-owner-only>
-        <span class="emoji">🛡️</span>
-        <span class="t">보험 가입설계</span>
-        <span class="d">보험사별 가입설계 메뉴 (1. KDB생명)</span>
-        <span class="go">메뉴 열기 →</span>
-      </button>
       <button class="tile tile-btn" id="openSitesBtn" type="button" data-owner-only>
         <span class="emoji">🗂️</span>
         <span class="t">사이트관리</span>
-        <span class="d">자주 쓰는 사이트 모음 (1. 블랙펄라이프 · 2. GSFM 스코어북)</span>
+        <span class="d">자주 쓰는 사이트 모음 (1. 블랙펄라이프 · 2. GSFM 스코어북 · 3. KDB생명 가입설계)</span>
         <span class="go">메뉴 열기 →</span>
       </button>
       <a class="tile" data-owner-only href="./dongseon.html">
@@ -195,36 +195,9 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
         <span class="d">오늘 이동 경로·이동수단·머문 곳 기록 (이 휴대폰에만 저장)</span>
         <span class="go">열기 →</span>
       </a>
-      <a class="tile" href="./travel.html?v=1215clean">
-        <span class="emoji">✈️</span>
-        <span class="t">여행·추억 기록</span>
-        <span class="d">여행·상황별 사진·동영상·메모 실시간 기록 &amp; 동반자 공유</span>
-        <span class="go">열기 →</span>
-      </a>
     </div>
 
     <footer id="hubFoot">이 페이지는 정종배 님만 쓰는 개인 허브입니다.</footer>
-  </section>
-
-  <!-- 보험 가입설계 메뉴 -->
-  <section id="insuranceView" hidden>
-    <div class="hero">
-      <button id="backHubBtn" class="backbtn" type="button">← 허브로 돌아가기</button>
-    </div>
-    <div class="card">
-      <h2>🛡️ 보험 가입설계</h2>
-      <p class="hint">원하는 보험사를 눌러 가입설계 화면으로 이동하세요.</p>
-      <div class="menu-list">
-        <a class="menu-item" href="https://sfa.kdblife.co.kr/sfs/csfa/antyCalc" target="_blank" rel="noopener noreferrer">
-          <span class="num">1</span>
-          <span class="info">
-            <b>KDB생명 가입설계</b>
-            <small>sfa.kdblife.co.kr/sfs/csfa/antyCalc</small>
-          </span>
-          <span class="go">열기 ↗</span>
-        </a>
-      </div>
-    </div>
   </section>
 
   <!-- 사이트관리 메뉴 -->
@@ -252,6 +225,14 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
           </span>
           <span class="go">열기 ↗</span>
         </a>
+        <a class="menu-item" href="https://sfa.kdblife.co.kr/sfs/csfa/antyCalc" target="_blank" rel="noopener noreferrer">
+          <span class="num">3</span>
+          <span class="info">
+            <b>KDB생명 가입설계 (보험 가입설계)</b>
+            <small>sfa.kdblife.co.kr/sfs/csfa/antyCalc</small>
+          </span>
+          <span class="go">열기 ↗</span>
+        </a>
       </div>
     </div>
   </section>
@@ -266,7 +247,6 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
 
   const lockView      = document.getElementById("lockView");
   const hubView       = document.getElementById("hubView");
-  const insuranceView = document.getElementById("insuranceView");
   const sitesView     = document.getElementById("sitesView");
   const form          = document.getElementById("loginForm");
   const userEl        = document.getElementById("username");
@@ -297,7 +277,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
     if (footEl) footEl.textContent = owner
       ? "이 페이지는 정종배 님만 쓰는 개인 허브입니다."
       : "정종배 님 가족 공간입니다 · 스코어북과 여행 기록을 함께 볼 수 있어요.";
-    if (!owner && (location.hash === "#insurance" || location.hash === "#sites")) {
+    if (!owner && location.hash === "#sites") {
       history.replaceState(null, "", location.pathname + location.search);
     }
     return owner;
@@ -306,16 +286,10 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
   function openHub(user) {
     const owner = applyMenuRole(user);
     lockView.hidden = true;
-    if (owner && location.hash === "#insurance") {
+    if (owner && location.hash === "#sites") {
       hubView.hidden = true;
-      sitesView.hidden = true;
-      insuranceView.hidden = false;
-    } else if (owner && location.hash === "#sites") {
-      hubView.hidden = true;
-      insuranceView.hidden = true;
       sitesView.hidden = false;
     } else {
-      insuranceView.hidden = true;
       sitesView.hidden = true;
       hubView.hidden = false;
     }
@@ -326,7 +300,6 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
 
   function lockScreen() {
     hubView.hidden = true;
-    insuranceView.hidden = true;
     sitesView.hidden = true;
     lockView.hidden = false;
   }
@@ -376,23 +349,18 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
     }
   });
 
-  document.getElementById("openInsuranceBtn").addEventListener("click", () => {
-    location.hash = "#insurance";
-  });
-
   document.getElementById("openSitesBtn").addEventListener("click", () => {
     location.hash = "#sites";
   });
 
   function goBackToHub() {
-    if (location.hash === "#insurance" || location.hash === "#sites") {
+    if (location.hash === "#sites") {
       history.replaceState(null, "", location.pathname + location.search);
     }
     const u = savedUser();
     if (u && u.id) openHub(u);
   }
 
-  document.getElementById("backHubBtn").addEventListener("click", goBackToHub);
   document.getElementById("backHubBtn2").addEventListener("click", goBackToHub);
 
   window.addEventListener("hashchange", () => {
