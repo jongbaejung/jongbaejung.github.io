@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1215travel_live2">
+<meta name="hub-version" content="1215travel_live3">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -2931,15 +2931,19 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (!d || !Array.isArray(d.spots)) return 0;
     return d.spots.reduce((s, sp) => s + (Array.isArray(sp?.photos) ? sp.photos.length : 0) + (Array.isArray(sp?.videos) ? sp.videos.length : 0), 0) + (Array.isArray(d.spots) ? d.spots.length : 0);
   }
-  function refreshTravelDraftFromStorage(showToast) {
+  function refreshTravelDraftFromStorage(showToast, blurActive) {
     if (isLiveViewer || !liveDraft || !liveDraft.active) return;
     const ae = document.activeElement;
-    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    const editing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+    if (editing && !blurActive) return;
+    if (editing && blurActive) { try { ae.blur(); } catch(_) {} }
     const next = loadLiveDraft();
     if (!next || next.id !== liveDraft.id) return;
     const before = travelMediaCount(liveDraft);
     const after = travelMediaCount(next);
-    if (before === after) {
+    const noteBefore = JSON.stringify((liveDraft.spots || []).map(s => String(s.note || "")));
+    const noteAfter = JSON.stringify((next.spots || []).map(s => String(s.note || "")));
+    if (before === after && noteBefore === noteAfter) {
       liveDraft = next;
       return;
     }
@@ -2948,11 +2952,12 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (showToast && after > before) toast("⛳ 스코어 라이브에서 올린 사진·동영상을 이 기록에도 담았어요.");
   }
   window.addEventListener("storage", (e) => {
-    if (e.key === "jjb_travel_draft") refreshTravelDraftFromStorage(true);
+    if (e.key === "jjb_travel_draft") refreshTravelDraftFromStorage(true, false);
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") refreshTravelDraftFromStorage(false);
+    if (document.visibilityState === "visible") refreshTravelDraftFromStorage(false, true);
   });
+  window.addEventListener("focus", () => refreshTravelDraftFromStorage(false, true));
 
   (async function init() {
     if (isLiveViewer) {
