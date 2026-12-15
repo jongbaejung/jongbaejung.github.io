@@ -216,25 +216,61 @@ textarea.inp{min-height:74px;resize:vertical}
     return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
   }
 
+  // 가족 계정 목록을 읽습니다.
+  // 반환값 true  = 서버에서 정상 배열을 읽었거나(또는 파일이 정말 없어 새로 만든 경우)
+  // 반환값 false = 일시적 통신 오류·5xx·JSON 파싱 실패로 읽지 못함 → 기존 목록 유지, 서버 업로드 금지
   async function loadFamilyAccounts() {
-    const d = await fetchJson("travel/_family/accounts.json");
-    familyAccounts = Array.isArray(d) ? d : [];
-    if (currentUser && currentUser.username === "jongbaejung") {
-      if (!familyAccounts.some(a => a.username === "jongbaejung")) {
-        familyAccounts.unshift({
-          id: currentUser.id,
-          username: "jongbaejung",
-          name: currentUser.name || "정종배",
-          role: "admin",
-          status: "approved",
-          createdAt: Date.now()
-        });
-        await uploadJson("travel/_family/accounts.json", familyAccounts);
+    const r = await fetchJsonResult("travel/_family/accounts.json");
+    const isAdminUser = !!(currentUser && currentUser.username === "jongbaejung");
+    const adminRecord = () => ({
+      id: currentUser.id,
+      username: "jongbaejung",
+      name: currentUser.name || "정종배",
+      role: "admin",
+      status: "approved",
+      createdAt: Date.now()
+    });
+
+    if (r.ok) {
+      if (!Array.isArray(r.data)) {
+        // 응답은 왔지만 배열이 아님 → 서버 내용을 믿을 수 없으니 절대 덮어쓰지 않습니다.
+        return false;
       }
+      familyAccounts = r.data;
+      if (isAdminUser && !familyAccounts.some(a => a.username === "jongbaejung")) {
+        familyAccounts.unshift(adminRecord());
+        await saveFamilyAccounts();
+      }
+      return true;
     }
+
+    if (r.notFound) {
+      // 서버에 계정 파일이 정말로 없을 때(404 / Storage 'Object not found')만 초기화합니다.
+      familyAccounts = [];
+      if (isAdminUser) {
+        familyAccounts.unshift(adminRecord());
+        return await saveFamilyAccounts();
+      }
+      return true;
+    }
+
+    // 그 외(네트워크 실패·타임아웃·5xx·JSON 파싱 실패)에는 기존 familyAccounts 를 그대로 둡니다.
+    return false;
+  }
+
+  // 저장 전에 목록을 다시 읽어 보고, 읽지 못했으면 아무것도 쓰지 않고 중단합니다.
+  async function ensureFamilyAccountsLoaded() {
+    const ok = await loadFamilyAccounts();
+    if (!ok) { toast("계정 목록을 불러오지 못해 잠시 후 다시 시도해 주세요."); return false; }
+    return true;
   }
 
   async function saveFamilyAccounts() {
+    if (!Array.isArray(familyAccounts) || familyAccounts.length === 0) {
+      // 빈 목록으로 서버 파일을 지워 버리는 사고를 막는 안전장치
+      toast("계정 목록이 비어 있어 저장을 취소했어요.");
+      return false;
+    }
     return uploadJson("travel/_family/accounts.json", familyAccounts);
   }
 
@@ -380,12 +416,40 @@ textarea.inp{min-height:74px;resize:vertical}
     return !!(res && res.ok);
   }
 
-  async function fetchJson(path) {
+  // 조회 결과를 HTTP 상태·파싱 결과와 함께 돌려줍니다.
+  // { ok, status, notFound, network, parseFailed, data }
+  async function fetchJsonResult(path) {
+    let res = null;
     try {
-      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}?t=${Date.now()}`, { cache: "no-store" });
-      if (res && res.ok) return await res.json();
-    } catch(_) {}
-    return null;
+      res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}?t=${Date.now()}`, { cache: "no-store" });
+    } catch (e) {
+      return { ok: false, status: 0, notFound: false, network: true, parseFailed: false, data: null, error: String((e && e.message) || e) };
+    }
+    if (!res) {
+      return { ok: false, status: 0, notFound: false, network: true, parseFailed: false, data: null, error: "no response" };
+    }
+    if (!res.ok) {
+      let raw = "";
+      try { raw = await res.text(); } catch(_) {}
+      let body = null;
+      try { body = raw ? JSON.parse(raw) : null; } catch(_) {}
+      const msg = String((body && (body.message || body.error)) || raw || "");
+      const code = String((body && (body.statusCode || body.code)) || res.status);
+      const missing = /not[_\s-]?found|object not found|does not exist/i.test(msg + " " + code);
+      const notFound = res.status === 404 || (res.status === 400 && missing);
+      return { ok: false, status: res.status, notFound, network: false, parseFailed: false, data: null, error: msg };
+    }
+    try {
+      const data = await res.json();
+      return { ok: true, status: res.status, notFound: false, network: false, parseFailed: false, data };
+    } catch (e) {
+      return { ok: false, status: res.status, notFound: false, network: false, parseFailed: true, data: null, error: "JSON 파싱 실패" };
+    }
+  }
+
+  async function fetchJson(path) {
+    const r = await fetchJsonResult(path);
+    return r.ok ? r.data : null;
   }
 
   async function fileToDataUrl(file, maxDim = 2560, quality = 0.92) {
@@ -1908,7 +1972,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!name) { toast("이름을 입력하세요."); return; }
       if (p1.length < 4) { toast("비밀번호는 4자 이상 입력하세요."); return; }
       if (p1 !== p2) { toast("비밀번호가 서로 달라요."); return; }
-      await loadFamilyAccounts();
+      if (!(await ensureFamilyAccountsLoaded())) return;
       if (u === "jongbaejung" || familyAccounts.some(x => x.username === u)) {
         toast("이미 사용 중인 아이디예요."); return;
       }
@@ -1932,7 +1996,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         if (!data?.ok || !data.user) { toast(data?.error || "로그인 실패"); return; }
         currentUser = data.user;
       } else {
-        await loadFamilyAccounts();
+        if (!(await ensureFamilyAccountsLoaded())) return;
         const acc = familyAccounts.find(x => x.username === u);
         const h = await sha256(u + ":" + p);
         if (!acc || acc.pwHash !== h) { toast("아이디 또는 비밀번호가 맞지 않아요."); return; }
@@ -2021,6 +2085,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       return;
     }
     if ((a === "adm-approve" || a === "adm-approve-personal") && isAdmin()) {
+      if (!(await ensureFamilyAccountsLoaded())) return;
       const acc = familyAccounts.find(x => x.id === t.dataset.id);
       if (acc) {
         acc.status = "approved";
@@ -2031,6 +2096,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       return;
     }
     if (a === "adm-toggle-role" && isAdmin()) {
+      if (!(await ensureFamilyAccountsLoaded())) return;
       const acc = familyAccounts.find(x => x.id === t.dataset.id);
       if (acc && acc.username !== "jongbaejung") {
         acc.role = acc.role === "personal" ? "member" : "personal";
@@ -2040,12 +2106,14 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       return;
     }
     if (a === "adm-reject" && isAdmin()) {
+      if (!(await ensureFamilyAccountsLoaded())) return;
       const acc = familyAccounts.find(x => x.id === t.dataset.id);
       if (acc && acc.username !== "jongbaejung") { acc.status = "rejected"; await saveFamilyAccounts(); await loadFamilyTrips(); render(); toast(`${acc.name} 님을 거절/정지했어요.`); }
       return;
     }
     if (a === "adm-del" && isAdmin()) {
       if (!confirm("이 가족 계정을 목록에서 삭제할까요?")) return;
+      if (!(await ensureFamilyAccountsLoaded())) return;
       familyAccounts = familyAccounts.filter(x => x.id !== t.dataset.id || x.username === "jongbaejung");
       await saveFamilyAccounts(); await loadFamilyTrips(); render(); toast("삭제했어요.");
       return;
@@ -2980,8 +3048,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       render();
       if (currentUser) {
         try {
-          await loadFamilyAccounts();
-          if (currentUser.username !== "jongbaejung") {
+          // 일시 오류로 목록을 못 읽었을 때는 로그아웃시키지 않고 저장된 로그인 상태를 유지합니다.
+          const accLoaded = await loadFamilyAccounts();
+          if (accLoaded && currentUser.username !== "jongbaejung") {
             const acc = familyAccounts.find(x => x.id === currentUser.id || x.username === currentUser.username);
             if (!acc || acc.status !== "approved") {
               currentUser = null;
