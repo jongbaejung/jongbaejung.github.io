@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1215travel_live4"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1215editfix"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1e5330">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1960,7 +1960,7 @@ function applyLiveVoiceText(rawText) {
   if (parM) {
     parChanged = Number(parM[1]);
     if (!liveDraft.par || !Array.isArray(liveDraft.par)) liveDraft.par = [...DEFAULT_PAR];
-    liveDraft.par[targetHole] = parChanged;
+    setLivePar(targetHole, parChanged);
     text = text.replace(parM[0], " ").trim();
   }
 
@@ -3113,6 +3113,28 @@ function viewLiveViewer() {
 function saveLiveDraft() {
   try { localStorage.setItem(LIVE_KEY, JSON.stringify(liveDraft)); } catch(_) {}
   scheduleLiveShareSync();
+}
+/* 홀의 파를 3·4·5로 바꿔도 이미 입력한 '실제 타수'가 그대로 남도록 상대타수를 다시 계산한다.
+   liveDraft.scores[선수][홀]은 파 대비 상대타수(파4에 5타면 "1")로 저장되므로, 파가 바뀌면 같이 옮겨 준다.
+   아직 입력하지 않은 빈칸은 빈칸 그대로 둔다. */
+function setLivePar(holeIdx, newPar) {
+  if (!liveDraft) return;
+  const h = Math.max(0, Math.min(17, Number(holeIdx) || 0));
+  if (!Array.isArray(liveDraft.par)) liveDraft.par = DEFAULT_PAR.slice();
+  const oldPar = Number(liveDraft.par[h]) || 4;
+  const np = Number(newPar) || 4;
+  liveDraft.par[h] = np;
+  if (oldPar === np) return;
+  const scores = liveDraft.scores;
+  if (!scores || typeof scores !== "object") return;
+  for (const nm of Object.keys(scores)) {
+    const arr = scores[nm];
+    if (!Array.isArray(arr)) continue;
+    const v = arr[h];
+    if (v === "" || v === undefined || v === null || isNaN(Number(v))) continue;
+    const realScore = Math.max(1, oldPar + Number(v));
+    arr[h] = String(realScore - np);
+  }
 }
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
@@ -4844,6 +4866,7 @@ function roundDetail(r,hasHoles){
       <div style="font-weight:700;margin-bottom:12px;color:#1e5429;font-size:16px;display:flex;align-items:center;gap:6px;">
         <span>✏️</span> 라운드 정보 수정 (골프장·이름·그린피·메모·사진)
       </div>
+      <button class="btn" style="width:100%;margin:0 0 12px;padding:12px 14px;font-weight:800;font-size:14.5px;background:#f0f5f1;border:1.5px solid #7cc47f;color:#1e5429;border-radius:10px;justify-content:center" data-act="score-edit" data-id="${r.id}">⛳ 홀별 파(3·4·5) · 스코어 수정하기</button>
       <div class="row" style="align-items:flex-end">
         <div class="field" style="flex:1 1 200px"><label class="label" for="ed-course-${r.id}">골프장 이름</label><input id="ed-course-${r.id}" maxlength="40" value="${esc(r.course||"")}"></div>
         <div class="field" style="flex:1 1 140px"><label class="label" for="ed-cn-${r.id}">코스명 (전반/후반)</label><input id="ed-cn-${r.id}" placeholder="예: 남/서" maxlength="30" value="${esc((Array.isArray(r.courses)?r.courses:[]).join("/"))}"></div>
@@ -7339,7 +7362,7 @@ document.addEventListener("click", async e=>{
     if(liveDraft && liveDraft.active && liveDraft.editingId !== r.id){
       if(!confirm("진행 중인 라운드 입력이 있어요. 지우고 이 라운드를 수정할까요?")) return;
     }
-    await syncGuestMediaToRound(r);
+    try { await syncGuestMediaToRound(r); } catch(_) {}
     const hc = roundHoleCount(r);
     const par = Array.isArray(r.par) && r.par.length >= 9
       ? Array.from({length:18}, (_, i) => Number(r.par[i]) || DEFAULT_PAR[i])
@@ -7628,14 +7651,14 @@ document.addEventListener("click", async e=>{
   if(a==="live-par"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     if(!Array.isArray(liveDraft.par)) liveDraft.par = DEFAULT_PAR.slice();
-    liveDraft.par[h] = +t.dataset.p || 4;
+    setLivePar(h, +t.dataset.p || 4);
     saveLiveDraft(); render(); return;
   }
   if(a==="live-cycle-par"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     if(!Array.isArray(liveDraft.par)) liveDraft.par = DEFAULT_PAR.slice();
-    const cur = liveDraft.par[h] || 4;
-    liveDraft.par[h] = cur === 3 ? 4 : (cur === 4 ? 5 : 3);
+    const cur = Number(liveDraft.par[h]) || 4;
+    setLivePar(h, cur === 3 ? 4 : (cur === 4 ? 5 : 3));
     saveLiveDraft(); render(); return;
   }
   if(a==="live-del-hole-photo"){
@@ -7986,7 +8009,14 @@ document.addEventListener("click", async e=>{
     };
     r.story = generateSmartStory(r, rounds);
     t.disabled = true;
-    await saveRound(r);
+    try {
+      await saveRound(r);
+    } catch(err) {
+      console.warn("저장 실패", err);
+      t.disabled = false;
+      toast("저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+      return;
+    }
     const wasEdit = !!orig;
     const oldSid = liveDraft?.liveShareId;
     const oldPin = String(liveDraft?.livePin || "").trim();
@@ -7999,8 +8029,7 @@ document.addEventListener("click", async e=>{
         body: JSON.stringify({ ...r, id: oldSid, _savedRound: true, livePin: oldPin })
       }).catch(()=>{});
     }
-    tab = wasGroupRoom ? "group" : "rounds";
-    if(wasGroupRoom) grpSelectedKey = "custom:" + groupTitle;
+    tab = "rounds";
     if(wasEdit) openRound = r.id;
     render();
     if(navigator.onLine) toast(wasEdit ? "수정 내용을 저장했어요!" : "라운드를 저장했어요!");
