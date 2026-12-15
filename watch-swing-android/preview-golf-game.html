@@ -675,8 +675,11 @@ function wConnect(){
  let ws;
  try{ws=new WebSocket(SBWS)}catch(e){WCH.ws=null;wPaint();return}
  WCH.ws=ws;
+ try{window.__wg=WCH}catch(e){}
+ wPaint();
  ws.onopen=()=>{try{ws.send(JSON.stringify({topic:'realtime:'+wChan(),event:'phx_join',ref:String(++WCH.ref),payload:{config:{broadcast:{self:true},presence:{key:''}},access_token:''}}))}catch(e){}};
  ws.onmessage=ev=>{let d;try{d=JSON.parse(ev.data)}catch(e){return}
+  try{WCH.log=(WCH.log||[]).concat([[Date.now(),d.event,d.payload&&d.payload.event||'']]).slice(-20)}catch(e){}
   if(d.event==='phx_reply'&&d.payload&&d.payload.status==='ok'&&!WCH.joined){WCH.joined=true;WCH.retry=0;wSendPhone();wPaint();return}
   if(d.event==='broadcast'&&d.payload){const ev2=d.payload.event,pl=d.payload.payload||{};
    if(ev2==='watch'){WCH.lastWatch=Date.now();wPaint();return}
@@ -730,6 +733,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('online',()=>{if(wOn()&&WCH.code)wConnect()});
 wPaint();
 if(wOn()&&WCH.code)wConnect();
+setInterval(()=>{if(wOn())wPaint()},2000);
 
 // ── 손가락 스윙: 아래로 당긴 만큼 세기, 올릴 때 기운 만큼 방향
 let drag=null;
