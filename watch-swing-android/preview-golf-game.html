@@ -677,7 +677,7 @@ function wConnect(){
  WCH.ws=ws;
  try{window.__wg=WCH}catch(e){}
  wPaint();
- ws.onopen=()=>{try{ws.send(JSON.stringify({topic:'realtime:'+wChan(),event:'phx_join',ref:String(++WCH.ref),payload:{config:{broadcast:{self:true},presence:{key:''}},access_token:''}}))}catch(e){}};
+ ws.onopen=()=>{try{ws.send(JSON.stringify({topic:'realtime:'+wChan(),event:'phx_join',ref:String(++WCH.ref),payload:{config:{broadcast:{self:true},presence:{key:''}}}}))}catch(e){}};
  ws.onmessage=ev=>{let d;try{d=JSON.parse(ev.data)}catch(e){return}
   try{WCH.log=(WCH.log||[]).concat([[Date.now(),d.event,d.payload&&d.payload.event||'']]).slice(-20)}catch(e){}
   if(d.event==='phx_reply'&&d.payload&&d.payload.status==='ok'&&!WCH.joined){WCH.joined=true;WCH.retry=0;wSendPhone();wPaint();return}
