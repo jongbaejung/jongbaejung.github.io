@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1213drive">
+<meta name="hub-version" content="1215directvid">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -472,38 +472,79 @@ textarea.inp{min-height:74px;resize:vertical}
     return dataUrl;
   }
 
+  // 동영상을 base64로 부풀리지 않고 구글 드라이브로 직접(바이너리) 올린다.
+  // 1) Apps Script에서 재개 가능한 업로드 세션 URL을 받고 2) 그 URL로 PUT 3) finish_upload로 공개 설정
+  const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+  function driveSessionPut(uploadUrl, file, mimeType, onProgress) {
+    return new Promise((resolve, reject) => {
+      let sent = 0;
+      let tries = 0;
+      const attempt = () => {
+        tries++;
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", mimeType || "application/octet-stream");
+        if (sent > 0) xhr.setRequestHeader("Content-Range", `bytes ${sent}-${file.size - 1}/${file.size}`);
+        xhr.timeout = 900000;
+        xhr.upload.onprogress = (ev) => {
+          if (typeof onProgress === "function" && ev.lengthComputable && ev.total > 0) {
+            const done = sent + ev.loaded;
+            onProgress(Math.min(100, Math.round((done / Math.max(1, file.size)) * 100)));
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            let id = "";
+            try { id = (JSON.parse(xhr.responseText || "{}") || {}).id || ""; } catch (_) {}
+            if (id) { resolve(id); return; }
+            reject(new Error("드라이브가 파일 ID를 주지 않았어요."));
+            return;
+          }
+          if (xhr.status === 308) {
+            const m = /bytes=0-(\d+)/.exec(xhr.getResponseHeader("Range") || "");
+            if (m) {
+              sent = Number(m[1]) + 1;
+              if (sent < file.size && tries < 4) { attempt(); return; }
+            }
+            reject(new Error("동영상 전송이 끝나지 않았어요. 다시 시도해 주세요."));
+            return;
+          }
+          reject(new Error(`드라이브 업로드 실패 (${xhr.status})`));
+        };
+        xhr.onerror = () => reject(new Error("네트워크 오류로 동영상을 올리지 못했어요."));
+        xhr.ontimeout = () => reject(new Error("동영상 올리는 시간이 초과되었어요."));
+        xhr.send(sent > 0 ? file.slice(sent) : file);
+      };
+      attempt();
+    });
+  }
   async function uploadVideoToCloud(file, tripId, onProgress) {
     if (!file) throw new Error("파일이 없습니다.");
-    if (file.size > 35 * 1024 * 1024) {
-      const mb = (file.size / (1024 * 1024)).toFixed(1);
-      throw new Error(`동영상이 35MB를 넘어요 (${mb}MB). 짧게 찍거나 화질을 낮춰 주세요.`);
+    if (file.size > MAX_VIDEO_BYTES) {
+      const mb = Math.round(file.size / (1024 * 1024));
+      throw new Error(`동영상이 500MB를 넘어요 (${mb}MB). 나눠서 올려 주세요.`);
     }
     const rawName = file.name || "video.mp4";
     const extMatch = /\.([a-zA-Z0-9]+)$/.exec(rawName);
     const ext = (extMatch ? extMatch[1] : "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
     const tid = String(tripId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
-    const b64 = await new Promise((resolve, reject) => {
-      const fr = new FileReader();
-      fr.onload = () => {
-        const s = String(fr.result || "");
-        const idx = s.indexOf("base64,");
-        resolve(idx >= 0 ? s.slice(idx + 7) : "");
-      };
-      fr.onerror = () => reject(new Error("동영상 파일을 읽지 못했어요."));
-      fr.readAsDataURL(file);
-    });
-    const res = await gdrivePost({
-      action: "upload",
+    const mimeType = file.type || (/^(mov)$/i.test(ext) ? "video/quicktime" : "video/mp4");
+    if (typeof onProgress === "function") onProgress(0);
+    const init = await gdrivePost({
+      action: "init_upload",
       folder: `travel_${tid}`,
       fileName: `vid_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`,
-      mimeType: file.type || "video/mp4",
-      base64: b64
-    }, onProgress);
+      mimeType,
+      origin: location.origin
+    });
+    if (!init || !init.uploadUrl) throw new Error("드라이브 업로드 준비에 실패했어요.");
+    const driveId = await driveSessionPut(init.uploadUrl, file, mimeType, onProgress);
+    const done = await gdrivePost({ action: "finish_upload", fileId: driveId });
     return {
-      url: res.url,
-      previewUrl: res.previewUrl,
-      thumbUrl: res.thumbUrl,
-      driveId: res.id,
+      url: done.url,
+      previewUrl: done.previewUrl,
+      thumbUrl: done.thumbUrl,
+      driveId: driveId,
       name: rawName.slice(0, 60),
       size: file.size || 0
     };

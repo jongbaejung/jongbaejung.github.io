@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1213nodup"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1215directvid"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1e5330">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1248,38 +1248,79 @@ async function gdrivePost(payload, onProgress) {
   if (!res.ok || !j.ok) throw new Error(j.error || "구글 드라이브 업로드 실패");
   return j;
 }
+// 동영상을 base64로 부풀리지 않고 구글 드라이브로 직접(바이너리) 올린다.
+// 1) Apps Script에서 재개 가능한 업로드 세션 URL을 받고 2) 그 URL로 PUT 3) finish_upload로 공개 설정
+const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+function driveSessionPut(uploadUrl, file, mimeType, onProgress) {
+  return new Promise((resolve, reject) => {
+    let sent = 0;
+    let tries = 0;
+    const attempt = () => {
+      tries++;
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", uploadUrl, true);
+      xhr.setRequestHeader("Content-Type", mimeType || "application/octet-stream");
+      if (sent > 0) xhr.setRequestHeader("Content-Range", `bytes ${sent}-${file.size - 1}/${file.size}`);
+      xhr.timeout = 900000;
+      xhr.upload.onprogress = (ev) => {
+        if (typeof onProgress === "function" && ev.lengthComputable && ev.total > 0) {
+          const done = sent + ev.loaded;
+          onProgress(Math.min(100, Math.round((done / Math.max(1, file.size)) * 100)));
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          let id = "";
+          try { id = (JSON.parse(xhr.responseText || "{}") || {}).id || ""; } catch (_) {}
+          if (id) { resolve(id); return; }
+          reject(new Error("드라이브가 파일 ID를 주지 않았어요."));
+          return;
+        }
+        if (xhr.status === 308) {
+          const m = /bytes=0-(\d+)/.exec(xhr.getResponseHeader("Range") || "");
+          if (m) {
+            sent = Number(m[1]) + 1;
+            if (sent < file.size && tries < 4) { attempt(); return; }
+          }
+          reject(new Error("동영상 전송이 끝나지 않았어요. 다시 시도해 주세요."));
+          return;
+        }
+        reject(new Error(`드라이브 업로드 실패 (${xhr.status})`));
+      };
+      xhr.onerror = () => reject(new Error("네트워크 오류로 동영상을 올리지 못했어요."));
+      xhr.ontimeout = () => reject(new Error("동영상 올리는 시간이 초과되었어요."));
+      xhr.send(sent > 0 ? file.slice(sent) : file);
+    };
+    attempt();
+  });
+}
 async function uploadVideoToCloud(file, roundId, onProgress) {
   if (!file) throw new Error("파일이 없습니다.");
-  if (file.size > 35 * 1024 * 1024) {
-    const mb = (file.size / (1024 * 1024)).toFixed(1);
-    throw new Error(`동영상이 35MB를 넘어요 (${mb}MB). 짧게 찍거나 화질을 낮춰 주세요.`);
+  if (file.size > MAX_VIDEO_BYTES) {
+    const mb = Math.round(file.size / (1024 * 1024));
+    throw new Error(`동영상이 500MB를 넘어요 (${mb}MB). 나눠서 올려 주세요.`);
   }
   const rawName = file.name || "video.mp4";
   const extMatch = /\.([a-zA-Z0-9]+)$/.exec(rawName);
   const ext = (extMatch ? extMatch[1] : "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
   const rid = String(roundId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
-  const b64 = await new Promise((resolve, reject) => {
-    const fr = new FileReader();
-    fr.onload = () => {
-      const s = String(fr.result || "");
-      const idx = s.indexOf("base64,");
-      resolve(idx >= 0 ? s.slice(idx + 7) : "");
-    };
-    fr.onerror = () => reject(new Error("동영상 파일을 읽지 못했어요."));
-    fr.readAsDataURL(file);
-  });
-  const res = await gdrivePost({
-    action: "upload",
+  const mimeType = file.type || (/^(mov)$/i.test(ext) ? "video/quicktime" : "video/mp4");
+  if (typeof onProgress === "function") onProgress(0);
+  const init = await gdrivePost({
+    action: "init_upload",
     folder: `golf_${rid}`,
     fileName: `vid_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`,
-    mimeType: file.type || "video/mp4",
-    base64: b64
-  }, onProgress);
+    mimeType,
+    origin: location.origin
+  });
+  if (!init || !init.uploadUrl) throw new Error("드라이브 업로드 준비에 실패했어요.");
+  const driveId = await driveSessionPut(init.uploadUrl, file, mimeType, onProgress);
+  const done = await gdrivePost({ action: "finish_upload", fileId: driveId });
   return {
-    url: res.url,
-    previewUrl: res.previewUrl,
-    thumbUrl: res.thumbUrl,
-    driveId: res.id,
+    url: done.url,
+    previewUrl: done.previewUrl,
+    thumbUrl: done.thumbUrl,
+    driveId: driveId,
     name: rawName.slice(0, 60),
     size: file.size || 0
   };
@@ -4672,7 +4713,7 @@ function roundDetail(r,hasHoles){
               <span>🎬</span> 새 동영상 추가하기
             </label>
             <input id="ed-add-video-${r.id}" class="cam-input" type="file" accept="video/*" multiple data-act-video-input="${r.id}">
-            <span style="font-size:12px;color:#64748b;">편당 50MB 이하 · 여러 편 선택 가능</span>
+            <span style="font-size:12px;color:#64748b;">동영상 편당 500MB까지 · 여러 편 선택 가능</span>
           </div>
         </div>
 
@@ -5511,7 +5552,7 @@ function memoryCard(){
         <span>🖼️</span> 사진·동영상 한번에 추가
       </label>
       <input id="f-mem" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple ${memBusy?"disabled":""}>
-      <span style="font-size:12px;color:#64748b;">${memBusy?"파일을 올리는 중…":"사진·동영상(50MB 이하) 여러 개 선택 가능"}</span>
+      <span style="font-size:12px;color:#64748b;">${memBusy?"파일을 올리는 중…":"사진·동영상(동영상 500MB까지) 여러 개 선택 가능"}</span>
     </div>
   </div>`;
 }
@@ -8065,8 +8106,8 @@ document.addEventListener("change", async e=>{
         if(failed && lastErr && lastErr.message) setTimeout(() => toast(lastErr.message), 40);
       } catch(err) {
         console.warn("Hole video err:", err);
-        setHostUploadStatus(err.message || "동영상을 올리지 못했어요. 35MB 이하로 시도해 주세요", true);
-        toast(err.message || "동영상을 올리지 못했어요. 35MB 이하로 시도해 주세요");
+        setHostUploadStatus(err.message || "동영상을 올리지 못했어요. 다시 시도해 주세요", true);
+        toast(err.message || "동영상을 올리지 못했어요. 다시 시도해 주세요");
       }
     })();
     return;
@@ -8506,7 +8547,7 @@ const burstCam = {
   open: false, mode: "host", media: "photo", facing: "environment", stream: null,
   queue: [], processing: false, taken: 0, uploaded: 0, hole: 0,
   recorder: null, recChunks: [], recording: false, recStart: 0, recTimer: null, vidPct: 0,
-  vidUploaded: 0
+  vidUploaded: 0, failed: 0, lastErr: ""
 };
 
 function updateBurstStatusUI() {
@@ -8545,6 +8586,7 @@ async function processBurstQueue() {
       const item = burstCam.queue.shift();
       burstCam.vidPct = 0;
       updateBurstStatusUI();
+      try {
       if (item.kind === "video") {
         const f = item.file;
         if (item.mode === "glv") {
@@ -8630,6 +8672,11 @@ async function processBurstQueue() {
           render();
         }
       }
+      } catch (itemErr) {
+        burstCam.failed = (burstCam.failed || 0) + 1;
+        burstCam.lastErr = itemErr && itemErr.message ? itemErr.message : "";
+        console.warn("Burst upload item err:", itemErr);
+      }
       burstCam.vidPct = 0;
       updateBurstStatusUI();
     }
@@ -8640,9 +8687,13 @@ async function processBurstQueue() {
     burstCam.processing = false;
     burstCam.vidPct = 0;
     updateBurstStatusUI();
-    if (!burstCam.open && (burstCam.uploaded > 0 || burstCam.vidUploaded > 0)) {
-      toast(`${burstCam.hole + 1}번 홀 자동 저장 완료! (사진 ${burstCam.uploaded}장 · 영상 ${burstCam.vidUploaded}편)`);
+    if (!burstCam.open && (burstCam.uploaded > 0 || burstCam.vidUploaded > 0 || burstCam.failed > 0)) {
+      const failTxt = burstCam.failed > 0 ? ` · 실패 ${burstCam.failed}건` : "";
+      toast(`${burstCam.hole + 1}번 홀 자동 저장${burstCam.failed > 0 ? " 일부 실패" : " 완료"}! (사진 ${burstCam.uploaded}장 · 영상 ${burstCam.vidUploaded}편${failTxt})`);
     }
+    if (burstCam.failed > 0 && burstCam.lastErr) setTimeout(() => toast(`⚠️ ${burstCam.lastErr}`), 80);
+    burstCam.failed = 0;
+    burstCam.lastErr = "";
   }
 }
 
@@ -8980,6 +9031,8 @@ async function openBurstCamera(mode, mediaType = "photo") {
   burstCam.taken = 0;
   burstCam.uploaded = 0;
   burstCam.vidUploaded = 0;
+  burstCam.failed = 0;
+  burstCam.lastErr = "";
 
   const ov = document.createElement("div");
   ov.id = "burst-cam-overlay";
