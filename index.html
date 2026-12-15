@@ -130,7 +130,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
 <header class="top"><div class="inner top-row">
   <div>
     <h1>🏠 정종배 님의 개인 허브</h1>
-    <p>나 혼자 쓰는 공간 · 스코어북 · 자금 관리대장 · 사이트관리</p>
+    <p id="topSub">나 혼자 쓰는 공간 · 스코어북 · 자금 관리대장 · 사이트관리</p>
   </div>
   <a class="top-chip" href="https://golf-score-1905.web.app/hub" target="_blank" rel="noopener noreferrer">🎮 게임방 ↗</a>
 </div></header>
@@ -203,7 +203,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
       </a>
     </div>
 
-    <footer>이 페이지는 정종배 님만 쓰는 개인 허브입니다.</footer>
+    <footer id="hubFoot">이 페이지는 정종배 님만 쓰는 개인 허브입니다.</footer>
   </section>
 
   <!-- 보험 가입설계 메뉴 -->
@@ -289,6 +289,14 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
   function applyMenuRole(user) {
     const owner = isOwner(user);
     document.querySelectorAll("[data-owner-only]").forEach((el) => { el.hidden = !owner; });
+    const subEl = document.getElementById("topSub");
+    const footEl = document.getElementById("hubFoot");
+    if (subEl) subEl.textContent = owner
+      ? "나 혼자 쓰는 공간 · 스코어북 · 자금 관리대장 · 사이트관리"
+      : "가족과 함께 쓰는 공간 · 스코어북 · 여행 기록";
+    if (footEl) footEl.textContent = owner
+      ? "이 페이지는 정종배 님만 쓰는 개인 허브입니다."
+      : "정종배 님 가족 공간입니다 · 스코어북과 여행 기록을 함께 볼 수 있어요.";
     if (!owner && (location.hash === "#insurance" || location.hash === "#sites")) {
       history.replaceState(null, "", location.pathname + location.search);
     }
