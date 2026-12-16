@@ -20,7 +20,12 @@ package com.haesun.watchswing
  *      피크 3.0rad/s·회전 40도·선형가속 2.0m/s²·지속 400ms 를 넘으면 약한 파워(0.05~0.35)로 인정한다.
  *      (가만히 있기·손목만 까딱이기는 0.5초 어드레스 안정 + 회전 누적 + 지속시간에서 걸러진다.)
  *
- *  · power: 0.05~1.3 (민감도 100% 기준 피크 12rad/s = 100%), 퍼터는 0.05~0.35
+ *  · 2026-12-16 v1.3: 파워 곡선을 손목 실측 스케일로 다시 맞췄다(아래 power() 참조).
+ *
+ *  · power(v1.3 정밀 보정): 0.05~1.08. 손목 실측 스케일로 다시 맞춰
+ *    **아주 높이 들어 힘껏 친 풀스윙(23~24rad/s)이 100%, 27rad/s 이상이 108% 상한**이다.
+ *    어프로치·가벼운 스윙(5~12rad/s) 30~65%, 하프·3/4 스윙(12~19) 65~87%,
+ *    풀스윙(19~27) 87~108% 로 고르게 나뉜다(민감도 100% 기준). 퍼터는 0.05~0.35 그대로.
  *  · dev: 좌/우 각도 -12~+12도. 피크 순간 손목이 돌아간 정도(전완 회전축 성분)를 쓰고,
  *         평소 값(베이스라인)을 빼서 정면 스윙이 0도에 수렴하게 만든다.
  */
@@ -58,6 +63,20 @@ class SwingDetector {
         /** 퍼터 파워 하한/상한 */
         const val PUTT_MIN_POWER = 0.05
         const val PUTT_MAX_POWER = 0.35
+
+        // ── 파워 곡선(v1.3) ───────────────────────────────────────────────
+        /** 파워 하한 — 어떤 스윙이든 이보다 약하게는 보내지 않는다 */
+        const val POWER_MIN = 0.05
+        /** 파워 상한 — 폰 게임(폰스윙 골프)의 상한과 같은 108% */
+        const val POWER_MAX = 1.08
+        /** 곡선 하단 각속도(rad/s) = 풀스윙 자격 최소 피크 */
+        const val CURVE_W_LO = MIN_PEAK_W
+        /** 곡선 하단 파워 — 어프로치·가벼운 스윙 30% */
+        const val POWER_AT_LO = 0.30
+        /** 곡선 상단 각속도(rad/s) — 이 위는 모두 108% */
+        const val CURVE_W_HI = 27.0
+        /** 곡선 완만도 — 1.0이면 직선, 작을수록 아래쪽이 두툼해진다 */
+        const val CURVE_GAMMA = 0.70
         /** 어드레스 안정 판정: 각속도 상한(rad/s) */
         const val ADDRESS_STABLE_W = 0.8
         /** 어드레스 안정 판정: 선형 가속도 상한(m/s²) */
@@ -175,11 +194,34 @@ class SwingDetector {
         return Triple(pw, dv, peak)
     }
 
-    /** 피크 각속도 → 파워(0.05~1.3). 민감도 100% 기준 12rad/s = 100% */
+    /**
+     * 피크 각속도 → 파워(0.05~1.08).
+     *
+     * 2026-12-16 v1.3 정밀 보정(대표님 실기기 피드백: "모션하면 다 108%로 나온다").
+     * 손목에 찬 워치는 팔 끝 회전이라 각속도가 크게 잡힌다. 예전 기준(12rad/s=100%)은
+     * 가볍게 휘둘러도 13rad/s를 쉽게 넘어 모두 108%로 뭉쳤다. 이제 손목 실측 스케일로
+     * **아주 높이 들어 힘껏 친 풀스윙이 100%, 그 위가 108% 상한**이 되도록 곡선을 다시 그었다.
+     *
+     *   각속도(rad/s, 민감도 100%)  5    8    12   15   19   21   24   27+  30+
+     *   파워                       30%  49%  65%  75%  87%  92% 100% 108% 108%
+     *
+     *   · 5~12  어프로치·가벼운 스윙  → 30~65%
+     *   · 12~19 하프·3/4 스윙        → 65~87%
+     *   · 19~24 풀스윙               → 87~100%
+     *   · 24~27 힘껏 친 최대 풀스윙   → 100~108%
+     * 민감도(%)는 피크에 곱해진다 — 130%면 같은 스윙이 1.3배 세게(OFF면 약하게) 잡힌다.
+     */
     fun power(peak: Double): Double {
-        val s = sensitivity.coerceIn(70, 160)
-        val ref = 12.0 * 100.0 / s
-        return (peak / ref).coerceIn(0.05, 1.3)
+        val s = sensitivity.coerceIn(70, 160) / 100.0
+        val w = peak * s
+        // 5rad/s 미만(퍼터·약한 칩 구간)은 0.05~0.30 으로 이어 준다
+        if (w <= CURVE_W_LO) {
+            val t = ((w - PUTT_MIN_PEAK_W) / (CURVE_W_LO - PUTT_MIN_PEAK_W)).coerceIn(0.0, 1.0)
+            return (POWER_MIN + (POWER_AT_LO - POWER_MIN) * t).coerceIn(POWER_MIN, POWER_AT_LO)
+        }
+        val t = ((w - CURVE_W_LO) / (CURVE_W_HI - CURVE_W_LO)).coerceIn(0.0, 1.0)
+        val p = POWER_AT_LO + (POWER_MAX - POWER_AT_LO) * Math.pow(t, CURVE_GAMMA)
+        return p.coerceIn(POWER_MIN, POWER_MAX)
     }
 
     /** 퍼터·약한 칩 파워(0.05~0.35) — 3.0rad/s → 0.05, 5.0rad/s → 0.35 */

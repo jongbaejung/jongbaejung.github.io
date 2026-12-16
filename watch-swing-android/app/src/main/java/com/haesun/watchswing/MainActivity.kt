@@ -40,6 +40,8 @@ import kotlin.math.roundToInt
  *    모션 전체를 읽고 **다운스윙 피크**로만 발사한다(SwingDetector 참조). 퍼터·약한 칩도 인식.
  *  · v1.2 추가: 클럽 [◀][▶] · 에임 [↶][↷] 버튼. 누르면 폰(폰스윙 골프)으로 cmd 를 보내고,
  *    폰이 돌려주는 phone 상태(clubName·aim)를 화면에 그대로 표시한다.
+ *  · v1.3(2026-12-16): 파워를 손목 실측 스케일로 정밀 보정 — 아주 높이 들어 힘겟 친
+ *    풀스윙(23~24rad/s)이 100%, 27rad/s 이상이 108% 상한(SwingDetector.power 참조).
  */
 class MainActivity : Activity(), SensorEventListener {
 
@@ -555,7 +557,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     /** 스윙 1회 감지 → 폰으로 전송 → 곧바로 IDLE 복귀(다시 버튼을 누르기 전엔 재발사 없음) */
     private fun onSwing(power: Double, dev: Double, peak: Double) {
-        val pw = power.coerceIn(0.05, 1.3)
+        val pw = power.coerceIn(SwingDetector.POWER_MIN, SwingDetector.POWER_MAX)
         val dv = dev.coerceIn(-25.0, 25.0)
         val payload = JSONObject()
             .put("power", Math.round(pw * 100) / 100.0)
