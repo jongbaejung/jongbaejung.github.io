@@ -607,9 +607,7 @@ const later=(f,t)=>{clearTimeout(timer);timer=setTimeout(f,t)};
 
 function overNow(){ // 현재 플레이어의 파 대비 누적(진행 중 홀 포함)
  const p=cur(),list=multi()?p.scores:scores;
- let t=list.reduce((a,v,i)=>a+v-HS[i].par,0);
- if(multi()&&strokes>0)t+=strokes-hole.par;
- return t}
+ return list.reduce((a,v,i)=>a+v-HS[i].par,0)}
 // ── 멀리건: 직전 샷 위치로 공을 되돌리고 타수를 복구한다
 function canMull(){
  if(!undoShot||phase!=='aim'||undoShot.hi!==hi)return false;
@@ -667,7 +665,7 @@ function drawWind(){
 function liveRows(){
  if(multi())return players.map((p,i)=>({name:p.name,col:p.col,sc:p.scores.slice(),cur:(i===pIdx&&phase!=='end'&&p.scores.length===hi)?strokes:0,on:i===pIdx}));
  return [{name:(players[0]&&players[0].name)||'나',col:COLS[0],sc:scores.slice(),cur:(phase!=='end'&&scores.length===hi)?strokes:0,on:true}]}
-function overOf(r){let o=0;r.sc.forEach((v,i)=>o+=v-(HS[i]?HS[i].par:0));if(r.cur>0)o+=r.cur-hole.par;return o}
+function overOf(r){let o=0;r.sc.forEach((v,i)=>o+=v-(HS[i]?HS[i].par:0));return o}
 function hudText(){
  const s=surf(ball.x,ball.y),ws=Math.hypot(wind[0],wind[1]);
  const wf=wind[0]*Math.sin(aim)+wind[1]*Math.cos(aim),wr=wind[0]*Math.cos(aim)-wind[1]*Math.sin(aim);
@@ -780,38 +778,27 @@ function relMark(v,par,live){
 function scHtml(){
  const n=Math.max(mode||1,1),pars=[];
  for(let i=0;i<n;i++)pars.push((HS[i]||H[0]).par);
- const half=9,hasIn=n>half,outN=Math.min(half,n);
+ const hasIn=n>9,outN=Math.min(9,n);
  const sum=a=>a.reduce((x,y)=>x+y,0);
  const rows=liveRows();
- const cell=(r,i)=>{
-  const live=(i===r.sc.length&&r.cur>0);
-  const v=i<r.sc.length?r.sc[i]:(live?r.cur:null);
-  return `<td>${relMark(v,pars[i],live)}</td>`};
- const part=(r,a,b)=>{
-  let t=0,cnt=0;
-  for(let i=a;i<b&&i<n;i++){if(i<r.sc.length){t+=r.sc[i];cnt++}else if(i===r.sc.length&&r.cur>0){t+=r.cur;cnt++}}
-  return cnt?String(t):'—'};
- const overTxt=(tot,cnt,par)=>{if(!cnt)return '—';const d=tot-par;return d===0?'E':d>0?'+'+d:String(d)};
+ const valsOf=r=>{const a=[];for(let i=0;i<n;i++){if(i<r.sc.length)a.push(r.sc[i]);else if(i===r.sc.length&&r.cur>0)a.push(r.cur);else a.push(null)}return a};
  let h='<tr class="hole"><th class="name">홀</th>';
  for(let i=0;i<n;i++)h+=`<th>${i+1}</th>`;
- h+=`<th class="out">${hasIn?'OUT':'합계'}</th>`;
- if(hasIn)h+=`<th class="out">IN</th>`;
- h+=`<th class="out">합계</th></tr>`;
+ if(hasIn)h+='<th class="out">OUT</th><th class="out">IN</th>';
+ h+='<th class="out">합계</th></tr>';
  h+='<tr class="par"><td class="name">파</td>'+pars.map(p=>`<td>${p}</td>`).join('');
- const outPar=sum(pars.slice(0,outN)),inPar=sum(pars.slice(outN)),allPar=sum(pars);
- h+=`<td class="out">${outPar}</td>`;
- if(hasIn)h+=`<td class="out">${inPar}</td>`;
- h+=`<td class="out">${allPar}</td></tr>`;
+ if(hasIn)h+=`<td class="out">${sum(pars.slice(0,outN))}</td><td class="out">${sum(pars.slice(outN))}</td>`;
+ h+=`<td class="out">${sum(pars)}</td></tr>`;
  rows.forEach(r=>{
+  const v=valsOf(r);
   h+=`<tr><td class="name"><i class="pdot2" style="background:${r.col}"></i>${esc(r.name)}</td>`;
-  for(let i=0;i<n;i++)h+=cell(r,i);
-  const oT=part(r,0,outN),iT=part(r,outN,n);
-  let tot=0,cnt=0;
-  for(let i=0;i<n;i++){if(i<r.sc.length){tot+=r.sc[i];cnt++}else if(i===r.sc.length&&r.cur>0){tot+=r.cur;cnt++}}
-  const totTxt=overTxt(tot,cnt,allPar);
-  h+=`<td class="out">${oT}</td>`;
-  if(hasIn)h+=`<td class="out">${iT}</td>`;
-  h+=`<td class="tot">${cnt?tot:'—'}<small>${totTxt}</small></td></tr>`;
+  v.forEach((x,i)=>h+=`<td>${relMark(x,pars[i],i===r.sc.length&&r.cur>0)}</td>`);
+  const part=(a,b)=>{let t=0,c=0;for(let i=a;i<b&&i<n;i++)if(v[i]!=null){t+=v[i];c++}return [t,c]};
+  if(hasIn){const o=part(0,outN),q=part(outN,n);h+=`<td class="out">${o[1]?o[0]:'—'}</td><td class="out">${q[1]?q[0]:'—'}</td>`}
+  let t=0,c=0,pp=0;
+  v.forEach((x,i)=>{if(x!=null){t+=x;c++;pp+=pars[i]}});
+  const d=t-pp;
+  h+=`<td class="tot">${c?t:'—'}<small>${c?(d===0?'E':d>0?'+'+d:String(d)):'—'}</small></td></tr>`;
  });
  return h}
 function scLegend(){
