@@ -2,15 +2,34 @@ package com.haesun.watchswing
 
 /**
  * 손목 스윙 감지기 — 자이로(각속도)와 선형 가속도를 받아 다운스윙→임팩트 피크를 찾는다.
- *  · 팔만 살짝 움직이는 동작은 임계값(시작 2.2rad/s, 회전 누적 45도 이상)으로 걸러낸다.
- *  · 한 번 치면 2.5초 쿨다운.
+ *
+ *  · 2026-12-16 개정: 일상 손목 움직임(어드레스 미세 흔들림·뒤척임)을 철저히 걸러내도록
+ *    임계값을 현실화했다. (시작 3.2rad/s, 피크 5.0rad/s, 회전 누적 70도, 선형가속도 9.0m/s²)
+ *  · 한 번 치면 [cooldownMs] 쿨다운.
  *  · power: 0.05~1.3 (민감도 100% 기준 피크 12rad/s = 100%)
  *  · dev: 좌/우 각도 -12~+12도. 임팩트 순간 손목이 돌아간 정도(전완 회전축 성분)를 쓰고,
  *         평소 값(베이스라인)을 빼서 정면 스윙이 0도에 수렴하게 만든다.
  */
 class SwingDetector {
     var sensitivity = 100          // 70~160 (%)
-    var cooldownMs = 2500L
+    var cooldownMs = 1200L
+
+    companion object {
+        /** 스윙 시작으로 볼 최소 각속도(rad/s) */
+        const val START_TH = 3.2
+        /** 스윙이 끝났다고 볼 각속도(rad/s) */
+        const val STOP_TH = 1.4
+        /** 진짜 스윙으로 인정할 최소 피크 각속도(rad/s) */
+        const val MIN_PEAK_W = 5.0
+        /** 최소 회전 누적각(도) — 손목만 튕긴 동작 거르기 */
+        const val MIN_THETA = 70.0
+        /** 최소 선형 가속도(m/s²) — 가속도 센서가 있을 때만 적용 */
+        const val MIN_PEAK_ACC = 9.0
+        /** 어드레스 안정 판정: 각속도 상한(rad/s) */
+        const val ADDRESS_STABLE_W = 0.8
+        /** 어드레스 안정 판정: 선형 가속도 상한(m/s²) */
+        const val ADDRESS_STABLE_ACC = 2.0
+    }
 
     private var state = 0          // 0 대기, 1 스윙 중
     private var theta = 0.0        // 누적 회전각(도)
@@ -33,15 +52,13 @@ class SwingDetector {
              accMag: Double, hasAccel: Boolean, dt: Double): Triple<Double, Double, Double>? {
         if (dt <= 0.0) return null
         val w = Math.sqrt(wx * wx + wy * wy + wz * wz)
-        val startTh = 2.2
-        val stopTh = 1.1
 
         if (now - lastEmit < cooldownMs) {
-            if (state == 1 && w < stopTh) reset()
+            if (state == 1 && w < STOP_TH) reset()
             return null
         }
         if (state == 0) {
-            if (w > startTh) {
+            if (w > START_TH) {
                 state = 1; theta = 0.0; peakW = w; peakY = wy; peakAcc = accMag
                 tStart = now; sent = false; quietMs = 0
             }
@@ -53,17 +70,19 @@ class SwingDetector {
         if (w > peakW) { peakW = w; peakY = wy }
 
         val elapsed = now - tStart
-        // 임팩트: 회전이 충분히 쌓였고, 피크를 지나 속도가 떨어지는 순간
-        if (!sent && theta > 45.0 && peakW > 3.5 && w < peakW * 0.6 && elapsed > 120) {
+        // 임팩트: 충분히 크게 돌았고, 피크를 지나 속도가 떨어지는 순간
+        if (!sent && theta > MIN_THETA && peakW > MIN_PEAK_W && w < peakW * 0.6 && elapsed > 150) {
             sent = true; lastEmit = now
-            if (hasAccel && peakAcc < 6.5) { reset(); return null }   // 손목만 튕긴 동작
+            // 손목만 튕긴 동작(선형 가속도가 작음)은 스윙이 아니다
+            if (hasAccel && peakAcc < MIN_PEAK_ACC) { reset(); return null }
             val p = power(peakW); val d = dev(); val peak = peakW
             reset()
             return Triple(p, d, peak)
         }
-        if (w < stopTh) quietMs += (dt * 1000).toLong() else quietMs = 0
+        if (w < STOP_TH) quietMs += (dt * 1000).toLong() else quietMs = 0
         if (quietMs > 250 || elapsed > 3000) {
-            if (!sent && theta > 90.0 && peakW > 3.5 && (!hasAccel || peakAcc >= 6.5)) {
+            if (!sent && theta > MIN_THETA && peakW > MIN_PEAK_W &&
+                (!hasAccel || peakAcc >= MIN_PEAK_ACC)) {
                 lastEmit = now
                 val p = power(peakW); val d = dev(); val peak = peakW
                 reset()

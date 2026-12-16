@@ -8,6 +8,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -29,7 +31,11 @@ import kotlin.math.roundToInt
 /**
  * 갤럭시 워치(Wear OS 3+) 스윙 앱.
  *  · 4자리 연결 코드를 크게 보여 주고, 폰의 '폰스윙 골프'에서 그 코드를 넣으면 붙는다.
- *  · ⛳ 스윙 대기 ON 이면 자이로·가속도로 손목 스윙을 읽어 파워/방향을 폰으로 방송한다.
+ *  · 스윙은 **폰과 똑같은 원샷 방식**이다.
+ *      IDLE      : 대기. [⛳ 스윙 준비] 버튼을 누르기 전에는 손목을 아무리 움직여도 발사되지 않는다.
+ *      ADDRESSING: 버튼을 누른 뒤 어드레스. 손목이 0.5초 연속 안정되면 자동으로 ARMED.
+ *      ARMED     : 삐 소리 + 진동으로 알리고, 스윙 1회만 인식해 폰으로 보낸 뒤 곧바로 IDLE 복귀.
+ *                  (30초 동안 스윙이 없거나 취소 버튼을 누르면 IDLE)
  */
 class MainActivity : Activity(), SensorEventListener {
 
@@ -39,16 +45,23 @@ class MainActivity : Activity(), SensorEventListener {
         const val PREFS = "watchswing"
         const val KEY_CODE = "code"
         const val KEY_SENS = "sens"
-        const val KEY_ARMED = "armed"
         const val PHONE_ALIVE_MS = 12000L
+        /** 어드레스가 이만큼 연속 안정되면 스윙 가능 상태로 */
+        const val ADDRESS_STABLE_MS = 500L
+        /** 스윙 없이 이만큼 지나면 대기로 복귀 */
+        const val ARMED_TIMEOUT_MS = 30000L
+        /** 어드레스 대기 상태가 이만큼 지나면 대기로 복귀(센서 켜둔 채 방치 방지) */
+        const val ADDRESS_TIMEOUT_MS = 20000L
     }
+
+    private enum class Phase { IDLE, ADDRESSING, ARMED }
 
     private lateinit var sm: SensorManager
     private var gyro: Sensor? = null
     private var lin: Sensor? = null
 
     private val det = SwingDetector()
-    private var armed = false
+    private var phase = Phase.IDLE
     private var sens = 100
     private var code = "0000"
 
@@ -64,9 +77,11 @@ class MainActivity : Activity(), SensorEventListener {
     private var az = 0.0
     private var hasAccel = false
     private var sensorOk = false
+    private var quietMs = 0L
 
     private lateinit var tvCode: TextView
     private lateinit var tvStatus: TextView
+    private lateinit var tvPrompt: TextView
     private lateinit var tvResult: TextView
     private lateinit var tvHist: TextView
     private lateinit var tvSens: TextView
@@ -79,6 +94,12 @@ class MainActivity : Activity(), SensorEventListener {
             ui.postDelayed(this, 1000)
         }
     }
+    private val armTimeout = Runnable {
+        if (phase == Phase.ARMED) toIdle("30초 지나 대기로 돌아왔어요")
+    }
+    private val addrTimeout = Runnable {
+        if (phase == Phase.ADDRESSING) toIdle("어드레스 대기 시간 초과")
+    }
     private var hist = ArrayList<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,7 +107,6 @@ class MainActivity : Activity(), SensorEventListener {
         val p = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         code = p.getString(KEY_CODE, null) ?: newCode()
         sens = p.getInt(KEY_SENS, 100)
-        armed = p.getBoolean(KEY_ARMED, false)
         det.sensitivity = sens
 
         sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -98,8 +118,13 @@ class MainActivity : Activity(), SensorEventListener {
             sensorOk = gyro != null
         }
 
+        // 앱을 새로 열면 언제나 '대기(IDLE)'부터 — 예전처럼 자동으로 켜져 있지 않다.
+        phase = Phase.IDLE
+        setVolumeControlStream(AudioManager.STREAM_MUSIC)
+
         buildUi()
-        if (armed) setArmed(true) else refreshStatus()
+        updatePhaseUi()
+        refreshStatus()
         startRealtime()
         ui.post(tick)
     }
@@ -124,7 +149,7 @@ class MainActivity : Activity(), SensorEventListener {
         tvCode = TextView(this)
         tvCode.text = code
         tvCode.setTextColor(Color.parseColor("#ffd93a"))
-        tvCode.textSize = 42f
+        tvCode.textSize = 40f
         tvCode.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         tvCode.letterSpacing = 0.18f
         tvCode.gravity = Gravity.CENTER
@@ -156,11 +181,19 @@ class MainActivity : Activity(), SensorEventListener {
         tvStatus.gravity = Gravity.CENTER
         root.addView(tvStatus)
 
+        // 상태 안내 문구 — 어드레스/스윙 시점을 크게 알려 준다
+        tvPrompt = TextView(this)
+        tvPrompt.gravity = Gravity.CENTER
+        tvPrompt.typeface = Typeface.DEFAULT_BOLD
+        val lpP = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lpP.topMargin = dp(8f)
+        root.addView(tvPrompt, lpP)
+
         btnArm = Button(this)
-        btnArm.textSize = 13f
+        btnArm.textSize = 14f
         btnArm.setTypeface(Typeface.DEFAULT_BOLD)
-        btnArm.setOnClickListener { setArmed(!armed) }
-        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52f))
+        btnArm.setOnClickListener { onArmButton() }
+        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(58f))
         lp.topMargin = dp(6f)
         root.addView(btnArm, lp)
 
@@ -209,23 +242,41 @@ class MainActivity : Activity(), SensorEventListener {
         scroll.setBackgroundColor(Color.parseColor("#08111d"))
         scroll.addView(root)
         setContentView(scroll)
-        updateArmButton()
         updateSens()
     }
 
-    private fun updateArmButton() {
-        if (armed) {
-            btnArm.text = "⛳ 스윙 대기 중 · 끄기"
-            btnArm.setBackgroundColor(Color.parseColor("#1f7a45"))
-            btnArm.setTextColor(Color.WHITE)
-        } else {
-            btnArm.text = "⛳ 스윙 대기 켜기"
-            btnArm.setBackgroundColor(Color.parseColor("#ffcf3a"))
-            btnArm.setTextColor(Color.parseColor("#12301f"))
+    /** 상태(IDLE/ADDRESSING/ARMED)에 따라 안내 문구와 큰 버튼을 바꾼다. */
+    private fun updatePhaseUi() {
+        when (phase) {
+            Phase.IDLE -> {
+                tvPrompt.text = "스윙 준비 버튼을 누르세요"
+                tvPrompt.setTextColor(Color.parseColor("#8296ab"))
+                tvPrompt.textSize = 12f
+                btnArm.text = "⛳ 스윙 준비"
+                btnArm.setBackgroundColor(Color.parseColor("#ffcf3a"))
+                btnArm.setTextColor(Color.parseColor("#12301f"))
+            }
+            Phase.ADDRESSING -> {
+                tvPrompt.text = "어드레스 자세를 잡으세요"
+                tvPrompt.setTextColor(Color.parseColor("#ffd93a"))
+                tvPrompt.textSize = 16f
+                btnArm.text = "✋ 취소"
+                btnArm.setBackgroundColor(Color.parseColor("#2a3a4d"))
+                btnArm.setTextColor(Color.parseColor("#cfe6ff"))
+            }
+            Phase.ARMED -> {
+                tvPrompt.text = "🟢 삐! 지금 스윙하세요"
+                tvPrompt.setTextColor(Color.parseColor("#7fe0a6"))
+                tvPrompt.textSize = 18f
+                btnArm.text = "✋ 취소"
+                btnArm.setBackgroundColor(Color.parseColor("#7a2a33"))
+                btnArm.setTextColor(Color.WHITE)
+            }
         }
+        btnArm.isEnabled = true
     }
 
-    private fun updateSens() { tvSens.text = "민감도 $sens%" }
+    private fun updateSens() { tvSens.text = "민감도 $sens%"; }
 
     private fun refreshStatus() {
         val phone = System.currentTimeMillis() - lastPhone < PHONE_ALIVE_MS
@@ -239,39 +290,71 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (!sensorOk) sb.append(" · ⚠️ 자이로 없음")
         tvStatus.text = sb.toString()
-        btnArm.isEnabled = true
     }
 
-    // ── 대기 ON/OFF ─────────────────────────────────────────
-    private fun setArmed(on: Boolean) {
-        armed = on
-        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ARMED, on).apply()
-        updateArmButton()
-        det.reset()
-        if (on) {
-            if (sensorOk) {
-                gyro?.let {
-                    val us = SensorManager.SENSOR_DELAY_GAME
-                    sm.registerListener(this, it, us)
-                }
-                lin?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-                hasAccel = lin != null
-            }
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            buzz(35)
-            tvResult.text = "스윙하세요"
-        } else {
-            sm.unregisterListener(this)
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            tvResult.text = "—"
+    // ── 원샷 3단계 상태 머신 ─────────────────────────────────
+    private fun onArmButton() {
+        when (phase) {
+            Phase.IDLE -> startAddressing()
+            Phase.ADDRESSING, Phase.ARMED -> toIdle("대기로 돌아왔어요")
         }
+    }
+
+    /** IDLE → ADDRESSING : 버튼을 누른 순간부터 센서를 읽어 어드레스 안정을 본다. */
+    private fun startAddressing() {
+        if (!sensorOk) {
+            buzz(60)
+            tvResult.text = "⚠️ 자이로 센서를 찾을 수 없어요"
+            return
+        }
+        phase = Phase.ADDRESSING
+        quietMs = 0L
+        lastGyroNano = 0L
+        det.reset()
+        gyro?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        lin?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        hasAccel = lin != null
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        ui.removeCallbacks(armTimeout)
+        ui.removeCallbacks(addrTimeout)
+        ui.postDelayed(addrTimeout, ADDRESS_TIMEOUT_MS)
+        buzz(30)
+        updatePhaseUi()
+        tvResult.text = "가만히 서서 자세를 잡으세요"
+    }
+
+    /** ADDRESSING → ARMED : 삐 소리 + 진동으로 '지금 스윙' 을 알린다. */
+    private fun enterArmed() {
+        phase = Phase.ARMED
+        quietMs = 0L
+        lastGyroNano = 0L
+        det.reset()
+        ui.removeCallbacks(addrTimeout)
+        ui.removeCallbacks(armTimeout)
+        ui.postDelayed(armTimeout, ARMED_TIMEOUT_MS)
+        beep()
+        buzz(120)
+        updatePhaseUi()
+        tvResult.text = "스윙은 1회만 인식됩니다"
+    }
+
+    private fun toIdle(msg: String? = null) {
+        phase = Phase.IDLE
+        ui.removeCallbacks(armTimeout)
+        ui.removeCallbacks(addrTimeout)
+        sm.unregisterListener(this)
+        lastGyroNano = 0L
+        det.reset()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        updatePhaseUi()
+        if (msg != null) tvResult.text = msg
     }
 
     private fun resetSensors() {
         sm.unregisterListener(this)
         lastGyroNano = 0L
         det.reset()
-        if (armed) setArmed(true)
+        toIdle()
         buzz(25)
         tvResult.text = "센서 초기화"
     }
@@ -312,6 +395,10 @@ class MainActivity : Activity(), SensorEventListener {
                 lastPhone = System.currentTimeMillis()
                 phoneName = p.optString("name", "")
                 runOnUiThread { refreshStatus() }
+            },
+            presence = {
+                JSONObject().put("state", phase.name.lowercase())
+                    .put("sens", sens).put("code", code)
             }
         )
         rt?.connect()
@@ -325,21 +412,40 @@ class MainActivity : Activity(), SensorEventListener {
             return
         }
         if (t != Sensor.TYPE_GYROSCOPE && t != Sensor.TYPE_GYROSCOPE_UNCALIBRATED) return
-        if (!armed) return
+        if (phase == Phase.IDLE) return
+
         val nowMs = e.timestamp / 1_000_000L
-        val dt = if (lastGyroNano == 0L) 0.01 else ((e.timestamp - lastGyroNano) / 1_000_000_000.0).coerceIn(0.0, 0.06)
+        val dt = if (lastGyroNano == 0L) 0.02
+                 else ((e.timestamp - lastGyroNano) / 1_000_000_000.0).coerceIn(0.0, 0.06)
         lastGyroNano = e.timestamp
+        val wx = e.values[0].toDouble()
+        val wy = e.values[1].toDouble()
+        val wz = e.values[2].toDouble()
+        val w = Math.sqrt(wx * wx + wy * wy + wz * wz)
         val accMag = Math.sqrt(ax * ax + ay * ay + az * az)
-        val r = det.feed(nowMs, e.values[0].toDouble(), e.values[1].toDouble(), e.values[2].toDouble(), accMag, hasAccel, dt)
-        if (r != null) onSwing(r.first, r.second, r.third)
+
+        when (phase) {
+            Phase.ADDRESSING -> {
+                // 어드레스: 손목이 0.5초 연속 조용하면 자동으로 스윙 가능 상태로
+                val stable = w < SwingDetector.ADDRESS_STABLE_W &&
+                        (!hasAccel || accMag < SwingDetector.ADDRESS_STABLE_ACC)
+                quietMs = if (stable) quietMs + (dt * 1000).toLong() else 0L
+                if (quietMs >= ADDRESS_STABLE_MS) enterArmed()
+            }
+            Phase.ARMED -> {
+                val r = det.feed(nowMs, wx, wy, wz, accMag, hasAccel, dt)
+                if (r != null) onSwing(r.first, r.second, r.third)
+            }
+            Phase.IDLE -> { }
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
+    /** 스윙 1회 감지 → 폰으로 전송 → 곧바로 IDLE 복귀(다시 버튼을 누르기 전엔 재발사 없음) */
     private fun onSwing(power: Double, dev: Double, peak: Double) {
         val pw = power.coerceIn(0.05, 1.3)
         val dv = dev.coerceIn(-25.0, 25.0)
-        buzz(45)
         val payload = JSONObject()
             .put("power", Math.round(pw * 100) / 100.0)
             .put("dev", Math.round(dv * 10) / 10.0)
@@ -347,15 +453,39 @@ class MainActivity : Activity(), SensorEventListener {
             .put("sens", sens)
             .put("code", code)
             .put("t", System.currentTimeMillis())
-        val ok = rt?.broadcast("swing", payload) ?: false
-        runOnUiThread {
-            val dir = if (Math.abs(dv) < 0.6) "정면" else String.format(Locale.US, "%s %d°", if (dv > 0) "우" else "좌", Math.abs(dv).roundToInt())
-            tvResult.text = String.format(Locale.US, "💥 파워 %d%% · %s", (pw * 100).roundToInt(), dir)
-            hist.add(0, String.format(Locale.US, "%d%% %s%s", (pw * 100).roundToInt(), dir, if (ok) "" else " (폰 없음)"))
-            while (hist.size > 3) hist.removeAt(hist.size - 1)
-            tvHist.text = hist.joinToString("   ")
-            if (!ok) buzz(120)
+        val ok = try { rt?.broadcast("swing", payload) ?: false } catch (e: Exception) { false }
+
+        toIdle()          // ★ 한 번 쏘면 즉시 대기 — 재발사 방지
+        buzz(45)
+        val dir = if (Math.abs(dv) < 0.6) "정면"
+                  else String.format(Locale.US, "%s %d°", if (dv > 0) "우" else "좌", Math.abs(dv).roundToInt())
+        tvResult.text = String.format(Locale.US, "💥 파워 %d%% · %s", (pw * 100).roundToInt(), dir)
+        hist.add(0, String.format(Locale.US, "%d%% %s%s", (pw * 100).roundToInt(), dir, if (ok) "" else " (폰 없음)"))
+        while (hist.size > 3) hist.removeAt(hist.size - 1)
+        tvHist.text = hist.joinToString("   ")
+        if (!ok) buzz(120)
+    }
+
+    /** '삐' — 스윙 가능 신호음(880Hz, 180ms). 소리가 안 나도 진동은 따로 준다. */
+    private fun beep() {
+        val toneMs = 180
+        var made: ToneGenerator? = null
+        try {
+            made = ToneGenerator(AudioManager.STREAM_MUSIC, 95)
+            made.startTone(ToneGenerator.TONE_PROP_BEEP, toneMs)
+        } catch (e: Exception) {
+            try { made?.release() } catch (e2: Exception) {}
+            made = null
+            try {
+                made = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 95)
+                made.startTone(ToneGenerator.TONE_PROP_BEEP, toneMs)
+            } catch (e2: Exception) {
+                try { made?.release() } catch (e3: Exception) {}
+                made = null
+            }
         }
+        val tg = made
+        if (tg != null) ui.postDelayed({ try { tg.release() } catch (e: Exception) {} }, (toneMs + 250).toLong())
     }
 
     private fun buzz(ms: Long) {
@@ -375,17 +505,14 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onResume() {
         super.onResume()
         ui.post(tick)
-        if (armed && sensorOk) {
-            gyro?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-            lin?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
     }
 
     override fun onPause() {
         super.onPause()
         ui.removeCallbacks(tick)
-        sm.unregisterListener(this)
+        // 앱을 벗어나면 센서를 끄고 안전하게 대기로 (엉뚱한 발사 방지)
+        if (phase != Phase.IDLE) toIdle()
+        else sm.unregisterListener(this)
         lastGyroNano = 0L
         det.reset()
     }
