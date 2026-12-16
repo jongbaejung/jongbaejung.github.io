@@ -36,6 +36,10 @@ import kotlin.math.roundToInt
  *      ADDRESSING: 버튼을 누른 뒤 어드레스. 손목이 0.5초 연속 안정되면 자동으로 ARMED.
  *      ARMED     : 삐 소리 + 진동으로 알리고, 스윙 1회만 인식해 폰으로 보낸 뒤 곧바로 IDLE 복귀.
  *                  (30초 동안 스윙이 없거나 취소 버튼을 누르면 IDLE)
+ *  · v1.2(2026-12-16): 백스윙 탑에서 성급히 나가던 문제를 고쳤다 — 스윙이 시작되면 최소 1.0초 동안
+ *    모션 전체를 읽고 **다운스윙 피크**로만 발사한다(SwingDetector 참조). 퍼터·약한 칩도 인식.
+ *  · v1.2 추가: 클럽 [◀][▶] · 에임 [↶][↷] 버튼. 누르면 폰(폰스윙 골프)으로 cmd 를 보내고,
+ *    폰이 돌려주는 phone 상태(clubName·aim)를 화면에 그대로 표시한다.
  */
 class MainActivity : Activity(), SensorEventListener {
 
@@ -52,6 +56,8 @@ class MainActivity : Activity(), SensorEventListener {
         const val ARMED_TIMEOUT_MS = 30000L
         /** 어드레스 대기 상태가 이만큼 지나면 대기로 복귀(센서 켜둔 채 방치 방지) */
         const val ADDRESS_TIMEOUT_MS = 20000L
+        /** 클럽·에임 버튼 터치 영역(워치에서 누르기 쉽게 44dp 이상) */
+        const val CMD_BTN_DP = 46f
     }
 
     private enum class Phase { IDLE, ADDRESSING, ARMED }
@@ -70,6 +76,10 @@ class MainActivity : Activity(), SensorEventListener {
     private var rtDetail = ""
     private var lastPhone = 0L
     private var phoneName = ""
+    private var clubName = "클럽"      // 폰이 알려 주는 현재 클럽(예: 7번 아이언(135m))
+    private var aimDeg = 0             // 폰이 알려 주는 현재 에임(도)
+    private var aimKnown = false
+    private var wasTracking = false
 
     private var lastGyroNano = 0L
     private var ax = 0.0
@@ -85,6 +95,8 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var tvResult: TextView
     private lateinit var tvHist: TextView
     private lateinit var tvSens: TextView
+    private lateinit var tvClub: TextView
+    private lateinit var tvAim: TextView
     private lateinit var btnArm: Button
 
     private val ui = Handler(Looper.getMainLooper())
@@ -123,6 +135,7 @@ class MainActivity : Activity(), SensorEventListener {
         setVolumeControlStream(AudioManager.STREAM_MUSIC)
 
         buildUi()
+        paintShotInfo()
         updatePhaseUi()
         refreshStatus()
         startRealtime()
@@ -206,6 +219,29 @@ class MainActivity : Activity(), SensorEventListener {
         lp2.topMargin = dp(6f)
         root.addView(tvResult, lp2)
 
+        // ── 클럽 변경: [◀] 7번 아이언(135m) [▶] — 누르면 폰으로 cmd 를 보낸다
+        tvClub = TextView(this)
+        tvClub.setTextColor(Color.parseColor("#e8f4ff"))
+        tvClub.textSize = 11f
+        tvClub.typeface = Typeface.DEFAULT_BOLD
+        tvClub.gravity = Gravity.CENTER
+        tvClub.maxLines = 1
+        tvClub.ellipsize = android.text.TextUtils.TruncateAt.END
+        tvClub.text = clubName
+        root.addView(cmdRow("◀", tvClub, "▶",
+                { sendCmd("club", -1) }, { sendCmd("club", 1) }), rowLp())
+
+        // ── 에임(방향) 조절: [↶ 좌]  에임 0°  [우 ↷] — 2도씩
+        tvAim = TextView(this)
+        tvAim.setTextColor(Color.parseColor("#e8f4ff"))
+        tvAim.textSize = 11f
+        tvAim.typeface = Typeface.DEFAULT_BOLD
+        tvAim.gravity = Gravity.CENTER
+        tvAim.maxLines = 1
+        tvAim.text = "에임 0°"
+        root.addView(cmdRow("↶", tvAim, "↷",
+                { sendCmd("aim", -2) }, { sendCmd("aim", 2) }), rowLp())
+
         tvHist = TextView(this)
         tvHist.setTextColor(Color.parseColor("#8296ab"))
         tvHist.textSize = 9f
@@ -243,6 +279,68 @@ class MainActivity : Activity(), SensorEventListener {
         scroll.addView(root)
         setContentView(scroll)
         updateSens()
+    }
+
+    private fun rowLp(): LinearLayout.LayoutParams {
+        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(CMD_BTN_DP))
+        lp.topMargin = dp(4f)
+        return lp
+    }
+
+    /** [◀] 라벨 [▶] 한 줄 — 좌우 버튼은 46dp 터치 영역 */
+    private fun cmdRow(left: String, label: TextView, right: String,
+                       onLeft: () -> Unit, onRight: () -> Unit): LinearLayout {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        val b1 = Button(this)
+        b1.text = left
+        b1.textSize = 15f
+        b1.setBackgroundColor(Color.parseColor("#1b2c3f"))
+        b1.setTextColor(Color.parseColor("#cfe6ff"))
+        b1.setPadding(0, 0, 0, 0)
+        b1.setOnClickListener { onLeft() }
+        row.addView(b1, LinearLayout.LayoutParams(dp(CMD_BTN_DP), dp(CMD_BTN_DP)))
+        row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val b2 = Button(this)
+        b2.text = right
+        b2.textSize = 15f
+        b2.setBackgroundColor(Color.parseColor("#1b2c3f"))
+        b2.setTextColor(Color.parseColor("#cfe6ff"))
+        b2.setPadding(0, 0, 0, 0)
+        b2.setOnClickListener { onRight() }
+        row.addView(b2, LinearLayout.LayoutParams(dp(CMD_BTN_DP), dp(CMD_BTN_DP)))
+        return row
+    }
+
+    /** 클럽/에임 명령을 폰으로 방송한다. 폰이 돌려주는 phone 상태로 화면을 갱신한다. */
+    private fun sendCmd(type: String, delta: Int) {
+        val payload = JSONObject()
+            .put("type", type)
+            .put("delta", delta)
+            .put("code", code)
+            .put("t", System.currentTimeMillis())
+        val ok = try { rt?.broadcast("cmd", payload) ?: false } catch (e: Exception) { false }
+        if (ok) {
+            buzz(15)
+            tvResult.text = if (type == "club") "클럽 변경 중…" else "에임 변경 중…"
+        } else {
+            buzz(60)
+            tvResult.text = "폰이 연결되어야 바꿀 수 있어요"
+        }
+    }
+
+    private fun paintShotInfo() {
+        tvClub.text = if (clubName.isBlank()) "클럽" else clubName
+        if (!aimKnown) tvAim.text = "에임 0°"
+        else {
+            val a = aimDeg
+            tvAim.text = when {
+                a == 0 -> "에임 0°"
+                a > 0 -> String.format(Locale.US, "에임 우 %d°", a)
+                else -> String.format(Locale.US, "에임 좌 %d°", -a)
+            }
+        }
     }
 
     /** 상태(IDLE/ADDRESSING/ARMED)에 따라 안내 문구와 큰 버튼을 바꾼다. */
@@ -340,6 +438,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun toIdle(msg: String? = null) {
         phase = Phase.IDLE
+        wasTracking = false
         ui.removeCallbacks(armTimeout)
         ui.removeCallbacks(addrTimeout)
         sm.unregisterListener(this)
@@ -394,7 +493,13 @@ class MainActivity : Activity(), SensorEventListener {
             onPhone = { p ->
                 lastPhone = System.currentTimeMillis()
                 phoneName = p.optString("name", "")
-                runOnUiThread { refreshStatus() }
+                val cn = p.optString("clubName", "")
+                if (cn.isNotBlank()) clubName = cn
+                if (p.has("aim")) {
+                    aimDeg = Math.round(p.optDouble("aim", 0.0)).toInt()
+                    aimKnown = true
+                }
+                runOnUiThread { refreshStatus(); paintShotInfo() }
             },
             presence = {
                 JSONObject().put("state", phase.name.lowercase())
@@ -434,7 +539,13 @@ class MainActivity : Activity(), SensorEventListener {
             }
             Phase.ARMED -> {
                 val r = det.feed(nowMs, wx, wy, wz, accMag, hasAccel, dt)
-                if (r != null) onSwing(r.first, r.second, r.third)
+                if (r != null) {
+                    wasTracking = false
+                    onSwing(r.first, r.second, r.third)
+                } else if (det.tracking != wasTracking) {
+                    wasTracking = det.tracking
+                    if (wasTracking) tvResult.text = "스윙 읽는 중… (끝까지)"
+                }
             }
             Phase.IDLE -> { }
         }

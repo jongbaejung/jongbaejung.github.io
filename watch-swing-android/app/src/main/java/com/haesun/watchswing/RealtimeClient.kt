@@ -20,7 +20,8 @@ class RealtimeClient(
     private val url: String,
     private val channel: String,
     private val onState: (String, String) -> Unit,
-    private val onPhone: (JSONObject) -> Unit
+    private val onPhone: (JSONObject) -> Unit,
+    private val presence: (() -> JSONObject)? = null
 ) {
     private val client = OkHttpClient.Builder()
         .pingInterval(15, TimeUnit.SECONDS)
@@ -32,6 +33,7 @@ class RealtimeClient(
     private var ws: WebSocket? = null
     private var refN = 0
     private var hbTimer: Timer? = null
+    private var prTimer: Timer? = null
     private var closedByUs = false
     @Volatile var joined = false
     private val topic = "realtime:$channel"
@@ -52,10 +54,10 @@ class RealtimeClient(
                     .put("payload", JSONObject()
                         .put("config", JSONObject()
                             .put("broadcast", JSONObject().put("self", true))
-                            .put("presence", JSONObject().put("key", "")))
-                        .put("access_token", ""))
+                            .put("presence", JSONObject().put("key", ""))))
                 webSocket.send(join.toString())
                 startHeartbeat()
+                startPresence()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -119,9 +121,26 @@ class RealtimeClient(
         }, 20000, 20000)
     }
 
+    private fun startPresence() {
+        stopPresence()
+        prTimer = Timer()
+        prTimer?.scheduleAtFixedRate(object : TimerTask() {
+            override fun run() {
+                val p = presence?.invoke() ?: return
+                broadcast("watch", p)
+            }
+        }, 800, 6000)
+    }
+
+    private fun stopPresence() {
+        try { prTimer?.cancel() } catch (e: Exception) {}
+        prTimer = null
+    }
+
     private fun stopHeartbeat() {
         try { hbTimer?.cancel() } catch (e: Exception) {}
         hbTimer = null
+        stopPresence()
     }
 
     /** 채널로 방송한다. joined 가 아니면 false. */

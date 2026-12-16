@@ -1,16 +1,27 @@
 package com.haesun.watchswing
 
 /**
- * 손목 스윙 감지기 — 자이로(각속도)와 선형 가속도를 받아 다운스윙→임팩트 피크를 찾는다.
+ * 손목 스윙 감지기 — 자이로(각속도)와 선형 가속도를 받아 '진짜 다운스윙' 피크를 찾는다.
  *
- *  · 2026-12-16 개정: 일상 손목 움직임(어드레스 미세 흔들림·뒤척임)을 철저히 걸러내도록
- *    임계값을 현실화했다. (시작 3.2rad/s, 피크 5.0rad/s, 회전 누적 70도, 선형가속도 9.0m/s²)
- *  · 백스윙 정점에서 헛짚지 않도록, 임팩트 후보가 [CONFIRM_DECEL_MS] 동안 끊기지 않고
- *    유지될 때만 발사한다. 정점에서 잠깐 느려졌다가 다운스윙이 시작되면 조건이 풀리면서
- *    후보가 저절로 취소되고, 더 큰 다운스윙 피크로 다시 판정한다.
- *  · 한 번 치면 [cooldownMs] 쿨다운.
- *  · power: 0.05~1.3 (민감도 100% 기준 피크 12rad/s = 100%)
- *  · dev: 좌/우 각도 -12~+12도. 임팩트 순간 손목이 돌아간 정도(전완 회전축 성분)를 쓰고,
+ *  · 2026-12-16 v1.2 개정(대표님 실기기 피드백): 백스윙 탑에서 잠깐 멈추면 250ms 만에 공이 나가
+ *    버리던 문제를 고쳤다. 이제 스윙이 시작된 뒤 **최소 1.0초(MIN_WINDOW_MS)는 절대 발사하지 않고**,
+ *    그 동안 모션 전체(최대 3.5초)를 읽어 백스윙(1차 피크)과 다운스윙(2차 피크)을 나눈 뒤
+ *    **다운스윙 피크 기준**으로 파워·방향을 보낸다.
+ *
+ *  판정 흐름
+ *   ① ARMER(삐) 뒤 손목이 START_TH(2.5rad/s)를 넘으면 추적 시작(tStart).
+ *   ② 1차 구간(백스윙)에서 피크를 잡고, w 가 DROP_W(2.5) 아래로 DROP_MIN_MS(120ms) 이상 떨어졌다가
+ *      다시 RISE_W(2.6) 위로 치솟으면 → 2차 구간(다운스윙) 시작. 그 구간의 피크(downPeak)를 쓴다.
+ *   ③ 발사 조건: 스윙 시작 후 elapsed >= 1,000ms 이고,
+ *      · 다운스윙을 봤으면 → 마지막 피크 뒤 감속 안정(QUIET_W 아래 300ms)이 확인될 때
+ *      · 한 번의 피크만 있었으면(퍼터·단발 스윙) → 탑 정지와 구분하려고 900ms 조용해야
+ *      정확히 1회 발사하고 대기로 돌아간다.
+ *   ④ 자격: 풀스윙은 피크 5.0rad/s·회전 70도·선형가속 9.0m/s². 작은 스트로크(퍼터·약한 칩)는
+ *      피크 3.0rad/s·회전 40도·선형가속 2.0m/s²·지속 400ms 를 넘으면 약한 파워(0.05~0.35)로 인정한다.
+ *      (가만히 있기·손목만 까딱이기는 0.5초 어드레스 안정 + 회전 누적 + 지속시간에서 걸러진다.)
+ *
+ *  · power: 0.05~1.3 (민감도 100% 기준 피크 12rad/s = 100%), 퍼터는 0.05~0.35
+ *  · dev: 좌/우 각도 -12~+12도. 피크 순간 손목이 돌아간 정도(전완 회전축 성분)를 쓰고,
  *         평소 값(베이스라인)을 빼서 정면 스윙이 0도에 수렴하게 만든다.
  */
 class SwingDetector {
@@ -18,41 +29,74 @@ class SwingDetector {
     var cooldownMs = 1200L
 
     companion object {
-        /** 스윙 시작으로 볼 최소 각속도(rad/s) */
-        const val START_TH = 3.2
+        /** 스윙 추적을 시작하는 최소 각속도(rad/s) */
+        const val START_TH = 2.5
         /** 스윙이 끝났다고 볼 각속도(rad/s) */
         const val STOP_TH = 1.4
+        /** 감속 안정(조용함) 판정 각속도 — 이 아래로 떨어지면 quiet 누적 */
+        const val QUIET_W = 1.8
+        /** 1차 피크 뒤 '속도가 떨어졌다'로 보는 각속도(rad/s) */
+        const val DROP_W = 2.5
+        /** 떨어진 뒤 '다시 치솟는다'로 보는 각속도(rad/s) — 2차(다운스윙) 시작 */
+        const val RISE_W = 2.6
+        /** 2차 구간으로 인정하려면 DROP_W 아래로 이만큼은 머물러야 한다(백스윙 중 잔떨림 제외) */
+        const val DROP_MIN_MS = 120L
         /** 진짜 스윙으로 인정할 최소 피크 각속도(rad/s) */
         const val MIN_PEAK_W = 5.0
         /** 최소 회전 누적각(도) — 손목만 튕긴 동작 거르기 */
         const val MIN_THETA = 70.0
         /** 최소 선형 가속도(m/s²) — 가속도 센서가 있을 때만 적용 */
         const val MIN_PEAK_ACC = 9.0
+        /** 퍼터·약한 칩: 최소 피크 각속도(rad/s) */
+        const val PUTT_MIN_PEAK_W = 3.0
+        /** 퍼터·약한 칩: 최소 회전 누적각(도) */
+        const val PUTT_MIN_THETA = 40.0
+        /** 퍼터·약한 칩: 최소 선형 가속도(m/s²) */
+        const val PUTT_MIN_ACC = 2.0
+        /** 퍼터·약한 칩: 동작 지속 시간(ms) — 손목만 짧게 튕긴 동작 거르기 */
+        const val PUTT_MIN_MS = 400L
+        /** 퍼터 파워 하한/상한 */
+        const val PUTT_MIN_POWER = 0.05
+        const val PUTT_MAX_POWER = 0.35
         /** 어드레스 안정 판정: 각속도 상한(rad/s) */
         const val ADDRESS_STABLE_W = 0.8
         /** 어드레스 안정 판정: 선형 가속도 상한(m/s²) */
         const val ADDRESS_STABLE_ACC = 2.0
-        /** 임팩트 후보 유지 시간(ms) — 이 동안 감속이 이어져야 진짜 임팩트 */
-        const val CONFIRM_DECEL_MS = 250L
-        /** 스윙이 잦아든 뒤 확정까지 기다리는 시간(ms) — 정점 멈춤과 구분 */
-        const val CONFIRM_QUIET_MS = 600L
+        /** ★ 스윙 시작 후 최소 관찰 시간(ms) — 이 전에는 절대 발사하지 않는다 */
+        const val MIN_WINDOW_MS = 1000L
+        /** 다운스윙을 본 뒤 발사까지 필요한 감속 안정 시간(ms) */
+        const val QUIET_CONFIRM_MS = 300L
+        /** 피크가 하나뿐일 때(퍼터·단발) 탑 정지와 구분하기 위한 안정 시간(ms) */
+        const val SINGLE_QUIET_MS = 900L
+        /** 모션을 읽는 최대 시간(ms) — 넘으면 결론을 낸다 */
+        const val MAX_WINDOW_MS = 3500L
     }
 
-    private var state = 0          // 0 대기, 1 스윙 중
-    private var theta = 0.0        // 누적 회전각(도)
-    private var peakW = 0.0
-    private var peakY = 0.0        // 피크 순간 전완 회전축(자이로 Y) 성분
-    private var peakAcc = 0.0      // 스윙 중 선형 가속도 최대(m/s²) — 오작동 거르기
+    private var state = 0              // 0 대기, 1 스윙 추적 중
+    private var theta = 0.0            // 누적 회전각(도)
+    private var peakW = 0.0            // 전체 최대 각속도
+    private var peakY = 0.0            // 전체 최대 피크 순간 전완 회전축(자이로 Y)
+    private var peakAcc = 0.0          // 스윙 중 선형 가속도 최대(m/s²)
+    private var seg = 0                // 0 = 1차(백스윙) 구간, 1 = 2차(다운스윙) 구간
+    private var dropped = false        // 1차 피크 뒤 속도가 떨어졌는가
+    private var dropMs = 0L            // DROP_W 아래로 머문 시간
+    private var downPeakW = 0.0        // 2차(다운스윙) 구간 피크
+    private var downPeakY = 0.0
+    private var downPeakAcc = 0.0
     private var tStart = 0L
     private var lastEmit = 0L
     private var quietMs = 0L
-    private var sent = false
-    private var candAt = 0L        // 임팩트 후보가 시작된 시각(0 = 후보 없음)
-    private var twistBase = 0.0    // 정면 스윙 기준값 (자동 보정)
+    private var twistBase = 0.0        // 정면 스윙 기준값 (자동 보정)
     private var haveBase = false
 
+    /** 스윙 전체 모션을 읽는 중인가 — 화면에 '스윙 읽는 중' 안내를 띄울 때 쓴다 */
+    val tracking: Boolean get() = state == 1
+
     fun reset() {
-        state = 0; theta = 0.0; peakW = 0.0; peakY = 0.0; sent = false; quietMs = 0L; candAt = 0L
+        state = 0; theta = 0.0; peakW = 0.0; peakY = 0.0; peakAcc = 0.0
+        seg = 0; dropped = false; dropMs = 0L
+        downPeakW = 0.0; downPeakY = 0.0; downPeakAcc = 0.0
+        quietMs = 0L
     }
 
     /** @return (power, dev, peakW) 또는 null */
@@ -67,52 +111,90 @@ class SwingDetector {
         }
         if (state == 0) {
             if (w > START_TH) {
-                state = 1; theta = 0.0; peakW = w; peakY = wy; peakAcc = accMag
-                tStart = now; sent = false; quietMs = 0; candAt = 0L
+                reset()
+                state = 1
+                peakW = w; peakY = wy; peakAcc = accMag
+                tStart = now
             }
             return null
         }
 
+        val ms = dt * 1000.0
         theta += Math.toDegrees(w) * dt
         if (accMag > peakAcc) peakAcc = accMag
-        if (w > peakW) { peakW = w; peakY = wy }
-        if (w < STOP_TH) quietMs += (dt * 1000).toLong() else quietMs = 0L
 
-        val elapsed = now - tStart
-        // 임팩트 후보: 피크를 지나 뚜렷하게 감속, 또는 스윙이 잦아듦
-        val decelCond = w < peakW * 0.6 && elapsed > 150
-        val quietCond = quietMs > 250L || elapsed > 3000L
-        val candCond = theta > MIN_THETA && peakW > MIN_PEAK_W && (decelCond || quietCond)
-
-        if (candCond) {
-            // 손목만 튕긴 동작(선형 가속도가 작음)은 스윙이 아니다.
-            // 쿨다운을 걸지 않고 초기화 — 뒤이어 오는 진짜 다운스윙을 놓치지 않는다.
-            if (hasAccel && peakAcc < MIN_PEAK_ACC) { reset(); return null }
-            if (candAt == 0L) candAt = now
-            val need = if (decelCond) CONFIRM_DECEL_MS else CONFIRM_QUIET_MS
-            if (now - candAt >= need) {                 // 감속이 끊기지 않고 유지됨 → 진짜 임팩트
-                sent = true; lastEmit = now
-                val p = power(peakW); val d = dev(); val peak = peakW
-                reset()
-                return Triple(p, d, peak)
+        // ── 구간 나누기: 1차(백스윙) → 떨어짐 → 2차(다운스윙)
+        if (seg == 0) {
+            if (w > peakW) { peakW = w; peakY = wy }
+            if (w < DROP_W) {
+                dropMs += ms.toLong()
+                if (dropMs >= DROP_MIN_MS) dropped = true
+            } else {
+                dropMs = 0L
+            }
+            if (dropped && w > RISE_W) {          // 다시 치솟음 → 다운스윙 시작
+                seg = 1; dropped = false; dropMs = 0L
+                downPeakW = w; downPeakY = wy; downPeakAcc = accMag
             }
         } else {
-            candAt = 0L                                  // 다운스윙이 시작되면 후보 취소
-            if (quietMs > 1200L || elapsed > 4500L) reset()
+            if (w > downPeakW) { downPeakW = w; downPeakY = wy; downPeakAcc = accMag }
+            if (w > peakW) { peakW = w; peakY = wy }
         }
-        return null
+
+        // ── 감속 안정(조용함)
+        if (w < QUIET_W) quietMs += ms.toLong() else quietMs = 0L
+
+        val elapsed = now - tStart
+
+        // ── 어느 피크로 판정할 것인가: 다운스윙을 봤으면 그 피크, 아니면 전체 최대 피크
+        val useDown = seg == 1 && downPeakW >= PUTT_MIN_PEAK_W
+        val pW = if (useDown) downPeakW else peakW
+        val pY = if (useDown) downPeakY else peakY
+
+        val fullOk = pW >= MIN_PEAK_W && theta >= MIN_THETA &&
+                (!hasAccel || peakAcc >= MIN_PEAK_ACC)
+        val puttOk = !fullOk && pW >= PUTT_MIN_PEAK_W && theta >= PUTT_MIN_THETA &&
+                (!hasAccel || peakAcc >= PUTT_MIN_ACC) && elapsed >= PUTT_MIN_MS
+
+        if (!fullOk && !puttOk) {
+            // 아직 자격 없음 — 모션이 잦아들었으면 조용히 초기화(쿨다운 없이, 다음 스윙을 놓치지 않게)
+            if (quietMs >= SINGLE_QUIET_MS || elapsed >= MAX_WINDOW_MS) reset()
+            return null
+        }
+
+        // ── 발사 시점: 1.0초 창을 다 채우고, 마지막 피크 뒤 감속이 안정됐을 때
+        val needQuiet = if (useDown) QUIET_CONFIRM_MS else SINGLE_QUIET_MS
+        val ready = elapsed >= MIN_WINDOW_MS && (quietMs >= needQuiet || elapsed >= MAX_WINDOW_MS)
+        if (!ready) return null
+
+        lastEmit = now
+        val pw = if (fullOk) power(pW) else puttPower(pW)
+        val dv = devOf(pW, pY)
+        val peak = pW
+        reset()
+        return Triple(pw, dv, peak)
     }
 
+    /** 피크 각속도 → 파워(0.05~1.3). 민감도 100% 기준 12rad/s = 100% */
     fun power(peak: Double): Double {
         val s = sensitivity.coerceIn(70, 160)
         val ref = 12.0 * 100.0 / s
         return (peak / ref).coerceIn(0.05, 1.3)
     }
 
+    /** 퍼터·약한 칩 파워(0.05~0.35) — 3.0rad/s → 0.05, 5.0rad/s → 0.35 */
+    fun puttPower(peak: Double): Double {
+        val span = (MIN_PEAK_W - PUTT_MIN_PEAK_W).coerceAtLeast(0.1)
+        val t = ((peak - PUTT_MIN_PEAK_W) / span).coerceIn(0.0, 1.0)
+        val raw = PUTT_MIN_POWER + t * (PUTT_MAX_POWER - PUTT_MIN_POWER)
+        val s = sensitivity.coerceIn(70, 160) / 100.0
+        return (raw * s).coerceIn(PUTT_MIN_POWER, PUTT_MAX_POWER)
+    }
+
     /** 피크 순간 전완 회전(자이로 Y) 비율에서 기준값을 뺀 좌/우 각도 */
-    fun dev(): Double {
-        if (peakW <= 0.0) return 0.0
-        val twist = (peakY / peakW).coerceIn(-1.0, 1.0)
+    private fun devOf(pW: Double, pY: Double): Double {
+        if (pW <= 0.0) return 0.0
+        val twist = (pY / pW).coerceIn(-1.0, 1.0)
         if (!haveBase) { twistBase = twist; haveBase = true }
         val d = (twist - twistBase) * 30.0
         twistBase += (twist - twistBase) * 0.35   // 정면 스윙 쪽으로 천천히 적응
