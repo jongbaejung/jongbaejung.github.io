@@ -238,7 +238,7 @@ class MainActivity : Activity(), SensorEventListener {
         tvAim.typeface = Typeface.DEFAULT_BOLD
         tvAim.gravity = Gravity.CENTER
         tvAim.maxLines = 1
-        tvAim.text = "에임 0°"
+        tvAim.text = "방향"
         root.addView(cmdRow("↶", tvAim, "↷",
                 { sendCmd("aim", -2) }, { sendCmd("aim", 2) }), rowLp())
 
@@ -332,7 +332,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun paintShotInfo() {
         tvClub.text = if (clubName.isBlank()) "클럽" else clubName
-        if (!aimKnown) tvAim.text = "에임 0°"
+        if (!aimKnown) tvAim.text = "방향"          // 폰이 알려 주기 전 기본 표시
         else {
             val a = aimDeg
             tvAim.text = when {
