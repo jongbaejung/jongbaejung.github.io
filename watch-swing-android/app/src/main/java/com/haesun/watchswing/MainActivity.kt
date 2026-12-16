@@ -1,10 +1,7 @@
 package com.haesun.watchswing
 
-import android.Manifest
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.hardware.Sensor
@@ -20,9 +17,6 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -35,19 +29,10 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 갤럭시 워치(Wear OS 3+) 스윙 앱.
- *  · 4자리 연결 코드를 크게 보여 주고, 폰의 '폰스윙 골프'에서 그 코드를 넣으면 붙는다.
- *  · 스윙은 **폰과 똑같은 원샷 방식**이다.
- *      IDLE      : 대기. [⛳ 스윙 준비] 버튼을 누르기 전에는 손목을 아무리 움직여도 발사되지 않는다.
- *      ADDRESSING: 버튼을 누른 뒤 어드레스. 손목이 0.5초 연속 안정되면 자동으로 ARMED.
- *      ARMED     : 삐 소리 + 진동으로 알리고, 스윙 1회만 인식해 폰으로 보낸 뒤 곧바로 IDLE 복귀.
- *                  (30초 동안 스윙이 없거나 취소 버튼을 누르면 IDLE)
- *  · v1.2(2026-12-16): 백스윙 탑에서 성급히 나가던 문제를 고쳤다 — 스윙이 시작되면 최소 1.0초 동안
- *    모션 전체를 읽고 **다운스윙 피크**로만 발사한다(SwingDetector 참조). 퍼터·약한 칩도 인식.
- *  · v1.2 추가: 클럽 [◀][▶] · 에임 [↶][↷] 버튼. 누르면 폰(폰스윙 골프)으로 cmd 를 보내고,
- *    폰이 돌려주는 phone 상태(clubName·aim)를 화면에 그대로 표시한다.
- *  · v1.3(2026-12-16): 파워를 손목 실측 스케일로 정밀 보정 — 아주 높이 들어 힘겟 친
- *    풀스윙(23~24rad/s)이 100%, 27rad/s 이상이 108% 상한(SwingDetector.power 참조).
+ * 갤럭시 워치(Wear OS 3+) 스윙 앱 v1.6.
+ *  · 앱을 열면 바로 스윙 준비 버튼이 맨 위에 뜨고, 코드·센서 초기화·민감도는 ⚙️ 설정 화면으로 분리.
+ *  · 스윙 준비 버튼 안에 최근 샷 파워·방향과 현재 어드레스/스윙 안내를 함께 표시.
+ *  · 클럽 [◀][▶] · 에임 [↶][↷] · 🔄 멀리건 지원.
  */
 class MainActivity : Activity(), SensorEventListener {
 
@@ -58,15 +43,10 @@ class MainActivity : Activity(), SensorEventListener {
         const val KEY_CODE = "code"
         const val KEY_SENS = "sens"
         const val PHONE_ALIVE_MS = 12000L
-        /** 어드레스가 이만큼 연속 안정되면 스윙 가능 상태로 */
         const val ADDRESS_STABLE_MS = 500L
-        /** 스윙 없이 이만큼 지나면 대기로 복귀 */
         const val ARMED_TIMEOUT_MS = 30000L
-        /** 어드레스 대기 상태가 이만큼 지나면 대기로 복귀(센서 켜둔 채 방치 방지) */
         const val ADDRESS_TIMEOUT_MS = 20000L
-        /** 클럽·에임 버튼 터치 영역(워치에서 누르기 쉽게 44dp 이상) */
-        const val CMD_BTN_DP = 46f
-        const val REQ_MIC = 101
+        const val CMD_BTN_DP = 44f
     }
 
     private enum class Phase { IDLE, ADDRESSING, ARMED }
@@ -85,14 +65,13 @@ class MainActivity : Activity(), SensorEventListener {
     private var rtDetail = ""
     private var lastPhone = 0L
     private var phoneName = ""
-    private var clubName = "클럽"      // 폰이 알려 주는 현재 클럽(예: 7번 아이언(135m))
-    private var aimDeg = 0             // 폰이 알려 주는 현재 에임(도)
+    private var clubName = "클럽"
+    private var aimDeg = 0
     private var aimKnown = false
     private var canMull = false
     private var mullLeft = 0
-    private var voiceOn = false
-    private var sr: SpeechRecognizer? = null
     private var wasTracking = false
+    private var lastShotInfo = ""
 
     private var lastGyroNano = 0L
     private var ax = 0.0
@@ -102,16 +81,18 @@ class MainActivity : Activity(), SensorEventListener {
     private var sensorOk = false
     private var quietMs = 0L
 
+    private lateinit var playPane: LinearLayout
+    private lateinit var setPane: LinearLayout
+    private lateinit var scrollView: ScrollView
+
     private lateinit var tvCode: TextView
     private lateinit var tvStatus: TextView
-    private lateinit var tvPrompt: TextView
-    private lateinit var tvResult: TextView
+    private lateinit var tvSetNote: TextView
     private lateinit var tvHist: TextView
     private lateinit var tvSens: TextView
     private lateinit var tvClub: TextView
     private lateinit var tvAim: TextView
     private lateinit var btnArm: Button
-    private lateinit var btnVoice: Button
     private lateinit var btnMull: Button
 
     private val ui = Handler(Looper.getMainLooper())
@@ -122,7 +103,7 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
     private val armTimeout = Runnable {
-        if (phase == Phase.ARMED) toIdle("30초 지나 대기로 돌아왔어요")
+        if (phase == Phase.ARMED) toIdle("30초 지나 대기 복귀")
     }
     private val addrTimeout = Runnable {
         if (phase == Phase.ADDRESSING) toIdle("어드레스 대기 시간 초과")
@@ -145,7 +126,6 @@ class MainActivity : Activity(), SensorEventListener {
             sensorOk = gyro != null
         }
 
-        // 앱을 새로 열면 언제나 '대기(IDLE)'부터 — 예전처럼 자동으로 켜져 있지 않다.
         phase = Phase.IDLE
         setVolumeControlStream(AudioManager.STREAM_MUSIC)
 
@@ -157,115 +137,72 @@ class MainActivity : Activity(), SensorEventListener {
         ui.post(tick)
     }
 
-    // ── 화면 ────────────────────────────────────────────────
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density).roundToInt()
 
     private fun buildUi() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(Color.parseColor("#08111d"))
-        root.gravity = Gravity.CENTER_HORIZONTAL
-        root.setPadding(dp(14f), dp(10f), dp(14f), dp(14f))
 
-        val title = TextView(this)
-        title.text = "⌚ 워치 스윙"
-        title.setTextColor(Color.parseColor("#7fe0a6"))
-        title.textSize = 11f
-        title.gravity = Gravity.CENTER
-        root.addView(title)
+        // ── 1) 메인 플레이 화면 (켜자마자 바로 스윙 준비)
+        playPane = LinearLayout(this)
+        playPane.orientation = LinearLayout.VERTICAL
+        playPane.gravity = Gravity.CENTER_HORIZONTAL
+        playPane.setPadding(dp(12f), dp(12f), dp(12f), dp(18f))
 
-        tvCode = TextView(this)
-        tvCode.text = code
-        tvCode.setTextColor(Color.parseColor("#ffd93a"))
-        tvCode.textSize = 40f
-        tvCode.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        tvCode.letterSpacing = 0.18f
-        tvCode.gravity = Gravity.CENTER
-        root.addView(tvCode)
-
-        val codeRow = LinearLayout(this)
-        codeRow.orientation = LinearLayout.HORIZONTAL
-        codeRow.gravity = Gravity.CENTER
-        val btnRe = Button(this)
-        btnRe.text = "🔄 코드"
-        btnRe.textSize = 10f
-        btnRe.setBackgroundColor(Color.parseColor("#1b2c3f"))
-        btnRe.setTextColor(Color.parseColor("#cfe6ff"))
-        btnRe.setOnClickListener { newCodeAndSave() }
-        codeRow.addView(btnRe, LinearLayout.LayoutParams(dp(78f), dp(34f)))
-        val pad = View(this); codeRow.addView(pad, LinearLayout.LayoutParams(dp(6f), dp(1f)))
-        val btnReset = Button(this)
-        btnReset.text = "⏻ 센서 초기화"
-        btnReset.textSize = 10f
-        btnReset.setBackgroundColor(Color.parseColor("#1b2c3f"))
-        btnReset.setTextColor(Color.parseColor("#cfe6ff"))
-        btnReset.setOnClickListener { resetSensors() }
-        codeRow.addView(btnReset, LinearLayout.LayoutParams(dp(96f), dp(34f)))
-        root.addView(codeRow)
-
+        val topBar = LinearLayout(this)
+        topBar.orientation = LinearLayout.HORIZONTAL
+        topBar.gravity = Gravity.CENTER_VERTICAL
         tvStatus = TextView(this)
         tvStatus.setTextColor(Color.parseColor("#a9c3dd"))
-        tvStatus.textSize = 10f
-        tvStatus.gravity = Gravity.CENTER
-        root.addView(tvStatus)
+        tvStatus.textSize = 11f
+        tvStatus.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        topBar.addView(tvStatus, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        // 상태 안내 문구 — 어드레스/스윙 시점을 크게 알려 준다
-        tvPrompt = TextView(this)
-        tvPrompt.gravity = Gravity.CENTER
-        tvPrompt.typeface = Typeface.DEFAULT_BOLD
-        val lpP = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lpP.topMargin = dp(8f)
-        root.addView(tvPrompt, lpP)
+        val btnSet = Button(this)
+        btnSet.text = "⚙️ 설정"
+        btnSet.textSize = 10.5f
+        btnSet.setBackgroundColor(Color.parseColor("#1b2c3f"))
+        btnSet.setTextColor(Color.parseColor("#cfe6ff"))
+        btnSet.setPadding(dp(6f), 0, dp(6f), 0)
+        btnSet.setOnClickListener { openSettings(true) }
+        topBar.addView(btnSet, LinearLayout.LayoutParams(dp(64f), dp(30f)))
+        playPane.addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
+        // 큰 스윙 준비 버튼 (파워·방향 결과도 버튼 안에 함께 표시)
         btnArm = Button(this)
-        btnArm.textSize = 14f
+        btnArm.textSize = 13.5f
         btnArm.setTypeface(Typeface.DEFAULT_BOLD)
+        btnArm.setLineSpacing(dp(2f).toFloat(), 1.0f)
         btnArm.setOnClickListener { onArmButton() }
-        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(58f))
-        lp.topMargin = dp(6f)
-        root.addView(btnArm, lp)
+        val lpArm = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64f))
+        lpArm.topMargin = dp(6f)
+        playPane.addView(btnArm, lpArm)
 
-        btnVoice = Button(this)
-        btnVoice.textSize = 11f
-        btnVoice.setTypeface(Typeface.DEFAULT_BOLD)
-        btnVoice.setOnClickListener { toggleVoice() }
-        val lpV = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40f))
-        lpV.topMargin = dp(4f)
-        root.addView(btnVoice, lpV)
-        updateVoiceUi()
-
-        tvResult = TextView(this)
-        tvResult.setTextColor(Color.parseColor("#ffffff"))
-        tvResult.textSize = 15f
-        tvResult.gravity = Gravity.CENTER
-        tvResult.text = "—"
-        val lp2 = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp2.topMargin = dp(6f)
-        root.addView(tvResult, lp2)
-
-        // ── 클럽 변경: [◀] 7번 아이언(135m) [▶] — 누르면 폰으로 cmd 를 보낸다
+        // 클럽 선택
         tvClub = TextView(this)
         tvClub.setTextColor(Color.parseColor("#e8f4ff"))
-        tvClub.textSize = 11f
+        tvClub.textSize = 11.5f
         tvClub.typeface = Typeface.DEFAULT_BOLD
         tvClub.gravity = Gravity.CENTER
         tvClub.maxLines = 1
         tvClub.ellipsize = android.text.TextUtils.TruncateAt.END
         tvClub.text = clubName
-        root.addView(cmdRow("◀", tvClub, "▶",
+        playPane.addView(cmdRow("◀", tvClub, "▶",
                 { sendCmd("club", -1) }, { sendCmd("club", 1) }), rowLp())
 
-        // ── 에임(방향) 조절: [↶ 좌]  에임 0°  [우 ↷] — 2도씩
+        // 에이밍 조절
         tvAim = TextView(this)
         tvAim.setTextColor(Color.parseColor("#e8f4ff"))
-        tvAim.textSize = 11f
+        tvAim.textSize = 11.5f
         tvAim.typeface = Typeface.DEFAULT_BOLD
         tvAim.gravity = Gravity.CENTER
         tvAim.maxLines = 1
         tvAim.text = "방향"
-        root.addView(cmdRow("↶", tvAim, "↷",
+        playPane.addView(cmdRow("↶", tvAim, "↷",
                 { sendCmd("aim", -2) }, { sendCmd("aim", 2) }), rowLp())
 
+        // 멀리건
         btnMull = Button(this)
         btnMull.text = "🔄 멀리건"
         btnMull.textSize = 12f
@@ -273,15 +210,65 @@ class MainActivity : Activity(), SensorEventListener {
         btnMull.setBackgroundColor(Color.parseColor("#2a2210"))
         btnMull.setTextColor(Color.parseColor("#ffe6a8"))
         btnMull.setOnClickListener { sendCmd("mulligan", 0) }
-        val lpM = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42f))
-        lpM.topMargin = dp(4f)
-        root.addView(btnMull, lpM)
+        val lpM = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40f))
+        lpM.topMargin = dp(5f)
+        playPane.addView(btnMull, lpM)
 
-        tvHist = TextView(this)
-        tvHist.setTextColor(Color.parseColor("#8296ab"))
-        tvHist.textSize = 9f
-        tvHist.gravity = Gravity.CENTER
-        root.addView(tvHist)
+        root.addView(playPane, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        // ── 2) ⚙️ 설정 화면 (코드 · 센서 초기화 · 민감도 · 기록)
+        setPane = LinearLayout(this)
+        setPane.orientation = LinearLayout.VERTICAL
+        setPane.gravity = Gravity.CENTER_HORIZONTAL
+        setPane.setPadding(dp(14f), dp(14f), dp(14f), dp(22f))
+        setPane.visibility = View.GONE
+
+        val btnBack = Button(this)
+        btnBack.text = "← 돌아가기"
+        btnBack.textSize = 12f
+        btnBack.setTypeface(Typeface.DEFAULT_BOLD)
+        btnBack.setBackgroundColor(Color.parseColor("#ffcf3a"))
+        btnBack.setTextColor(Color.parseColor("#12301f"))
+        btnBack.setOnClickListener { openSettings(false) }
+        setPane.addView(btnBack, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40f)))
+
+        val codeLabel = TextView(this)
+        codeLabel.text = "폰 연결 코드"
+        codeLabel.setTextColor(Color.parseColor("#7fe0a6"))
+        codeLabel.textSize = 11f
+        codeLabel.gravity = Gravity.CENTER
+        val lpCl = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lpCl.topMargin = dp(8f)
+        setPane.addView(codeLabel, lpCl)
+
+        tvCode = TextView(this)
+        tvCode.text = code
+        tvCode.setTextColor(Color.parseColor("#ffd93a"))
+        tvCode.textSize = 36f
+        tvCode.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        tvCode.letterSpacing = 0.16f
+        tvCode.gravity = Gravity.CENTER
+        setPane.addView(tvCode)
+
+        val codeRow = LinearLayout(this)
+        codeRow.orientation = LinearLayout.HORIZONTAL
+        codeRow.gravity = Gravity.CENTER
+        val btnRe = Button(this)
+        btnRe.text = "🔄 새 코드"
+        btnRe.textSize = 10.5f
+        btnRe.setBackgroundColor(Color.parseColor("#1b2c3f"))
+        btnRe.setTextColor(Color.parseColor("#cfe6ff"))
+        btnRe.setOnClickListener { newCodeAndSave() }
+        codeRow.addView(btnRe, LinearLayout.LayoutParams(dp(82f), dp(36f)))
+        val pad = View(this); codeRow.addView(pad, LinearLayout.LayoutParams(dp(6f), dp(1f)))
+        val btnReset = Button(this)
+        btnReset.text = "⏻ 센서 초기화"
+        btnReset.textSize = 10.5f
+        btnReset.setBackgroundColor(Color.parseColor("#1b2c3f"))
+        btnReset.setTextColor(Color.parseColor("#cfe6ff"))
+        btnReset.setOnClickListener { resetSensors() }
+        codeRow.addView(btnReset, LinearLayout.LayoutParams(dp(96f), dp(36f)))
+        setPane.addView(codeRow)
 
         val sensRow = LinearLayout(this)
         sensRow.orientation = LinearLayout.HORIZONTAL
@@ -305,24 +292,48 @@ class MainActivity : Activity(), SensorEventListener {
         plus.setTextColor(Color.parseColor("#ffffff"))
         plus.setOnClickListener { setSens(sens + 5) }
         sensRow.addView(plus, LinearLayout.LayoutParams(dp(46f), dp(36f)))
-        val lp3 = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp3.topMargin = dp(4f)
-        root.addView(sensRow, lp3)
+        val lpSr = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lpSr.topMargin = dp(8f)
+        setPane.addView(sensRow, lpSr)
 
-        val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Color.parseColor("#08111d"))
-        scroll.addView(root)
-        setContentView(scroll)
+        tvSetNote = TextView(this)
+        tvSetNote.setTextColor(Color.parseColor("#a9c3dd"))
+        tvSetNote.textSize = 10.5f
+        tvSetNote.gravity = Gravity.CENTER
+        val lpSn = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lpSn.topMargin = dp(6f)
+        setPane.addView(tvSetNote, lpSn)
+
+        tvHist = TextView(this)
+        tvHist.setTextColor(Color.parseColor("#8296ab"))
+        tvHist.textSize = 9.5f
+        tvHist.gravity = Gravity.CENTER
+        val lpH = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lpH.topMargin = dp(6f)
+        setPane.addView(tvHist, lpH)
+
+        root.addView(setPane, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        scrollView = ScrollView(this)
+        scrollView.setBackgroundColor(Color.parseColor("#08111d"))
+        scrollView.addView(root)
+        setContentView(scrollView)
         updateSens()
+    }
+
+    private fun openSettings(show: Boolean) {
+        playPane.visibility = if (show) View.GONE else View.VISIBLE
+        setPane.visibility = if (show) View.VISIBLE else View.GONE
+        scrollView.scrollTo(0, 0)
+        buzz(15)
     }
 
     private fun rowLp(): LinearLayout.LayoutParams {
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(CMD_BTN_DP))
-        lp.topMargin = dp(4f)
+        lp.topMargin = dp(5f)
         return lp
     }
 
-    /** [◀] 라벨 [▶] 한 줄 — 좌우 버튼은 46dp 터치 영역 */
     private fun cmdRow(left: String, label: TextView, right: String,
                        onLeft: () -> Unit, onRight: () -> Unit): LinearLayout {
         val row = LinearLayout(this)
@@ -348,7 +359,6 @@ class MainActivity : Activity(), SensorEventListener {
         return row
     }
 
-    /** 클럽/에임 명령을 폰으로 방송한다. 폰이 돌려주는 phone 상태로 화면을 갱신한다. */
     private fun sendCmd(type: String, delta: Int) {
         val payload = JSONObject()
             .put("type", type)
@@ -358,20 +368,22 @@ class MainActivity : Activity(), SensorEventListener {
         val ok = try { rt?.broadcast("cmd", payload) ?: false } catch (e: Exception) { false }
         if (ok) {
             buzz(15)
-            tvResult.text = when (type) {
+            lastShotInfo = when (type) {
                 "club" -> "클럽 변경 중…"
                 "mulligan" -> "멀리건 요청 중…"
                 else -> "에임 변경 중…"
             }
+            updatePhaseUi()
         } else {
             buzz(60)
-            tvResult.text = "폰이 연결되어야 바꿀 수 있어요"
+            lastShotInfo = "폰 연결 후 이용 가능"
+            updatePhaseUi()
         }
     }
 
     private fun paintShotInfo() {
         tvClub.text = if (clubName.isBlank()) "클럽" else clubName
-        if (!aimKnown) tvAim.text = "방향"          // 폰이 알려 주기 전 기본 표시
+        if (!aimKnown) tvAim.text = "방향"
         else {
             val a = aimDeg
             tvAim.text = when {
@@ -389,30 +401,22 @@ class MainActivity : Activity(), SensorEventListener {
         btnMull.alpha = if (canMull) 1.0f else 0.48f
     }
 
-    /** 상태(IDLE/ADDRESSING/ARMED)에 따라 안내 문구와 큰 버튼을 바꾼다. */
-    private fun updatePhaseUi() {
+    private fun updatePhaseUi(extra: String? = null) {
         when (phase) {
             Phase.IDLE -> {
-                tvPrompt.text = "스윙 준비 버튼을 누르세요"
-                tvPrompt.setTextColor(Color.parseColor("#8296ab"))
-                tvPrompt.textSize = 12f
-                btnArm.text = "⛳ 스윙 준비"
+                val sub = extra ?: lastShotInfo
+                btnArm.text = if (sub.isNotBlank()) "⛳ 스윙 준비\n$sub" else "⛳ 스윙 준비"
                 btnArm.setBackgroundColor(Color.parseColor("#ffcf3a"))
                 btnArm.setTextColor(Color.parseColor("#12301f"))
             }
             Phase.ADDRESSING -> {
-                tvPrompt.text = "어드레스 자세를 잡으세요"
-                tvPrompt.setTextColor(Color.parseColor("#ffd93a"))
-                tvPrompt.textSize = 16f
-                btnArm.text = "✋ 취소"
+                btnArm.text = "✋ 취소\n어드레스 자세를 잡으세요"
                 btnArm.setBackgroundColor(Color.parseColor("#2a3a4d"))
                 btnArm.setTextColor(Color.parseColor("#cfe6ff"))
             }
             Phase.ARMED -> {
-                tvPrompt.text = "🟢 삐! 지금 스윙하세요"
-                tvPrompt.setTextColor(Color.parseColor("#7fe0a6"))
-                tvPrompt.textSize = 18f
-                btnArm.text = "✋ 취소"
+                val sub = extra ?: "🟢 삐! 지금 스윙하세요"
+                btnArm.text = "✋ 취소\n$sub"
                 btnArm.setBackgroundColor(Color.parseColor("#7a2a33"))
                 btnArm.setTextColor(Color.WHITE)
             }
@@ -420,35 +424,34 @@ class MainActivity : Activity(), SensorEventListener {
         btnArm.isEnabled = true
     }
 
-    private fun updateSens() { tvSens.text = "민감도 $sens%"; }
+    private fun updateSens() { tvSens.text = "민감도 $sens%" }
 
     private fun refreshStatus() {
         val phone = System.currentTimeMillis() - lastPhone < PHONE_ALIVE_MS
         val sb = StringBuilder()
         when {
-            phone -> sb.append("🟢 폰 연결됨")
-            rtState == "joined" -> sb.append("🟡 폰 대기중")
-            rtState == "connecting" || rtState == "open" -> sb.append("🟡 연결 중…")
-            rtState == "error" -> sb.append("🔴 서버 재접속 중")
-            else -> sb.append("🟡 서버 연결 중")
+            phone -> sb.append("🟢 폰 연결")
+            rtState == "joined" -> sb.append("🟡 폰 대기")
+            rtState == "connecting" || rtState == "open" -> sb.append("🟡 연결 중")
+            rtState == "error" -> sb.append("🔴 재접속 중")
+            else -> sb.append("🟡 대기")
         }
         if (!sensorOk) sb.append(" · ⚠️ 자이로 없음")
         tvStatus.text = sb.toString()
     }
 
-    // ── 원샷 3단계 상태 머신 ─────────────────────────────────
     private fun onArmButton() {
         when (phase) {
             Phase.IDLE -> startAddressing()
-            Phase.ADDRESSING, Phase.ARMED -> toIdle("대기로 돌아왔어요")
+            Phase.ADDRESSING, Phase.ARMED -> toIdle("취소됨")
         }
     }
 
-    /** IDLE → ADDRESSING : 버튼을 누른 순간부터 센서를 읽어 어드레스 안정을 본다. */
     private fun startAddressing() {
         if (!sensorOk) {
             buzz(60)
-            tvResult.text = "⚠️ 자이로 센서를 찾을 수 없어요"
+            lastShotInfo = "⚠️ 자이로 센서 없음"
+            updatePhaseUi()
             return
         }
         phase = Phase.ADDRESSING
@@ -464,10 +467,8 @@ class MainActivity : Activity(), SensorEventListener {
         ui.postDelayed(addrTimeout, ADDRESS_TIMEOUT_MS)
         buzz(30)
         updatePhaseUi()
-        tvResult.text = "가만히 서서 자세를 잡으세요"
     }
 
-    /** ADDRESSING → ARMED : 삐 소리 + 진동으로 '지금 스윙' 을 알린다. */
     private fun enterArmed() {
         phase = Phase.ARMED
         quietMs = 0L
@@ -479,7 +480,6 @@ class MainActivity : Activity(), SensorEventListener {
         beep()
         buzz(120)
         updatePhaseUi()
-        tvResult.text = "스윙은 1회만 인식됩니다"
     }
 
     private fun toIdle(msg: String? = null) {
@@ -491,17 +491,17 @@ class MainActivity : Activity(), SensorEventListener {
         lastGyroNano = 0L
         det.reset()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (msg != null) lastShotInfo = msg
         updatePhaseUi()
-        if (msg != null) tvResult.text = msg
     }
 
     private fun resetSensors() {
         sm.unregisterListener(this)
         lastGyroNano = 0L
         det.reset()
-        toIdle()
+        toIdle("센서 초기화됨")
         buzz(25)
-        tvResult.text = "센서 초기화"
+        tvSetNote.text = "센서를 초기화했어요"
     }
 
     private fun setSens(v: Int) {
@@ -512,7 +512,6 @@ class MainActivity : Activity(), SensorEventListener {
         buzz(20)
     }
 
-    // ── 코드 ────────────────────────────────────────────────
     private fun newCode(): String = String.format(Locale.US, "%04d", (1000 + (Math.random() * 9000)).toInt())
 
     private fun newCodeAndSave() {
@@ -524,9 +523,9 @@ class MainActivity : Activity(), SensorEventListener {
         rt = null
         lastPhone = 0L
         startRealtime()
+        tvSetNote.text = "새 코드 $code 생성됨"
     }
 
-    // ── 실시간 채널 ─────────────────────────────────────────
     private fun startRealtime() {
         rt?.close()
         val channel = "wsgolf-$code"
@@ -560,7 +559,6 @@ class MainActivity : Activity(), SensorEventListener {
         rt?.connect()
     }
 
-    // ── 센서 ────────────────────────────────────────────────
     override fun onSensorChanged(e: SensorEvent) {
         val t = e.sensor.type
         if (t == Sensor.TYPE_LINEAR_ACCELERATION) {
@@ -582,7 +580,6 @@ class MainActivity : Activity(), SensorEventListener {
 
         when (phase) {
             Phase.ADDRESSING -> {
-                // 어드레스: 손목이 0.5초 연속 조용하면 자동으로 스윙 가능 상태로
                 val stable = w < SwingDetector.ADDRESS_STABLE_W &&
                         (!hasAccel || accMag < SwingDetector.ADDRESS_STABLE_ACC)
                 quietMs = if (stable) quietMs + (dt * 1000).toLong() else 0L
@@ -595,7 +592,7 @@ class MainActivity : Activity(), SensorEventListener {
                     onSwing(r.first, r.second, r.third)
                 } else if (det.tracking != wasTracking) {
                     wasTracking = det.tracking
-                    if (wasTracking) tvResult.text = "스윙 읽는 중… (끝까지)"
+                    if (wasTracking) updatePhaseUi("스윙 읽는 중… (끝까지)")
                 }
             }
             Phase.IDLE -> { }
@@ -604,7 +601,6 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
-    /** 스윙 1회 감지 → 폰으로 전송 → 곧바로 IDLE 복귀(다시 버튼을 누르기 전엔 재발사 없음) */
     private fun onSwing(power: Double, dev: Double, peak: Double) {
         val pw = power.coerceIn(SwingDetector.POWER_MIN, SwingDetector.POWER_MAX)
         val dv = dev.coerceIn(-25.0, 25.0)
@@ -617,18 +613,17 @@ class MainActivity : Activity(), SensorEventListener {
             .put("t", System.currentTimeMillis())
         val ok = try { rt?.broadcast("swing", payload) ?: false } catch (e: Exception) { false }
 
-        toIdle()          // ★ 한 번 쏘면 즉시 대기 — 재발사 방지
-        buzz(45)
         val dir = if (Math.abs(dv) < 0.6) "정면"
                   else String.format(Locale.US, "%s %d°", if (dv > 0) "우" else "좌", Math.abs(dv).roundToInt())
-        tvResult.text = String.format(Locale.US, "💥 파워 %d%% · %s", (pw * 100).roundToInt(), dir)
-        hist.add(0, String.format(Locale.US, "%d%% %s%s", (pw * 100).roundToInt(), dir, if (ok) "" else " (폰 없음)"))
+        lastShotInfo = String.format(Locale.US, "💥 %d%% · %s%s", (pw * 100).roundToInt(), dir, if (ok) "" else " (미연결)")
+        toIdle()
+        buzz(45)
+        hist.add(0, String.format(Locale.US, "%d%% %s", (pw * 100).roundToInt(), dir))
         while (hist.size > 3) hist.removeAt(hist.size - 1)
-        tvHist.text = hist.joinToString("   ")
+        tvHist.text = if (hist.isEmpty()) "" else "최근: " + hist.joinToString("  ·  ")
         if (!ok) buzz(120)
     }
 
-    /** '삐' — 스윙 가능 신호음(880Hz, 180ms). 소리가 안 나도 진동은 따로 준다. */
     private fun beep() {
         val toneMs = 180
         var made: ToneGenerator? = null
@@ -664,105 +659,6 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
-    // ── 음성 인식 ("준비"/"레디" · "취소") ────────────────────
-    private fun updateVoiceUi() {
-        btnVoice.text = if (voiceOn) "🎙️ 음성 대기: ON (준비/취소)" else "🎙️ 음성 대기: OFF"
-        btnVoice.setBackgroundColor(Color.parseColor(if (voiceOn) "#194a31" else "#1b2c3f"))
-        btnVoice.setTextColor(Color.parseColor(if (voiceOn) "#9ef2b8" else "#cfe6ff"))
-    }
-
-    private fun toggleVoice() {
-        if (voiceOn) {
-            voiceOn = false
-            stopVoice()
-            updateVoiceUi()
-            tvResult.text = "음성 대기를 껐어요"
-            return
-        }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
-            return
-        }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            tvResult.text = "⚠️ 이 워치에서 음성 인식을 쓸 수 없어요"
-            return
-        }
-        voiceOn = true
-        updateVoiceUi()
-        startVoice()
-        tvResult.text = "\"준비\" 또는 \"취소\"라고 말하세요"
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_MIC) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                toggleVoice()
-            } else {
-                tvResult.text = "마이크 권한이 필요해요"
-            }
-        }
-    }
-
-    private val voiceRestart = Runnable { if (voiceOn) startVoice() }
-
-    private fun startVoice() {
-        if (!voiceOn) return
-        ui.removeCallbacks(voiceRestart)
-        try {
-            sr?.destroy()
-            val rec = SpeechRecognizer.createSpeechRecognizer(this)
-            sr = rec
-            rec.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {}
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
-                override fun onError(error: Int) {
-                    if (voiceOn) ui.postDelayed(voiceRestart, 450)
-                }
-                override fun onResults(results: Bundle?) {
-                    handleVoiceBundle(results)
-                    if (voiceOn) ui.postDelayed(voiceRestart, 350)
-                }
-                override fun onPartialResults(partialResults: Bundle?) {
-                    handleVoiceBundle(partialResults)
-                }
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            })
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            }
-            rec.startListening(intent)
-        } catch (e: Exception) {
-            voiceOn = false
-            updateVoiceUi()
-            tvResult.text = "음성 인식 시작 실패"
-        }
-    }
-
-    private fun stopVoice() {
-        ui.removeCallbacks(voiceRestart)
-        try { sr?.stopListening(); sr?.destroy() } catch (e: Exception) {}
-        sr = null
-    }
-
-    private fun handleVoiceBundle(b: Bundle?) {
-        val list = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return
-        val joined = list.joinToString(" ").lowercase(Locale.US)
-        if (joined.contains("취소") || joined.contains("그만") || joined.contains("스톱") || joined.contains("cancel")) {
-            if (phase != Phase.IDLE) toIdle("음성으로 취소했어요")
-            return
-        }
-        if (joined.contains("준비") || joined.contains("레디") || joined.contains("ready") || joined.contains("스윙")) {
-            if (phase == Phase.IDLE) startAddressing()
-        }
-    }
-
     override fun onResume() {
         super.onResume()
         ui.post(tick)
@@ -771,12 +667,6 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onPause() {
         super.onPause()
         ui.removeCallbacks(tick)
-        if (voiceOn) {
-            voiceOn = false
-            stopVoice()
-            updateVoiceUi()
-        }
-        // 앱을 벗어나면 센서를 끄고 안전하게 대기로 (엉뚱한 발사 방지)
         if (phase != Phase.IDLE) toIdle()
         else sm.unregisterListener(this)
         lastGyroNano = 0L
@@ -785,7 +675,6 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onDestroy() {
         super.onDestroy()
-        stopVoice()
         rt?.close()
         rt = null
     }
