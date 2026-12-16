@@ -66,6 +66,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var lastPhone = 0L
     private var phoneName = ""
     private var clubName = "클럽"
+    private var remStr = ""
+    private var lieStr = ""
+    private var windStr = ""
     private var aimDeg = 0
     private var aimKnown = false
     private var canMull = false
@@ -87,6 +90,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private lateinit var tvCode: TextView
     private lateinit var tvStatus: TextView
+    private lateinit var tvInfo: TextView
     private lateinit var tvSetNote: TextView
     private lateinit var tvHist: TextView
     private lateinit var tvSens: TextView
@@ -169,14 +173,27 @@ class MainActivity : Activity(), SensorEventListener {
         topBar.addView(btnSet, LinearLayout.LayoutParams(dp(64f), dp(30f)))
         playPane.addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
+        // 간소화된 라이·바람 1줄 표시 (누르는 버튼 아님)
+        tvInfo = TextView(this)
+        tvInfo.setTextColor(Color.parseColor("#bfe7cc"))
+        tvInfo.textSize = 10.5f
+        tvInfo.typeface = Typeface.DEFAULT_BOLD
+        tvInfo.gravity = Gravity.CENTER
+        tvInfo.maxLines = 1
+        tvInfo.ellipsize = android.text.TextUtils.TruncateAt.END
+        tvInfo.text = "라이 · 바람 대기중"
+        val lpInfo = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        lpInfo.topMargin = dp(3f)
+        playPane.addView(tvInfo, lpInfo)
+
         // 큰 스윙 준비 버튼 (파워·방향 결과도 버튼 안에 함께 표시)
         btnArm = Button(this)
         btnArm.textSize = 13.5f
         btnArm.setTypeface(Typeface.DEFAULT_BOLD)
         btnArm.setLineSpacing(dp(2f).toFloat(), 1.0f)
         btnArm.setOnClickListener { onArmButton() }
-        val lpArm = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64f))
-        lpArm.topMargin = dp(6f)
+        val lpArm = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62f))
+        lpArm.topMargin = dp(4f)
         playPane.addView(btnArm, lpArm)
 
         // 클럽 선택
@@ -382,7 +399,13 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun paintShotInfo() {
-        tvClub.text = if (clubName.isBlank()) "클럽" else clubName
+        val cnShort = clubName.substringBefore("(").ifBlank { "클럽" }
+        tvClub.text = if (remStr.isNotBlank()) "$cnShort · 남 $remStr" else if (clubName.isBlank()) "클럽" else clubName
+        val infoParts = listOfNotNull(
+            lieStr.takeIf { it.isNotBlank() },
+            windStr.takeIf { it.isNotBlank() }?.let { "💨$it" }
+        )
+        tvInfo.text = if (infoParts.isNotEmpty()) infoParts.joinToString(" · ") else "라이 · 바람 대기중"
         if (!aimKnown) tvAim.text = "방향"
         else {
             val a = aimDeg
@@ -547,6 +570,9 @@ class MainActivity : Activity(), SensorEventListener {
                     aimDeg = Math.round(p.optDouble("aim", 0.0)).toInt()
                     aimKnown = true
                 }
+                if (p.has("rem")) remStr = p.optString("rem", "")
+                if (p.has("lie")) lieStr = p.optString("lie", "")
+                if (p.has("wind")) windStr = p.optString("wind", "")
                 if (p.has("canMull")) canMull = p.optBoolean("canMull", false)
                 if (p.has("mullLeft")) mullLeft = p.optInt("mullLeft", 0)
                 runOnUiThread { refreshStatus(); paintShotInfo() }

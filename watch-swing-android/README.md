@@ -48,6 +48,13 @@
     최근 샷 기록(`tvHist`).
   - **음성 기능 완전 제거**: `SpeechRecognizer`·마이크 권한(`RECORD_AUDIO`)·`RecognitionService` `<queries>`를 매니페스트와
     코드에서 모두 걷어냈습니다. 이제 앱이 요청하는 권한은 INTERNET·ACCESS_NETWORK_STATE·VIBRATE·WAKE_LOCK 뿐입니다.
+- **v1.7(2026-12-17) 남은 거리 · 라이 · 바람 표시**:
+  - 상단 바와 `⛳ 스윙 준비` 버튼 사이에 **누르는 버튼이 아닌 1줄 정보**(`tvInfo`)를 넣었습니다. 폰이 보내주는
+    `lie`·`wind`를 `러프 -15% · 💨맞바람 2.3m` 처럼 라이와 바람을 한 줄로 보여 줍니다(정보가 없으면 `라이 · 바람 대기중`).
+  - 클럽 칸(`tvClub`)에 클럽명과 **남은 거리**를 함께 표시합니다(`퍼터 · 남 8.5m`). 폰이 보내는 `rem` 값을 그대로 쓰고,
+    값이 없으면 예전처럼 클럽명만 나옵니다. 클럽명 뒤 괄호(예: `(연습)`)는 표시에서 줄여 폭을 아꼈습니다.
+  - 상단 정보 줄이 생긴 만큼 `⛳ 스윙 준비` 버튼 높이를 64dp → 62dp로 조금 줄였습니다.
+  - 폰 → 워치 `phone` 신호에 `rem`(남은 거리)·`lie`(라이)·`wind`(바람)가 추가됐고, 워치는 이 값을 받아 다시 그립니다.
 
 ## 연결 방식
 
@@ -57,11 +64,11 @@
 
 - 서버: `wss://vozgiidslylrrhopemvv.supabase.co/realtime/v1/websocket` (publishable key 사용)
 - 워치 → 폰: `swing` (power, dev, peak, code, t) · `cmd` (클럽/에임/멀리건) · `watch` (살아 있음 표시, 6초마다)
-- 폰 → 워치: `phone` (`clubName`·`aim`·phase·`canMull`·`mullLeft` 포함, 5초마다 + 클럽/에임 변경 직후). 워치는 이 신호가 12초 안에 오면 `🟢 폰 연결됨`으로 표시합니다.
+- 폰 → 워치: `phone` (`clubName`·`aim`·phase·`canMull`·`mullLeft`·`rem`·`lie`·`wind` 포함, 5초마다 + 클럽/에임 변경 직후). 워치는 이 신호가 12초 안에 오면 `🟢 폰 연결됨`으로 표시합니다.
 
 ## 빌드
 
-빌드 산출물 `WatchSwing.apk`(서명된 release **v1.6 · versionCode 7**, minSdk 30 / targetSdk 33)가 이 폴더에 들어 있습니다.
+빌드 산출물 `WatchSwing.apk`(서명된 release **v1.7 · versionCode 8**, minSdk 30 / targetSdk 33)가 이 폴더에 들어 있습니다.
 다시 빌드할 때는 **같은 서명 키**(`watchswing.jks`, store/key 비밀번호 `watchswing`)를 써야
 워치에서 업데이트 설치가 됩니다.
 
