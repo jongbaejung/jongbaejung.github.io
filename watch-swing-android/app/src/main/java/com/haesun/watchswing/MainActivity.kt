@@ -1,7 +1,10 @@
 package com.haesun.watchswing
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.hardware.Sensor
@@ -17,6 +20,9 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -60,6 +66,7 @@ class MainActivity : Activity(), SensorEventListener {
         const val ADDRESS_TIMEOUT_MS = 20000L
         /** 클럽·에임 버튼 터치 영역(워치에서 누르기 쉽게 44dp 이상) */
         const val CMD_BTN_DP = 46f
+        const val REQ_MIC = 101
     }
 
     private enum class Phase { IDLE, ADDRESSING, ARMED }
@@ -81,6 +88,10 @@ class MainActivity : Activity(), SensorEventListener {
     private var clubName = "클럽"      // 폰이 알려 주는 현재 클럽(예: 7번 아이언(135m))
     private var aimDeg = 0             // 폰이 알려 주는 현재 에임(도)
     private var aimKnown = false
+    private var canMull = false
+    private var mullLeft = 0
+    private var voiceOn = false
+    private var sr: SpeechRecognizer? = null
     private var wasTracking = false
 
     private var lastGyroNano = 0L
@@ -100,6 +111,8 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var tvClub: TextView
     private lateinit var tvAim: TextView
     private lateinit var btnArm: Button
+    private lateinit var btnVoice: Button
+    private lateinit var btnMull: Button
 
     private val ui = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
@@ -212,6 +225,15 @@ class MainActivity : Activity(), SensorEventListener {
         lp.topMargin = dp(6f)
         root.addView(btnArm, lp)
 
+        btnVoice = Button(this)
+        btnVoice.textSize = 11f
+        btnVoice.setTypeface(Typeface.DEFAULT_BOLD)
+        btnVoice.setOnClickListener { toggleVoice() }
+        val lpV = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40f))
+        lpV.topMargin = dp(4f)
+        root.addView(btnVoice, lpV)
+        updateVoiceUi()
+
         tvResult = TextView(this)
         tvResult.setTextColor(Color.parseColor("#ffffff"))
         tvResult.textSize = 15f
@@ -243,6 +265,17 @@ class MainActivity : Activity(), SensorEventListener {
         tvAim.text = "방향"
         root.addView(cmdRow("↶", tvAim, "↷",
                 { sendCmd("aim", -2) }, { sendCmd("aim", 2) }), rowLp())
+
+        btnMull = Button(this)
+        btnMull.text = "🔄 멀리건"
+        btnMull.textSize = 12f
+        btnMull.setTypeface(Typeface.DEFAULT_BOLD)
+        btnMull.setBackgroundColor(Color.parseColor("#2a2210"))
+        btnMull.setTextColor(Color.parseColor("#ffe6a8"))
+        btnMull.setOnClickListener { sendCmd("mulligan", 0) }
+        val lpM = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42f))
+        lpM.topMargin = dp(4f)
+        root.addView(btnMull, lpM)
 
         tvHist = TextView(this)
         tvHist.setTextColor(Color.parseColor("#8296ab"))
@@ -325,7 +358,11 @@ class MainActivity : Activity(), SensorEventListener {
         val ok = try { rt?.broadcast("cmd", payload) ?: false } catch (e: Exception) { false }
         if (ok) {
             buzz(15)
-            tvResult.text = if (type == "club") "클럽 변경 중…" else "에임 변경 중…"
+            tvResult.text = when (type) {
+                "club" -> "클럽 변경 중…"
+                "mulligan" -> "멀리건 요청 중…"
+                else -> "에임 변경 중…"
+            }
         } else {
             buzz(60)
             tvResult.text = "폰이 연결되어야 바꿀 수 있어요"
@@ -343,6 +380,13 @@ class MainActivity : Activity(), SensorEventListener {
                 else -> String.format(Locale.US, "에임 좌 %d°", -a)
             }
         }
+        val mTxt = when {
+            mullLeft < 0 -> "🔄 멀리건 (무제한)"
+            else -> "🔄 멀리건 ($mullLeft)"
+        }
+        btnMull.text = mTxt
+        btnMull.isEnabled = canMull
+        btnMull.alpha = if (canMull) 1.0f else 0.48f
     }
 
     /** 상태(IDLE/ADDRESSING/ARMED)에 따라 안내 문구와 큰 버튼을 바꾼다. */
@@ -504,6 +548,8 @@ class MainActivity : Activity(), SensorEventListener {
                     aimDeg = Math.round(p.optDouble("aim", 0.0)).toInt()
                     aimKnown = true
                 }
+                if (p.has("canMull")) canMull = p.optBoolean("canMull", false)
+                if (p.has("mullLeft")) mullLeft = p.optInt("mullLeft", 0)
                 runOnUiThread { refreshStatus(); paintShotInfo() }
             },
             presence = {
@@ -618,6 +664,105 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    // ── 음성 인식 ("준비"/"레디" · "취소") ────────────────────
+    private fun updateVoiceUi() {
+        btnVoice.text = if (voiceOn) "🎙️ 음성 대기: ON (준비/취소)" else "🎙️ 음성 대기: OFF"
+        btnVoice.setBackgroundColor(Color.parseColor(if (voiceOn) "#194a31" else "#1b2c3f"))
+        btnVoice.setTextColor(Color.parseColor(if (voiceOn) "#9ef2b8" else "#cfe6ff"))
+    }
+
+    private fun toggleVoice() {
+        if (voiceOn) {
+            voiceOn = false
+            stopVoice()
+            updateVoiceUi()
+            tvResult.text = "음성 대기를 껐어요"
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            tvResult.text = "⚠️ 이 워치에서 음성 인식을 쓸 수 없어요"
+            return
+        }
+        voiceOn = true
+        updateVoiceUi()
+        startVoice()
+        tvResult.text = "\"준비\" 또는 \"취소\"라고 말하세요"
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_MIC) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                toggleVoice()
+            } else {
+                tvResult.text = "마이크 권한이 필요해요"
+            }
+        }
+    }
+
+    private val voiceRestart = Runnable { if (voiceOn) startVoice() }
+
+    private fun startVoice() {
+        if (!voiceOn) return
+        ui.removeCallbacks(voiceRestart)
+        try {
+            sr?.destroy()
+            val rec = SpeechRecognizer.createSpeechRecognizer(this)
+            sr = rec
+            rec.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error: Int) {
+                    if (voiceOn) ui.postDelayed(voiceRestart, 450)
+                }
+                override fun onResults(results: Bundle?) {
+                    handleVoiceBundle(results)
+                    if (voiceOn) ui.postDelayed(voiceRestart, 350)
+                }
+                override fun onPartialResults(partialResults: Bundle?) {
+                    handleVoiceBundle(partialResults)
+                }
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            }
+            rec.startListening(intent)
+        } catch (e: Exception) {
+            voiceOn = false
+            updateVoiceUi()
+            tvResult.text = "음성 인식 시작 실패"
+        }
+    }
+
+    private fun stopVoice() {
+        ui.removeCallbacks(voiceRestart)
+        try { sr?.stopListening(); sr?.destroy() } catch (e: Exception) {}
+        sr = null
+    }
+
+    private fun handleVoiceBundle(b: Bundle?) {
+        val list = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: return
+        val joined = list.joinToString(" ").lowercase(Locale.US)
+        if (joined.contains("취소") || joined.contains("그만") || joined.contains("스톱") || joined.contains("cancel")) {
+            if (phase != Phase.IDLE) toIdle("음성으로 취소했어요")
+            return
+        }
+        if (joined.contains("준비") || joined.contains("레디") || joined.contains("ready") || joined.contains("스윙")) {
+            if (phase == Phase.IDLE) startAddressing()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         ui.post(tick)
@@ -626,6 +771,11 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onPause() {
         super.onPause()
         ui.removeCallbacks(tick)
+        if (voiceOn) {
+            voiceOn = false
+            stopVoice()
+            updateVoiceUi()
+        }
         // 앱을 벗어나면 센서를 끄고 안전하게 대기로 (엉뚱한 발사 방지)
         if (phase != Phase.IDLE) toIdle()
         else sm.unregisterListener(this)
@@ -635,6 +785,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        stopVoice()
         rt?.close()
         rt = null
     }

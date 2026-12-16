@@ -35,6 +35,12 @@
   힘껏 친 최대 풀스윙(24~27) 100~108% 로 고르게 나뉩니다. 파워 상한은 폰 게임과 같은 108%.
   파워가 너무 약하면 `민감도 +`(같은 스윙이 1.3배), 너무 세면 `민감도 −`로 맞춥니다.
 - `민감도 − / +`: 같은 스윙에서 파워가 얼마로 잡히는지 조절합니다(70~160%).
+- **v1.5(2026-12-16) 멀리건 · 음성 준비/취소**:
+  - `🔄 멀리건 (n)` 버튼: 폰이 보내주는 `canMull`·`mullLeft` 상태를 반영해 쓸 수 있을 때만 켜지고,
+    누르면 폰으로 `cmd`(`mulligan`, 0)를 보냅니다. 남은 횟수가 음수(무제한)면 `(무제한)`으로 표시합니다.
+  - `🎙️ 음성 대기: OFF/ON` 토글: 켜면 마이크 권한(`RECORD_AUDIO`)을 요청하고 한국어(`ko-KR`) 연속 인식으로
+    "준비/레디/ready/스윙" → `⛳ 스윙 준비`(어드레스 시작), "취소/그만/스톱/cancel" → 대기로 복귀합니다.
+    앱을 벗어나면 음성 대기도 함께 꺼집니다.
 
 ## 연결 방식
 
@@ -43,12 +49,12 @@
 평소 왕복 지연은 30ms 안팎입니다.
 
 - 서버: `wss://vozgiidslylrrhopemvv.supabase.co/realtime/v1/websocket` (publishable key 사용)
-- 워치 → 폰: `swing` (power, dev, peak, code, t) · `cmd` (클럽/에임 변경) · `watch` (살아 있음 표시, 6초마다)
-- 폰 → 워치: `phone` (`clubName`·`aim`·phase 포함, 5초마다 + 클럽/에임 변경 직후). 워치는 이 신호가 12초 안에 오면 `🟢 폰 연결됨`으로 표시합니다.
+- 워치 → 폰: `swing` (power, dev, peak, code, t) · `cmd` (클럽/에임/멀리건) · `watch` (살아 있음 표시, 6초마다)
+- 폰 → 워치: `phone` (`clubName`·`aim`·phase·`canMull`·`mullLeft` 포함, 5초마다 + 클럽/에임 변경 직후). 워치는 이 신호가 12초 안에 오면 `🟢 폰 연결됨`으로 표시합니다.
 
 ## 빌드
 
-빌드 산출물 `WatchSwing.apk`(서명된 release **v1.4 · versionCode 5**, minSdk 30 / targetSdk 33)가 이 폴더에 들어 있습니다.
+빌드 산출물 `WatchSwing.apk`(서명된 release **v1.5 · versionCode 6**, minSdk 30 / targetSdk 33)가 이 폴더에 들어 있습니다.
 다시 빌드할 때는 **같은 서명 키**(`watchswing.jks`, store/key 비밀번호 `watchswing`)를 써야
 워치에서 업데이트 설치가 됩니다.
 
