@@ -496,7 +496,10 @@ class MainActivity : Activity(), SensorEventListener {
                 lastPhone = System.currentTimeMillis()
                 phoneName = p.optString("name", "")
                 val cn = p.optString("clubName", "")
-                if (cn.isNotBlank()) clubName = cn
+                if (cn.isNotBlank()) {
+                    clubName = cn
+                    det.isPutter = cn.contains("퍼터")
+                }
                 if (p.has("aim")) {
                     aimDeg = Math.round(p.optDouble("aim", 0.0)).toInt()
                     aimKnown = true

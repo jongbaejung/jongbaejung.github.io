@@ -32,14 +32,20 @@ package com.haesun.watchswing
 class SwingDetector {
     var sensitivity = 100          // 70~160 (%)
     var cooldownMs = 1200L
+    /** 폰에서 선택된 클럽이 퍼터인지 여부 — 퍼터일 때는 작은 손목 스트로크도 예민하게 잡는다 */
+    var isPutter = false
 
     companion object {
-        /** 스윙 추적을 시작하는 최소 각속도(rad/s) */
-        const val START_TH = 2.5
+        /** 일반 스윙 추적을 시작하는 최소 각속도(rad/s) */
+        const val START_TH = 2.8
+        /** 퍼터 스윙 추적을 시작하는 최소 각속도(rad/s) — 시계추 스트로크도 놓치지 않게 낮춤 */
+        const val PUTT_START_TH = 0.85
         /** 스윙이 끝났다고 볼 각속도(rad/s) */
         const val STOP_TH = 1.4
         /** 감속 안정(조용함) 판정 각속도 — 이 아래로 떨어지면 quiet 누적 */
         const val QUIET_W = 1.8
+        /** 퍼터 감속 안정 판정 각속도 */
+        const val PUTT_QUIET_W = 0.65
         /** 1차 피크 뒤 '속도가 떨어졌다'로 보는 각속도(rad/s) */
         const val DROP_W = 2.5
         /** 떨어진 뒤 '다시 치솟는다'로 보는 각속도(rad/s) — 2차(다운스윙) 시작 */
@@ -52,17 +58,18 @@ class SwingDetector {
         const val MIN_THETA = 70.0
         /** 최소 선형 가속도(m/s²) — 가속도 센서가 있을 때만 적용 */
         const val MIN_PEAK_ACC = 9.0
-        /** 퍼터·약한 칩: 최소 피크 각속도(rad/s) */
-        const val PUTT_MIN_PEAK_W = 3.0
-        /** 퍼터·약한 칩: 최소 회전 누적각(도) */
-        const val PUTT_MIN_THETA = 40.0
-        /** 퍼터·약한 칩: 최소 선형 가속도(m/s²) */
-        const val PUTT_MIN_ACC = 2.0
-        /** 퍼터·약한 칩: 동작 지속 시간(ms) — 손목만 짧게 튕긴 동작 거르기 */
-        const val PUTT_MIN_MS = 400L
+        /** 일반 클럽 약한 칩샷 예외(퍼터가 아닐 때): 3.8rad/s · 60도 · 4.0m/s² 이상이어야 인정 */
+        const val CHIP_MIN_PEAK_W = 3.8
+        const val CHIP_MIN_THETA = 60.0
+        const val CHIP_MIN_ACC = 4.0
+        /** 퍼터 전용(isPutter=true): 아주 약한 숏퍼트도 잡히도록 예민하게 설정 */
+        const val PUTT_MIN_PEAK_W = 0.95
+        const val PUTT_MIN_THETA = 10.0
+        const val PUTT_MIN_ACC = 0.35
+        const val PUTT_MIN_MS = 220L
         /** 퍼터 파워 하한/상한 */
         const val PUTT_MIN_POWER = 0.05
-        const val PUTT_MAX_POWER = 0.35
+        const val PUTT_MAX_POWER = 0.45
 
         // ── 파워 곡선(v1.3) ───────────────────────────────────────────────
         /** 파워 하한 — 어떤 스윙이든 이보다 약하게는 보내지 않는다 */
@@ -129,7 +136,8 @@ class SwingDetector {
             return null
         }
         if (state == 0) {
-            if (w > START_TH) {
+            val startTh = if (isPutter) PUTT_START_TH else START_TH
+            if (w > startTh) {
                 reset()
                 state = 1
                 peakW = w; peakY = wy; peakAcc = accMag
@@ -161,33 +169,42 @@ class SwingDetector {
         }
 
         // ── 감속 안정(조용함)
-        if (w < QUIET_W) quietMs += ms.toLong() else quietMs = 0L
+        val quietTh = if (isPutter) PUTT_QUIET_W else QUIET_W
+        if (w < quietTh) quietMs += ms.toLong() else quietMs = 0L
 
         val elapsed = now - tStart
 
         // ── 어느 피크로 판정할 것인가: 다운스윙을 봤으면 그 피크, 아니면 전체 최대 피크
-        val useDown = seg == 1 && downPeakW >= PUTT_MIN_PEAK_W
+        val minDownPeak = if (isPutter) PUTT_MIN_PEAK_W else CHIP_MIN_PEAK_W
+        val useDown = seg == 1 && downPeakW >= minDownPeak
         val pW = if (useDown) downPeakW else peakW
         val pY = if (useDown) downPeakY else peakY
 
-        val fullOk = pW >= MIN_PEAK_W && theta >= MIN_THETA &&
+        val fullOk = !isPutter && pW >= MIN_PEAK_W && theta >= MIN_THETA &&
                 (!hasAccel || peakAcc >= MIN_PEAK_ACC)
-        val puttOk = !fullOk && pW >= PUTT_MIN_PEAK_W && theta >= PUTT_MIN_THETA &&
+        val chipOk = !isPutter && !fullOk && pW >= CHIP_MIN_PEAK_W && theta >= CHIP_MIN_THETA &&
+                (!hasAccel || peakAcc >= CHIP_MIN_ACC) && elapsed >= 450L
+        val puttOk = isPutter && pW >= PUTT_MIN_PEAK_W && theta >= PUTT_MIN_THETA &&
                 (!hasAccel || peakAcc >= PUTT_MIN_ACC) && elapsed >= PUTT_MIN_MS
 
-        if (!fullOk && !puttOk) {
-            // 아직 자격 없음 — 모션이 잦아들었으면 조용히 초기화(쿨다운 없이, 다음 스윙을 놓치지 않게)
+        if (!fullOk && !chipOk && !puttOk) {
+            // 아직 자격 없음 — 모션이 잦아들었거나 최대 창이 지나면 발사하지 않고 조용히 초기화
             if (quietMs >= SINGLE_QUIET_MS || elapsed >= MAX_WINDOW_MS) reset()
             return null
         }
 
-        // ── 발사 시점: 1.0초 창을 다 채우고, 마지막 피크 뒤 감속이 안정됐을 때
-        val needQuiet = if (useDown) QUIET_CONFIRM_MS else SINGLE_QUIET_MS
-        val ready = elapsed >= MIN_WINDOW_MS && (quietMs >= needQuiet || elapsed >= MAX_WINDOW_MS)
+        // ── 발사 시점: 감속 안정이 확인된 진짜 종료 시점에만 발사 (타임아웃 자동 발사 제거!)
+        val minWin = if (isPutter) 500L else MIN_WINDOW_MS
+        val needQuiet = if (isPutter) 350L else if (useDown) QUIET_CONFIRM_MS else SINGLE_QUIET_MS
+        if (elapsed >= MAX_WINDOW_MS && quietMs < needQuiet) {
+            reset()
+            return null
+        }
+        val ready = elapsed >= minWin && quietMs >= needQuiet
         if (!ready) return null
 
         lastEmit = now
-        val pw = if (fullOk) power(pW) else puttPower(pW)
+        val pw = if (fullOk || chipOk) power(pW) else puttPower(pW)
         val dv = devOf(pW, pY)
         val peak = pW
         reset()
@@ -224,11 +241,11 @@ class SwingDetector {
         return p.coerceIn(POWER_MIN, POWER_MAX)
     }
 
-    /** 퍼터·약한 칩 파워(0.05~0.35) — 3.0rad/s → 0.05, 5.0rad/s → 0.35 */
+    /** 퍼터 전용 파워(0.05~0.45) — 0.95rad/s(가벼운 숏퍼트) → 0.05, 4.5rad/s(롱퍼트) → 0.45 */
     fun puttPower(peak: Double): Double {
-        val span = (MIN_PEAK_W - PUTT_MIN_PEAK_W).coerceAtLeast(0.1)
+        val span = (4.5 - PUTT_MIN_PEAK_W).coerceAtLeast(0.1)
         val t = ((peak - PUTT_MIN_PEAK_W) / span).coerceIn(0.0, 1.0)
-        val raw = PUTT_MIN_POWER + t * (PUTT_MAX_POWER - PUTT_MIN_POWER)
+        val raw = PUTT_MIN_POWER + Math.pow(t, 0.85) * (PUTT_MAX_POWER - PUTT_MIN_POWER)
         val s = sensitivity.coerceIn(70, 160) / 100.0
         return (raw * s).coerceIn(PUTT_MIN_POWER, PUTT_MAX_POWER)
     }
