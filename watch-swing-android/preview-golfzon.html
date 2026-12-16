@@ -772,6 +772,7 @@ function holeEnd(){ // 멀티: 홀 결과 잠깐 보여주고 다음 홀·최종
 // 이븐 E(초록 원) · 버디(빨간 원) · 이글(보라 이중원) · 보기(파란 네모) · 더블+(진한 파란 이중 네모)
 function relMark(v,par,live){
  if(v==null||!par)return '<span class="smk"></span>';
+ if(live)return `<span class="smk live">${v}</span>`;   // 아직 치는 중인 홀은 타수만 표시
  const d=v-par,txt=d===0?'E':d>0?'+'+d:String(d);
  const cls=d<=-2?'eagle':d===-1?'birdie':d===0?'par':d===1?'bogey':'dbl';
  return `<span class="smk ${cls}${live?' live':''}">${txt}</span>`}
@@ -795,10 +796,10 @@ function scHtml(){
   v.forEach((x,i)=>h+=`<td>${relMark(x,pars[i],i===r.sc.length&&r.cur>0)}</td>`);
   const part=(a,b)=>{let t=0,c=0;for(let i=a;i<b&&i<n;i++)if(v[i]!=null){t+=v[i];c++}return [t,c]};
   if(hasIn){const o=part(0,outN),q=part(outN,n);h+=`<td class="out">${o[1]?o[0]:'—'}</td><td class="out">${q[1]?q[0]:'—'}</td>`}
-  let t=0,c=0,pp=0;
-  v.forEach((x,i)=>{if(x!=null){t+=x;c++;pp+=pars[i]}});
-  const d=t-pp;
-  h+=`<td class="tot">${c?t:'—'}<small>${c?(d===0?'E':d>0?'+'+d:String(d)):'—'}</small></td></tr>`;
+  let t=0,c=0,over=0,cc=0;
+  v.forEach(x=>{if(x!=null){t+=x;c++}});
+  for(let i=0;i<r.sc.length;i++){over+=r.sc[i]-(pars[i]||0);cc++}   // 파대비는 마친 홀만
+  h+=`<td class="tot">${c?t:'—'}<small>${cc?(over===0?'E':over>0?'+'+over:String(over)):'—'}</small></td></tr>`;
  });
  return h}
 function scLegend(){
