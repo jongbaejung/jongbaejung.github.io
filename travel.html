@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1215travel_live4">
+<meta name="hub-version" content="1216mediafix">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -2222,7 +2222,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!liveDraft) return;
       saveLiveDraft();
       try { await pushLiveNow(); } catch(_) {}
-      const q = new URLSearchParams({ tab: "live", from: "travel", v: "1215travel_live4" });
+      const q = new URLSearchParams({ tab: "live", from: "travel", v: "1216mediafix" });
       const place = String(liveDraft.place || "").trim();
       const comp = String(liveDraft.companions || "").trim();
       const startDate = String(liveDraft.startDate || "").trim();
@@ -2470,7 +2470,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         try {
           sp.photos = sp.photos || [];
           sp.videos = sp.videos || [];
-          let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0;
+          let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0, lastErr = null;
           let geoHint = sp._geoHint || "";
           const pStore = travelPhotoStore(sp, sp.photos);
           const vSigs = travelVideoSigs(sp);
@@ -2510,7 +2510,31 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
                 setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, true);
               });
               if (up) { sp.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++; }
-            } catch(_) { failed++; }
+            } catch(upErr) { failed++; lastErr = upErr; }
+          }
+          const dupTotal = dupP + dupV;
+          if (addedP || addedV) {
+            saveLiveDraft();
+            scheduleLivePush();
+            setStatusBox("tr-host-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : (dupTotal ? `중복 ${dupTotal}개는 빼고 올렸어요.` : ""), false, true);
+            render();
+            toast(`${dedupeSummaryText(addedP, addedV, dupTotal, failed)}`);
+            if (failed && lastErr && lastErr.message) setTimeout(() => toast(lastErr.message), 60);
+          } else if (dupTotal || failed) {
+            setStatusBox("tr-host-upload-status", dupTotal ? `이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)` : `⚠️ ${failed}개 파일은 올리지 못했어요.`, false, true);
+            toast(`${dedupeSummaryText(0, 0, dupTotal, failed)}`);
+            if (failed && lastErr && lastErr.message) setTimeout(() => toast(lastErr.message), 60);
+          } else {
+            setStatusBox("tr-host-upload-status", "", false, true);
+          }
+        } catch(err) {
+          setStatusBox("tr-host-upload-status", err.message || "미디어 업로드 실패", true, true);
+          toast(err.message || "사진·동영상을 올리지 못했어요.");
+        }
+      })();
+      return;
+    }
+
     if ((id === "tr-guest-cam" || id === "tr-guest-file" || id === "tr-guest-all-file" || id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
       const isCamShot = id === "tr-guest-cam";
       const isVidCam = id === "tr-guest-vid-cam";
@@ -2575,20 +2599,6 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           } else if (dupTotal || failed) {
             setStatusBox("lv-guest-upload-status", dupTotal ? `이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)` : `⚠️ ${failed}개 파일은 올리지 못했어요.`, false, false);
             toast(`${dedupeSummaryText(0, 0, dupTotal, failed)}`);
-          }
-        } catch(err) {
-          setStatusBox("lv-guest-upload-status", err.message || "미디어 업로드 실패", true, false);
-        } finally {
-          liveGuestUploading = false;
-        }
-      })();
-      return;
-    }
-            setStatusBox("lv-guest-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : "", false, false);
-            render();
-            if (addedP && addedV) toast(`사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
-            else if (addedP) toast(`사진 ${addedP}장을 올렸어요! 📷`);
-            else if (addedV) toast(`동영상 ${addedV}편을 올렸어요! 🎬`);
           }
         } catch(err) {
           setStatusBox("lv-guest-upload-status", err.message || "미디어 업로드 실패", true, false);

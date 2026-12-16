@@ -1,0 +1,3005 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>정종배 여행·추억 기록</title>
+<meta name="hub-version" content="1215travel_live4">
+<meta name="theme-color" content="#14402a">
+<link rel="icon" href="./favicon.ico">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.json">
+<style>
+:root{
+  --bg:#f2f4ef; --paper:#ffffff; --ink:#16211a; --muted:#5b6a60;
+  --line:#dbe3d8; --green:#1b5537; --green-ink:#ffffff; --accent:#c8452f;
+  --blue:#1d4ed8; --card-shadow:0 1px 2px rgba(16,32,22,.06),0 8px 24px rgba(16,32,22,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100dvh; background:var(--bg); color:var(--ink);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  padding-bottom:calc(36px + env(safe-area-inset-bottom));
+}
+header.top{
+  position:sticky; top:0; z-index:20;
+  background:var(--green); color:var(--green-ink);
+  padding:calc(12px + env(safe-area-inset-top)) 14px 12px;
+  border-bottom:3px solid var(--accent);
+}
+header.top .inner{max-width:760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+header.top h1{margin:0;font-size:18px;font-weight:800;letter-spacing:-.2px}
+.top-link{
+  color:#fff; text-decoration:none; font-size:13px; font-weight:700;
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.28);
+  padding:5px 10px; border-radius:999px; white-space:nowrap;
+}
+.wrap{max-width:760px;margin:0 auto;padding:14px}
+.card{
+  background:var(--paper); border:1px solid var(--line); border-radius:14px;
+  padding:14px; box-shadow:var(--card-shadow); margin-bottom:12px;
+}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab-btn{
+  flex:1; min-height:42px; border-radius:10px; border:1px solid var(--line);
+  background:var(--paper); color:var(--ink); font:inherit; font-weight:800; cursor:pointer;
+}
+.tab-btn.active{background:var(--green);border-color:var(--green);color:#fff}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  font:inherit; font-weight:700; border-radius:10px; padding:10px 14px;
+  border:1px solid #cbd5e1; background:#fff; color:var(--ink); cursor:pointer; text-decoration:none;
+}
+.btn.small{padding:7px 11px;font-size:13px;border-radius:8px}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+.btn.danger{background:#fef2f2;border-color:#fca5a5;color:#b91c1c}
+.btn.blue{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}
+.btn:active{transform:translateY(1px)}
+label.lbl{display:block;font-size:12.5px;font-weight:800;color:var(--muted);margin:10px 0 4px}
+input.inp, select.inp, textarea.inp{
+  width:100%; font:inherit; color:var(--ink); background:#f8fafc;
+  border:1px solid #cbd5e1; border-radius:9px; padding:9px 11px;
+}
+textarea.inp{min-height:74px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:480px){.row2{grid-template-columns:1fr}}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{
+  padding:5px 10px; border-radius:999px; font-size:12.5px; font-weight:700;
+  border:1px solid #cbd5e1; background:#f8fafc; color:var(--ink); cursor:pointer;
+}
+.chip.on{background:#dcfce7;border-color:#16a34a;color:#166534}
+.spot-nav{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:10px 12px; border-radius:12px; background:#f0fdf4; border:1.5px solid #86efac; margin-bottom:10px;
+}
+.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px}
+.ph{
+  position:relative; aspect-ratio:1/1; border-radius:10px; overflow:hidden;
+  border:1px solid #cbd5e1; background:#f1f5f9;
+}
+.ph button.open{width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block}
+.ph img, .ph video{width:100%;height:100%;object-fit:cover;display:block}
+.ph .badge-spot{
+  position:absolute;top:4px;left:4px;background:rgba(21,128,61,.9);color:#fff;
+  font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;pointer-events:none;
+}
+.ph .badge-vid{background:rgba(29,78,216,.92)}
+.ph .del{
+  position:absolute;top:3px;right:3px;padding:2px 6px;font-size:10px;line-height:1.2;
+  border-radius:4px;background:rgba(220,38,38,.92);color:#fff;border:0;cursor:pointer;z-index:2;
+}
+.cam-input{display:none}
+.toast{
+  position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+  background:#111827; color:#fff; padding:10px 16px; border-radius:999px;
+  font-size:13.5px; font-weight:700; z-index:999; box-shadow:0 6px 20px rgba(0,0,0,.25);
+  max-width:90vw; text-align:center;
+}
+.modal-bg{
+  position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:1000;
+  display:flex; align-items:center; justify-content:center; padding:16px;
+}
+.modal-bg img, .modal-bg video{max-width:100%;max-height:85dvh;border-radius:10px}
+.spot-card{
+  border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; background:#fafcfb;
+}
+.trip-item{
+  border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; background:#fff;
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="inner">
+    <div style="display:flex;align-items:center;gap:8px">
+      <a class="top-link" href="./index.html">← 개인 허브</a>
+      <h1>✈️ 여행·추억 기록</h1>
+    </div>
+    <span id="hdr-user" style="font-size:12px;opacity:.9"></span>
+  </div>
+</header>
+
+<main class="wrap" id="app">불러오는 중...</main>
+<div id="toast-box"></div>
+<div id="modal-box"></div>
+
+<script>
+(() => {
+  const SUPABASE_URL = "https://vozgiidslylrrhopemvv.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY";
+  const BUCKET = "round-media";
+  const GDRIVE_MEDIA_API = "https://script.google.com/macros/s/AKfycbzyLP7pzZX32I57nA2d6wL_DWxXv3vSwo2t3dcuo4lT-og-HQS29jmKUZUOBXMbeCNu/exec";
+  const CATS = ["✈️ 여행", "⛳ 골프투어", "⛳ 스코어 라이브", "🍽️ 맛집·모임", "🎉 기념일·행사", "📌 특정상황·일상"];
+
+  const urlParams = new URLSearchParams(location.search);
+  const liveUid = urlParams.get("live_uid") || "";
+  const liveId = urlParams.get("live_id") || "";
+  const isLiveViewer = !!(liveUid && liveId);
+
+  let currentUser = null;
+  let tab = "live"; // "live" | "list" | "family" | "admin"
+  let loginMode = "login"; // "login" | "signup"
+  let trips = [];
+  let familyAccounts = [];
+  let familyTrips = [];
+  let familyPhotoAlbums = [];
+  let albumOpen = null; // null = 아직 localStorage에서 읽지 않음
+  let albumFormOpen = false;
+  let albumBusy = false;
+  let openedTripId = "";
+  let liveDraft = null;
+  let liveViewerTrip = null;
+  let liveGuestMedia = { spots: {}, addedSpots: [] };
+  let liveViewerUnlocked = false;
+  let liveViewerAddOpen = false;
+  let liveViewerSpotIdx = 0;
+  let liveViewerBusy = false;
+  let liveViewerLastSig = "";
+  let liveViewerLastAt = 0;
+  let liveViewerTimer = null;
+  let liveGuestUploading = false;
+  let liveGuestUploadMsg = "";
+  let liveGuestUploadErr = "";
+  let hostUploadMsg = "";
+  let hostUploadErr = "";
+  let galleryItems = [];
+  let galleryIdx = 0;
+  let galleryAuto = false;
+  let galleryTimer = null;
+  let cachedGeminiKey = "";
+  let aiBusy = false;
+  let aiSuggestion = null;
+  let scorePickOpen = false;
+  let scorePickBusy = false;
+  let scorePickRounds = [];
+  let scorePickErr = "";
+
+  const esc = s => String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const todayStr = () => new Date().toISOString().slice(0,10);
+  const nowTimeStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  };
+  const newId = (pfx="tr") => pfx + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,6);
+
+  function toast(msg) {
+    const box = document.getElementById("toast-box");
+    if (!box) return;
+    box.innerHTML = `<div class="toast">${esc(msg)}</div>`;
+    clearTimeout(window.__trToastT);
+    window.__trToastT = setTimeout(() => { box.innerHTML = ""; }, 2600);
+  }
+
+  function loadUserFromStorage() {
+    try { if (localStorage.getItem("jjb_travel_logged_out") === "1") return null; } catch(_) {}
+    for (const k of ["jjb_travel_user", "jung-hub-user", "golf-scorebook-user"]) {
+      try {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          const u = JSON.parse(raw);
+          if (u && u.id) return u;
+        }
+      } catch(_) {}
+    }
+    return null;
+  }
+
+  function isAdmin() {
+    return !!(currentUser && currentUser.username === "jongbaejung");
+  }
+
+  async function sha256(str) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function loadFamilyAccounts() {
+    const d = await fetchJson("travel/_family/accounts.json");
+    familyAccounts = Array.isArray(d) ? d : [];
+    if (currentUser && currentUser.username === "jongbaejung") {
+      if (!familyAccounts.some(a => a.username === "jongbaejung")) {
+        familyAccounts.unshift({
+          id: currentUser.id,
+          username: "jongbaejung",
+          name: currentUser.name || "정종배",
+          role: "admin",
+          status: "approved",
+          createdAt: Date.now()
+        });
+        await uploadJson("travel/_family/accounts.json", familyAccounts);
+      }
+    }
+  }
+
+  async function saveFamilyAccounts() {
+    return uploadJson("travel/_family/accounts.json", familyAccounts);
+  }
+
+  async function loadFamilyPhotoAlbums() {
+    const d = await fetchJson("travel/_family/photo_albums.json");
+    familyPhotoAlbums = Array.isArray(d) ? d.filter(a => a && a.title && a.url) : [];
+    return familyPhotoAlbums;
+  }
+
+  async function saveFamilyPhotoAlbums() {
+    return uploadJson("travel/_family/photo_albums.json", familyPhotoAlbums);
+  }
+
+  function isAlbumOpen() {
+    if (albumOpen === null) {
+      try { albumOpen = localStorage.getItem("jjb_travel_album_open") !== "0"; } catch(_) { albumOpen = true; }
+    }
+    return albumOpen;
+  }
+
+  function canDeleteAlbum(al) {
+    if (!al) return false;
+    if (isAdmin() || (currentUser && currentUser.role === "admin")) return true;
+    return !!(currentUser && al.addedBy && al.addedBy === currentUser.id);
+  }
+
+  function albumDateLabel(al) {
+    const t = Number(al && al.createdAt ? al.createdAt : 0);
+    if (!t) return "";
+    const d = new Date(t);
+    if (isNaN(d.getTime())) return "";
+    return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function renderDriveShortcut() {
+    return `<a href="https://drive.google.com/drive/folders/14C_FUgtEFEF5vV1nHFrkcXpLbK0BhXy6" target="_blank" rel="noopener noreferrer"
+        style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:12px 14px;background:#ffffff;border:1.5px solid #a7c4b1;border-left:4px solid #1b5537;border-radius:14px;text-decoration:none;color:#16211a;box-shadow:0 1px 2px rgba(16,32,22,.08)">
+        <span style="min-width:0;font-size:14.5px;font-weight:800;line-height:1.35;color:#16211a">📁 내 구글 드라이브 폴더 <span style="font-weight:700;color:#3f4f45">(JJB_Hub_Media · 나만 보기)</span></span>
+        <span style="flex:0 0 auto;font-size:12.5px;font-weight:800;color:#ffffff;background:#1b5537;padding:7px 12px;border-radius:999px;white-space:nowrap">열기 ↗</span>
+      </a>`;
+  }
+
+  function renderPhotoAlbumSection() {
+    const albums = Array.isArray(familyPhotoAlbums) ? familyPhotoAlbums : [];
+    const open = isAlbumOpen();
+    const head = `<button type="button" data-act="album-toggle" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:#fff;border:0;cursor:pointer;font:inherit;text-align:left;color:var(--ink)">
+        <span style="display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px">📷 구글 포토 공유 앨범
+          <span style="font-size:11.5px;font-weight:800;color:${albums.length ? "#166534" : "#64748b"};background:${albums.length ? "#dcfce7" : "#f1f5f9"};padding:1px 7px;border-radius:999px">${albums.length}개</span>
+        </span>
+        <span style="font-size:12px;color:var(--muted);font-weight:800;white-space:nowrap">${open ? "접기 ▲" : "펼치기 ▼"}</span>
+      </button>`;
+    if (!open) return `<div class="card" style="padding:0;margin-bottom:12px;overflow:hidden">${head}</div>`;
+    const list = albums.length ? albums.map(al => {
+      const canDel = canDeleteAlbum(al);
+      const when = albumDateLabel(al);
+      return `<div style="display:flex;gap:8px;align-items:stretch;margin-bottom:8px">
+          <a href="${esc(al.url)}" target="_blank" rel="noopener noreferrer" style="flex:1;display:block;min-height:62px;padding:11px 13px;border:1.5px solid #86efac;background:#f0fdf4;border-radius:12px;text-decoration:none;color:var(--ink)">
+            <b style="display:block;font-size:15.5px;line-height:1.35">📷 ${esc(al.title)}</b>
+            ${al.memo ? `<span style="display:block;font-size:12.5px;color:#4b5a51;margin-top:2px">${esc(al.memo)}</span>` : ""}
+            <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px;font-size:11.5px;color:var(--muted)">
+              <b style="color:#166534;font-size:12.5px">열기 ↗</b>
+              ${al.addedName ? `<span>· ${esc(al.addedName)}</span>` : ""}
+              ${when ? `<span>· ${esc(when)}</span>` : ""}
+            </span>
+          </a>
+          ${canDel ? `<button type="button" class="btn small danger" data-act="album-del" data-id="${esc(al.id)}" style="align-self:center">삭제</button>` : ""}
+        </div>`;
+    }).join("") : `<div style="padding:12px;border:1px dashed #cbd5e1;border-radius:11px;background:#f8fafc;font-size:13px;color:var(--muted);line-height:1.55">구글 포토에서 '공유 → 링크 만들기'로 복사한 주소를 여기에 추가하면 가족 모두 바로 볼 수 있어요.</div>`;
+    const form = albumFormOpen ? `
+        <div style="margin-top:10px;padding:12px;border:1px solid #bbf7d0;border-radius:12px;background:#f7fdf9">
+          <label class="lbl" style="margin-top:0">앨범 이름</label>
+          <input id="al-title" class="inp" maxlength="60" placeholder="예: 2026 태국 가족여행" autocapitalize="off">
+          <label class="lbl">구글 포토 공유 링크</label>
+          <input id="al-url" class="inp" inputmode="url" placeholder="https://photos.app.goo.gl/..." autocapitalize="off" autocorrect="off" spellcheck="false">
+          <label class="lbl">한 줄 메모 (선택)</label>
+          <input id="al-memo" class="inp" maxlength="80" placeholder="예: 화삼롱·타통랑 사진 모음">
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button type="button" class="btn primary" data-act="album-save" style="flex:1;min-height:44px">저장</button>
+            <button type="button" class="btn" data-act="album-form-close" style="min-height:44px">취소</button>
+          </div>
+          <div style="margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.5">구글 포토 앱에서 앨범 → 공유 → '링크 만들기'로 만든 주소를 붙여넣으면 돼요.</div>
+        </div>` : `<button type="button" class="btn small primary" data-act="album-form-open" style="width:100%;min-height:42px;margin-top:2px">+ 공유 앨범 추가</button>`;
+    return `<div class="card" style="padding:0;margin-bottom:12px;overflow:hidden">
+      ${head}
+      <div style="padding:0 12px 12px">
+        ${list}
+        ${form}
+      </div>
+    </div>`;
+  }
+
+  async function loadFamilyTrips() {
+    await loadFamilyAccounts();
+    await loadFamilyPhotoAlbums();
+    if (!currentUser || currentUser.role === "personal") {
+      familyTrips = [];
+      return;
+    }
+    const approved = familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id);
+    if (!approved.some(a => a.id === currentUser.id)) {
+      approved.push({ id: currentUser.id, name: currentUser.name || currentUser.username });
+    }
+    const results = await Promise.all(approved.map(async acc => {
+      const list = await fetchJson(`travel/${acc.id}/trips.json`);
+      if (!Array.isArray(list)) return [];
+      return list.filter(t => {
+        if (!t || t.shareFamily !== true) return false;
+        if (acc.id === currentUser.id) return true;
+        if (!Array.isArray(t.sharedWith) || t.sharedWith.length === 0 || t.sharedWith.includes("all")) return true;
+        return t.sharedWith.includes(currentUser.id);
+      }).map(t => ({
+        ...t,
+        _ownerId: acc.id,
+        _ownerName: acc.name || acc.username || "가족"
+      }));
+    }));
+    familyTrips = results.flat().sort((a, b) => String(b.startDate || "").localeCompare(String(a.startDate || "")));
+  }
+
+  async function suRpc(fn, body) {
+    return fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(body || {})
+    });
+  }
+
+  async function uploadJson(path, obj) {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY,
+        "Content-Type": "application/json",
+        "x-upsert": "true"
+      },
+      body: JSON.stringify(obj)
+    });
+    return !!(res && res.ok);
+  }
+
+  async function fetchJson(path) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}?t=${Date.now()}`, { cache: "no-store" });
+      if (res && res.ok) return await res.json();
+    } catch(_) {}
+    return null;
+  }
+
+  async function fileToDataUrl(file, maxDim = 2560, quality = 0.92) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = () => resolve(fr.result);
+        img.src = fr.result;
+      };
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function extractGDriveId(urlOrObj) {
+    if (!urlOrObj) return "";
+    if (typeof urlOrObj === "object" && urlOrObj.driveId) return urlOrObj.driveId;
+    const s = typeof urlOrObj === "string" ? urlOrObj : (urlOrObj.url || "");
+    const m = /\/d\/([a-zA-Z0-9_-]{15,})|[?&]id=([a-zA-Z0-9_-]{15,})/.exec(s);
+    return m ? (m[1] || m[2] || "") : "";
+  }
+
+  async function gdrivePost(payload, onProgress) {
+    const body = JSON.stringify(payload);
+    if (typeof onProgress === "function") {
+      return await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", GDRIVE_MEDIA_API, true);
+        xhr.setRequestHeader("Content-Type", "text/plain");
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) onProgress(Math.round((ev.loaded / ev.total) * 100));
+        };
+        xhr.onload = () => {
+          try {
+            const j = JSON.parse(xhr.responseText || "{}");
+            if (xhr.status >= 200 && xhr.status < 300 && j.ok) resolve(j);
+            else reject(new Error(j.error || "구글 드라이브 업로드 실패"));
+          } catch (_) { reject(new Error("응답 해석 실패")); }
+        };
+        xhr.onerror = () => reject(new Error("네트워크 오류로 업로드하지 못했어요."));
+        xhr.ontimeout = () => reject(new Error("업로드 시간이 초과되었어요."));
+        xhr.timeout = 180000;
+        xhr.send(body);
+      });
+    }
+    const res = await fetch(GDRIVE_MEDIA_API, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) throw new Error(j.error || "구글 드라이브 업로드 실패");
+    return j;
+  }
+
+  async function uploadPhotoToCloud(dataUrl, tripId) {
+    if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) return dataUrl;
+    if (!navigator.onLine) return dataUrl;
+    try {
+      const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl);
+      if (!m) return dataUrl;
+      const mime = m[1];
+      const ext = mime.includes("png") ? "png" : (mime.includes("webp") ? "webp" : "jpg");
+      const tid = String(tripId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
+      const res = await gdrivePost({
+        action: "upload",
+        folder: `travel_${tid}`,
+        fileName: `photo_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`,
+        mimeType: mime,
+        base64: m[2]
+      });
+      if (res && res.url) return res.url;
+    } catch (e) {
+      console.warn("Travel photo gdrive fallback:", e);
+    }
+    return dataUrl;
+  }
+
+  // 동영상을 base64로 부풀리지 않고 구글 드라이브로 직접(바이너리) 올린다.
+  // 1) Apps Script에서 재개 가능한 업로드 세션 URL을 받고 2) 그 URL로 PUT 3) finish_upload로 공개 설정
+  const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+  function driveSessionPut(uploadUrl, file, mimeType, onProgress) {
+    return new Promise((resolve, reject) => {
+      let sent = 0;
+      let tries = 0;
+      const attempt = () => {
+        tries++;
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", mimeType || "application/octet-stream");
+        if (sent > 0) xhr.setRequestHeader("Content-Range", `bytes ${sent}-${file.size - 1}/${file.size}`);
+        xhr.timeout = 900000;
+        xhr.upload.onprogress = (ev) => {
+          if (typeof onProgress === "function" && ev.lengthComputable && ev.total > 0) {
+            const done = sent + ev.loaded;
+            onProgress(Math.min(100, Math.round((done / Math.max(1, file.size)) * 100)));
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            let id = "";
+            try { id = (JSON.parse(xhr.responseText || "{}") || {}).id || ""; } catch (_) {}
+            if (id) { resolve(id); return; }
+            reject(new Error("드라이브가 파일 ID를 주지 않았어요."));
+            return;
+          }
+          if (xhr.status === 308) {
+            const m = /bytes=0-(\d+)/.exec(xhr.getResponseHeader("Range") || "");
+            if (m) {
+              sent = Number(m[1]) + 1;
+              if (sent < file.size && tries < 4) { attempt(); return; }
+            }
+            reject(new Error("동영상 전송이 끝나지 않았어요. 다시 시도해 주세요."));
+            return;
+          }
+          reject(new Error(`드라이브 업로드 실패 (${xhr.status})`));
+        };
+        xhr.onerror = () => reject(new Error("네트워크 오류로 동영상을 올리지 못했어요."));
+        xhr.ontimeout = () => reject(new Error("동영상 올리는 시간이 초과되었어요."));
+        xhr.send(sent > 0 ? file.slice(sent) : file);
+      };
+      attempt();
+    });
+  }
+  async function uploadVideoToCloud(file, tripId, onProgress) {
+    if (!file) throw new Error("파일이 없습니다.");
+    if (file.size > MAX_VIDEO_BYTES) {
+      const mb = Math.round(file.size / (1024 * 1024));
+      throw new Error(`동영상이 500MB를 넘어요 (${mb}MB). 나눠서 올려 주세요.`);
+    }
+    const rawName = file.name || "video.mp4";
+    const extMatch = /\.([a-zA-Z0-9]+)$/.exec(rawName);
+    const ext = (extMatch ? extMatch[1] : "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
+    const tid = String(tripId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
+    const mimeType = file.type || (/^(mov)$/i.test(ext) ? "video/quicktime" : "video/mp4");
+    if (typeof onProgress === "function") onProgress(0);
+    const init = await gdrivePost({
+      action: "init_upload",
+      folder: `travel_${tid}`,
+      fileName: `vid_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`,
+      mimeType,
+      origin: location.origin
+    });
+    if (!init || !init.uploadUrl) throw new Error("드라이브 업로드 준비에 실패했어요.");
+    const driveId = await driveSessionPut(init.uploadUrl, file, mimeType, onProgress);
+    const done = await gdrivePost({ action: "finish_upload", fileId: driveId });
+    return {
+      url: done.url,
+      previewUrl: done.previewUrl,
+      thumbUrl: done.thumbUrl,
+      driveId: driveId,
+      name: rawName.slice(0, 60),
+      size: file.size || 0
+    };
+  }
+
+  async function deleteCloudFile(pathOrObj) {
+    if (!pathOrObj) return;
+    const driveId = extractGDriveId(pathOrObj);
+    if (driveId) {
+      try { await gdrivePost({ action: "delete", fileId: driveId }); } catch(_) {}
+      return;
+    }
+    const path = typeof pathOrObj === "string" ? pathOrObj : pathOrObj.path;
+    if (!path) return;
+    try {
+      await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
+        method: "DELETE",
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+      });
+    } catch(_) {}
+  }
+
+  function ensureMediaInputs() {
+    if (document.getElementById("tr-inputs-root")) return;
+    const wrap = document.createElement("div");
+    wrap.id = "tr-inputs-root";
+    wrap.style.cssText = "position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;";
+    wrap.innerHTML = [
+      `<input id="tr-host-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
+      `<input id="tr-host-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+      `<input id="tr-host-all-file" class="cam-input" type="file" accept="*/*" multiple>`,
+      `<input id="tr-host-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
+      `<input id="tr-host-vid-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+      `<input id="tr-guest-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
+      `<input id="tr-guest-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+      `<input id="tr-guest-all-file" class="cam-input" type="file" accept="*/*" multiple>`,
+      `<input id="tr-guest-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
+      `<input id="tr-guest-vid-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`
+    ].join("");
+    document.body.appendChild(wrap);
+  }
+  function hideCamChainBar() {
+    const old = document.getElementById("cam-chain-bar");
+    if (old) old.remove();
+  }
+  function showCamChainBar(inputId, labelText) {
+    hideCamChainBar();
+    const bar = document.createElement("div");
+    bar.id = "cam-chain-bar";
+    bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom,14px));z-index:99990;background:rgba(15,23,42,0.95);color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 10px 28px rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.16)";
+    bar.innerHTML = `
+      <label for="${esc(inputId)}" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;background:#ef4444;color:#fff;font-size:14.5px;font-weight:800;cursor:pointer;white-space:nowrap">📷 ${esc(labelText || "다음 사진 바로 찍기")}</label>
+      <button type="button" id="cam-chain-close" style="min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.12);color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap">끝내기</button>
+    `;
+    bar.querySelector("#cam-chain-close")?.addEventListener("click", hideCamChainBar);
+    document.body.appendChild(bar);
+  }
+  function reopenNativeCameraOrPrompt(inputId, labelText) {
+    showCamChainBar(inputId, labelText);
+    const el = document.getElementById(inputId);
+    if (el) {
+      try { el.click(); } catch(_) {}
+    }
+  }
+
+  function defaultDraft() {
+    return {
+      active: true,
+      id: newId("tr"),
+      shareId: newId("live"),
+      title: "",
+      category: CATS[0],
+      startDate: todayStr(),
+      endDate: todayStr(),
+      place: "",
+      companions: "",
+      memo: "",
+      livePin: "",
+      shareFamily: false,
+      sharedWith: ["all"],
+      spotIdx: 0,
+      spots: [{ id: newId("sp"), title: "첫 번째 장면", time: nowTimeStr(), place: "", note: "", photos: [], videos: [] }]
+    };
+  }
+
+  function loadLiveDraft() {
+    try {
+      const raw = localStorage.getItem("jjb_travel_draft");
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d && Array.isArray(d.spots) && d.spots.length) return d;
+      }
+    } catch(_) {}
+    return null;
+  }
+  function saveLiveDraft() {
+    try {
+      if (liveDraft) localStorage.setItem("jjb_travel_draft", JSON.stringify(liveDraft));
+      else localStorage.removeItem("jjb_travel_draft");
+    } catch(_) {}
+  }
+
+  /* ---------- 스코어북 라운드 데이터 불러오기 (진행 중 라이브 + 저장된 라운드) ---------- */
+  const SCORE_LIVE_KEY = "golf-scorebook-live-v1";
+  const SCORE_USER_KEY = "golf-scorebook-user";
+
+  function readScorebookLive() {
+    try {
+      const raw = localStorage.getItem(SCORE_LIVE_KEY);
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || !d.active) return null;
+      return d;
+    } catch(_) { return null; }
+  }
+  function scorebookUserId() {
+    try {
+      const u = JSON.parse(localStorage.getItem(SCORE_USER_KEY) || "null");
+      if (u && u.id) return u.id;
+    } catch(_) {}
+    return currentUser?.id || "";
+  }
+  function scoreMediaKey(x) {
+    if (typeof x === "string") return x;
+    if (!x) return "";
+    return String(x.url || x.path || "");
+  }
+  function roundMediaStats(r) {
+    let photos = 0, videos = 0, memos = 0, holesPlayed = 0;
+    const hp = (r.holePhotos && typeof r.holePhotos === "object") ? r.holePhotos : {};
+    const hv = (r.holeVideos && typeof r.holeVideos === "object") ? r.holeVideos : {};
+    Object.keys(hp).forEach(k => { if (Array.isArray(hp[k])) photos += hp[k].length; });
+    Object.keys(hv).forEach(k => { if (Array.isArray(hv[k])) videos += hv[k].length; });
+    if (Array.isArray(r.photos)) photos += r.photos.length;
+    if (Array.isArray(r.videos)) videos += r.videos.length;
+    const hm = (r.holeMemos && typeof r.holeMemos === "object") ? r.holeMemos : {};
+    Object.keys(hm).forEach(k => { if (String(hm[k] || "").trim()) memos++; });
+    const pl = Array.isArray(r.players) ? r.players : [];
+    if (r.scores && typeof r.scores === "object") {
+      Object.keys(r.scores).forEach(n => { if (Array.isArray(r.scores[n])) holesPlayed = Math.max(holesPlayed, r.scores[n].filter(v => v !== "" && v !== null && !isNaN(v)).length); });
+    } else {
+      pl.forEach(p => { if (Array.isArray(p?.holes)) holesPlayed = Math.max(holesPlayed, p.holes.filter(v => Number(v) > 0).length); });
+    }
+    return { photos, videos, memos, holesPlayed };
+  }
+  function roundPlayerLine(r) {
+    const pl = Array.isArray(r.players) ? r.players : [];
+    return pl.map(p => {
+      const nm = String((typeof p === "string" ? p : p?.name) || "").trim();
+      if (!nm) return "";
+      let total = Number(typeof p === "object" ? p?.total : 0) || 0;
+      if (!total && Array.isArray(p?.holes)) total = p.holes.reduce((a, b) => a + (Number(b) || 0), 0);
+      return total ? `${esc(nm)} ${total}` : esc(nm);
+    }).filter(Boolean).join(" · ");
+  }
+  function scoreRoundLabel(r) {
+    const course = String(r.course || "골프장 미입력").trim();
+    const date = String(r.date || "").trim();
+    const st = roundMediaStats(r);
+    return { course, date, st };
+  }
+
+  async function loadScorebookRounds() {
+    if (scorePickBusy) return;
+    scorePickBusy = true;
+    scorePickErr = "";
+    render();
+    try {
+      const uid = scorebookUserId();
+      if (!uid) throw new Error("스코어북 로그인 정보 없음");
+      const res = await suRpc("sb_get_rounds", { p_user_id: uid, p_include_all: false });
+      if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "-"));
+      const rows = await res.json();
+      scorePickRounds = (Array.isArray(rows) ? rows : []).map(r => {
+        const d = r.data || {};
+        d.id = r.id;
+        d.date = r.date || d.date;
+        d.course = r.course || d.course;
+        return d;
+      }).filter(x => x && !x._isLiveDraft)
+        .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
+        .slice(0, 20);
+    } catch(e) {
+      scorePickErr = "저장된 라운드를 불러오지 못했어요. " + (e && e.message ? "(" + e.message + ")" : "");
+    } finally {
+      scorePickBusy = false;
+      render();
+    }
+  }
+
+  function travelSpotForHoleLocal(holeIdx, courseName) {
+    const h = Math.max(0, Math.min(17, Number(holeIdx) || 0));
+    if (!Array.isArray(liveDraft.spots)) liveDraft.spots = [];
+    let sp = liveDraft.spots.find(x => x && Number(x._hole) === h);
+    if (sp) return sp;
+    sp = { id: newId("sp"), title: `${h + 1}번 홀`, time: nowTimeStr(), place: String(courseName || "").slice(0, 60), note: "", photos: [], videos: [], _hole: h };
+    liveDraft.spots.push(sp);
+    return sp;
+  }
+
+  function roundSummaryText(r, fromLive) {
+    const course = String(r.course || "").trim() || "라운드";
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || "")) ? r.date : "";
+    const hc = Number(r.holeCount) === 9 ? 9 : 18;
+    const par = Array.isArray(r.par) && r.par.length >= 9 ? r.par : [];
+    const pl = Array.isArray(r.players) ? r.players : [];
+    const lines = pl.map(p => {
+      const nm = String((typeof p === "string" ? p : p?.name) || "").trim();
+      if (!nm) return "";
+      const holes = Array.isArray(p?.holes) ? p.holes.slice(0, hc) : [];
+      const played = holes.filter(x => Number(x) > 0).length;
+      const total = Number(p?.total) || holes.reduce((a, b) => a + (Number(b) || 0), 0);
+      let rel = "";
+      if (par.length && played) {
+        let ps = 0;
+        for (let i = 0; i < hc; i++) if (Number(holes[i]) > 0) ps += Number(holes[i]) - (Number(par[i]) || 4);
+        rel = ps === 0 ? " E" : (ps > 0 ? ` +${ps}` : ` ${ps}`);
+      }
+      return `· ${nm} ${total}타${rel} (${played}홀)`;
+    }).filter(Boolean);
+    const head = `⛳ ${course}${date ? " · " + date : ""}${fromLive ? " · 진행 중" : ""} (${hc}홀 기준)`;
+    return lines.length ? `${head}\n${lines.join("\n")}` : `${head}\n· 입력된 타수가 없어요`;
+  }
+
+  async function importScorebookRound(r, fromLive) {
+    if (!liveDraft) { toast("먼저 여행·상황 기록을 시작해 주세요."); return; }
+    if (scorePickBusy) return;
+    scorePickBusy = true;
+    render();
+    try {
+      const course = String(r.course || "").trim();
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || "")) ? r.date : "";
+      const pl = Array.isArray(r.players) ? r.players : [];
+      const names = pl.map(p => String((typeof p === "string" ? p : p?.name) || "").trim()).filter(Boolean);
+      const myName = String(currentUser?.name || "").trim();
+      // 1) 빈 항목 채우기
+      if (course) {
+        if (!String(liveDraft.title || "").trim()) liveDraft.title = `${course} 라운딩`;
+        if (!String(liveDraft.place || "").trim()) liveDraft.place = course.slice(0, 60);
+      }
+      if (date) {
+        const today = todayStr();
+        if (!liveDraft.startDate || liveDraft.startDate === today) liveDraft.startDate = date;
+        if (!liveDraft.endDate || liveDraft.endDate === today) liveDraft.endDate = date;
+      }
+      if (!String(liveDraft.companions || "").trim() && names.length) {
+        const others = names.filter(n => n !== myName);
+        liveDraft.companions = (others.length ? others : names).join(", ").slice(0, 90);
+      }
+      if (!Array.isArray(liveDraft.spots)) liveDraft.spots = [];
+      // 2) 스코어 요약 장면
+      const summary = roundSummaryText(r, fromLive);
+      let sumSpot = liveDraft.spots.find(s => s && s._roundSummary);
+      const first = liveDraft.spots[0];
+      const firstEmpty = liveDraft.spots.length === 1 && first && first._hole === undefined && !(first.photos || []).length && !(first.videos || []).length && !String(first.note || "").trim();
+      if (!sumSpot) {
+        if (firstEmpty) {
+          sumSpot = first;
+          sumSpot.title = "⛳ 라운드 스코어 요약";
+          sumSpot.time = nowTimeStr();
+        } else {
+          sumSpot = { id: newId("sp"), title: "⛳ 라운드 스코어 요약", time: nowTimeStr(), place: course, note: "", photos: [], videos: [] };
+          liveDraft.spots.unshift(sumSpot);
+        }
+        sumSpot._roundSummary = true;
+      }
+      sumSpot.photos = Array.isArray(sumSpot.photos) ? sumSpot.photos : [];
+      sumSpot.videos = Array.isArray(sumSpot.videos) ? sumSpot.videos : [];
+      const prevNote = String(sumSpot.note || "").trim();
+      sumSpot.note = prevNote ? (prevNote.includes(summary) ? prevNote : `${prevNote}\n\n${summary}`) : summary;
+      if (course && !String(sumSpot.place || "").trim()) sumSpot.place = course;
+      // 3) 홀별 사진·동영상·메모 가져오기
+      const hp = (r.holePhotos && typeof r.holePhotos === "object") ? r.holePhotos : {};
+      const hv = (r.holeVideos && typeof r.holeVideos === "object") ? r.holeVideos : {};
+      const hm = (r.holeMemos && typeof r.holeMemos === "object") ? r.holeMemos : {};
+      const holeKeys = [...new Set([...Object.keys(hp), ...Object.keys(hv), ...Object.keys(hm)])].sort((a, b) => (Number(a) || 0) - (Number(b) || 0));
+      let addedP = 0, addedV = 0, memoCnt = 0;
+      holeKeys.forEach(k => {
+        const h = Number(k);
+        if (!Number.isFinite(h) || h < 0 || h > 17) return;
+        const photos = Array.isArray(hp[k]) ? hp[k] : [];
+        const videos = Array.isArray(hv[k]) ? hv[k] : [];
+        const memo = String(hm[k] || "").trim();
+        if (!photos.length && !videos.length && !memo) return;
+        const sp = travelSpotForHoleLocal(h, course);
+        sp.photos = Array.isArray(sp.photos) ? sp.photos : [];
+        sp.videos = Array.isArray(sp.videos) ? sp.videos : [];
+        photos.forEach(u => { if (u && !sp.photos.some(x => scoreMediaKey(x) === scoreMediaKey(u))) { sp.photos.push(u); addedP++; } });
+        videos.forEach(v => { const key = scoreMediaKey(v); if (!key) return; if (!sp.videos.some(x => scoreMediaKey(x) === key)) { sp.videos.push(v); addedV++; } });
+        if (memo) {
+          const cur = String(sp.note || "").trim();
+          if (!cur.includes(memo)) { sp.note = cur ? `${cur}\n${memo}` : memo; memoCnt++; }
+        }
+      });
+      // 4) 라운드 전체 사진·동영상은 요약 장면에
+      (Array.isArray(r.photos) ? r.photos : []).forEach(u => { if (u && !sumSpot.photos.some(x => scoreMediaKey(x) === scoreMediaKey(u))) { sumSpot.photos.push(u); addedP++; } });
+      (Array.isArray(r.videos) ? r.videos : []).forEach(v => { const key = scoreMediaKey(v); if (!key) return; if (!sumSpot.videos.some(x => scoreMediaKey(x) === key)) { sumSpot.videos.push(v); addedV++; } });
+      // 5) 사진·동영상이 있는 첫 장면으로 바로 보여주고 저장·공유
+      const firstMediaIdx = liveDraft.spots.findIndex(s => s && ((Array.isArray(s.photos) && s.photos.length) || (Array.isArray(s.videos) && s.videos.length)));
+      if (firstMediaIdx >= 0) liveDraft.spotIdx = firstMediaIdx;
+      saveLiveDraft();
+      scheduleLivePush();
+      scorePickOpen = false;
+      toast(`⛳ 스코어북에서 사진 ${addedP}장 · 동영상 ${addedV}편 · 홀 메모 ${memoCnt}개를 가져왔어요`);
+    } catch(err) {
+      console.warn("Score import err:", err);
+      toast("스코어북 데이터를 가져오지 못했어요. 다시 시도해 주세요");
+    } finally {
+      scorePickBusy = false;
+      render();
+    }
+  }
+
+  function renderScorePicker() {
+    if (!scorePickOpen) return "";
+    const live = readScorebookLive();
+    const liveInfo = live ? scoreRoundLabel(live) : null;
+    const rowBtn = `display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border-radius:9px;border:0;background:var(--green);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer`;
+    return `<div class="card" style="border:1.5px solid #93c5fd;background:#f8fbff">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+        <b style="font-size:15.5px">⛳ 스코어북에서 불러오기</b>
+        <button class="btn small" data-act="score-pick-close">닫기</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px">스코어북의 라운드 스코어·홀 메모·사진·동영상을 이 기록으로 가져와요. 이미 있는 항목은 중복되지 않아요.</div>
+      ${live && liveInfo ? `<div style="padding:10px 12px;border-radius:10px;background:#fff;border:1.5px solid #fca5a5;margin-bottom:10px">
+        <div style="font-size:12.5px;font-weight:800;color:#b91c1c;margin-bottom:2px">🔴 진행 중인 라이브 라운드</div>
+        <div style="font-size:13.5px;font-weight:800">${esc(liveInfo.course)} <span style="font-weight:600;color:var(--muted)">${esc(liveInfo.date || "")}</span></div>
+        <div style="font-size:12px;color:#334155;margin-top:2px">${roundPlayerLine(live) || "플레이어 없음"}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin:3px 0 8px">${liveInfo.st.holesPlayed}홀 입력 · 📷 ${liveInfo.st.photos} · 🎬 ${liveInfo.st.videos} · 📝 ${liveInfo.st.memos}</div>
+        <button type="button" data-act="score-pick-import" data-src="live" style="${rowBtn};width:100%">이 라이브 라운드 가져오기</button>
+      </div>` : `<div style="padding:10px 12px;border-radius:10px;background:#fff;border:1px dashed var(--line);margin-bottom:10px;font-size:12.5px;color:var(--muted)">지금 진행 중인 스코어북 라이브 라운드가 없어요.</div>`}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <b style="font-size:13.5px">📚 저장된 라운드</b>
+        <button class="btn small" data-act="score-pick-refresh">${scorePickBusy ? "불러오는 중…" : "🔄 새로고침"}</button>
+      </div>
+      ${scorePickErr ? `<div style="font-size:12.5px;color:#b91c1c;padding:6px 0">${esc(scorePickErr)}</div>` : ""}
+      ${scorePickBusy && !scorePickRounds.length ? `<div style="font-size:12.5px;color:var(--muted);padding:8px 0">불러오는 중…</div>` : ""}
+      ${scorePickRounds.length ? scorePickRounds.map(r => {
+        const info = scoreRoundLabel(r);
+        return `<div style="padding:9px 11px;border-radius:10px;background:#fff;border:1px solid var(--line);margin-bottom:7px">
+          <div style="font-size:13.5px;font-weight:800">${esc(info.course)} <span style="font-weight:600;font-size:12px;color:var(--muted)">${esc(info.date || "")}</span></div>
+          <div style="font-size:12px;color:#334155;margin-top:2px">${roundPlayerLine(r) || "-"}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin:3px 0 7px">📷 ${info.st.photos} · 🎬 ${info.st.videos} · 📝 ${info.st.memos}${info.st.holesPlayed ? ` · ${info.st.holesPlayed}홀` : ""}</div>
+          <button type="button" data-act="score-pick-import" data-src="saved" data-id="${esc(r.id)}" style="${rowBtn};width:100%">이 라운드 가져오기</button>
+        </div>`;
+      }).join("") : (!scorePickBusy && !scorePickErr ? `<div style="font-size:12.5px;color:var(--muted);padding:6px 0">저장된 라운드가 없어요.</div>` : "")}
+    </div>`;
+  }
+
+/* ---------- 중복 파일 자동 제외 (같은 사진·동영상 여러 번 올리기 방지) ---------- */
+function mediaSigHash(str){
+  const s = String(str || "");
+  let h1 = 0x811c9dc5, h2 = 0x1b873593;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 ^= c; h1 = Math.imul(h1, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995); h2 ^= h2 >>> 15;
+  }
+  return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+}
+function fileSigKey(f){
+  if (!f) return "";
+  return mediaSigHash((f.name || "") + "::" + (f.size || 0) + "::" + (f.lastModified || 0));
+}
+function dataUrlSigHash(dataUrl){
+  if (typeof dataUrl !== "string" || !dataUrl) return "";
+  return mediaSigHash(dataUrl.length + ":" + dataUrl);
+}
+function existingVideoDup(list, f){
+  const nm = String((f && f.name) || "").slice(0, 60);
+  const sz = Number((f && f.size) || 0);
+  return (Array.isArray(list) ? list : []).some(v => v && typeof v === "object" && String(v.name || "") === nm && Number(v.size || 0) === sz);
+}
+function travelPhotoStore(target, photoList){
+  if (!target) return { sigs: [], hashes: [] };
+  if (!Array.isArray(target._photoSigs)) target._photoSigs = [];
+  if (!Array.isArray(target._photoHashes)) {
+    const arr = [];
+    (Array.isArray(photoList) ? photoList : []).forEach(p => {
+      if (typeof p === "string" && p.startsWith("data:image/")) { const h = dataUrlSigHash(p); if (h) arr.push(h); }
+    });
+    target._photoHashes = arr;
+  }
+  return { sigs: target._photoSigs, hashes: target._photoHashes };
+}
+function travelVideoSigs(target){
+  if (!target) return [];
+  if (!Array.isArray(target._videoSigs)) target._videoSigs = [];
+  return target._videoSigs;
+}
+function dedupeSummaryText(addedP, addedV, dupTotal, failed){
+  const parts = [];
+  if (addedP && addedV) parts.push(`사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
+  else if (addedP) parts.push(`사진 ${addedP}장을 올렸어요! 📷`);
+  else if (addedV) parts.push(`동영상 ${addedV}편을 올렸어요! 🎬`);
+  if (dupTotal) {
+    if (parts.length) parts[parts.length - 1] += ` (중복 ${dupTotal}개 제외)`;
+    else parts.push(`이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)`);
+  }
+  if (failed) parts.push(`⚠️ ${failed}개 파일은 올리지 못했어요.`);
+  return parts.join(" ");
+}
+
+  function mergeGuestIntoTrip(trip, gm) {
+    if (!trip || !gm) return;
+    trip.spots = Array.isArray(trip.spots) ? trip.spots : [];
+    if (Array.isArray(gm.addedSpots) && gm.addedSpots.length) {
+      gm.addedSpots.forEach(gs => {
+        if (gs && gs.id && !trip.spots.some(x => x.id === gs.id)) {
+          trip.spots.push({
+            id: gs.id,
+            title: gs.title || "동반자 장면",
+            time: gs.time || "",
+            place: gs.place || "",
+            note: gs.note || "",
+            photos: Array.isArray(gs.photos) ? gs.photos.slice() : [],
+            videos: Array.isArray(gs.videos) ? gs.videos.slice() : [],
+            _byGuest: true
+          });
+        }
+      });
+    }
+    const gSpots = gm.spots || {};
+    trip.spots.forEach((sp, idx) => {
+      const g = gSpots[idx] || gSpots[sp.id];
+      if (!g) return;
+      if (Array.isArray(g.photos) && g.photos.length) {
+        sp.photos = Array.isArray(sp.photos) ? sp.photos.slice() : [];
+        g.photos.forEach(p => { if (!sp.photos.includes(p)) sp.photos.push(p); });
+      }
+      if (Array.isArray(g.videos) && g.videos.length) {
+        sp.videos = Array.isArray(sp.videos) ? sp.videos.slice() : [];
+        g.videos.forEach(v => {
+          const u = typeof v === "string" ? v : v?.url;
+          if (u && !sp.videos.some(x => (typeof x === "string" ? x : x?.url) === u)) sp.videos.push(v);
+        });
+      }
+    });
+  }
+
+  async function loadTrips() {
+    if (!currentUser) return;
+    const d = await fetchJson(`travel/${currentUser.id}/trips.json`);
+    trips = Array.isArray(d) ? d : [];
+  }
+  async function saveTrips() {
+    if (!currentUser) return false;
+    return uploadJson(`travel/${currentUser.id}/trips.json`, trips);
+  }
+
+  let pushTimer = null;
+  function scheduleLivePush() {
+    if (!currentUser || !liveDraft || !liveDraft.active) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => pushLiveNow(), 500);
+  }
+  async function pushLiveNow() {
+    if (!currentUser || !liveDraft || !liveDraft.active) return false;
+    const sid = liveDraft.shareId || liveDraft.id;
+    const payload = { ...liveDraft, updatedAt: Date.now() };
+    return uploadJson(`travel-live/${currentUser.id}/${sid}.json`, payload);
+  }
+
+  async function loadLiveViewer(force) {
+    if (!isLiveViewer || liveViewerBusy || liveGuestUploading) return;
+    liveViewerBusy = true;
+    try {
+      const [tData, gmData] = await Promise.all([
+        fetchJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}.json`),
+        fetchJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`)
+      ]);
+      liveGuestMedia = (gmData && typeof gmData === "object")
+        ? { spots: gmData.spots || {}, addedSpots: Array.isArray(gmData.addedSpots) ? gmData.addedSpots : [] }
+        : { spots: {}, addedSpots: [] };
+      if (tData) {
+        mergeGuestIntoTrip(tData, liveGuestMedia);
+        const pin = String(tData.livePin || "").trim();
+        let savedPin = "";
+        try { savedPin = localStorage.getItem("jjb_travel_unlock_" + liveId) || ""; } catch(_) {}
+        liveViewerUnlocked = !!(pin && savedPin === pin);
+        liveViewerTrip = tData;
+        liveViewerLastAt = Date.now();
+      } else {
+        liveViewerTrip = null;
+      }
+      const sig = (tData ? JSON.stringify(tData) : "NONE") + "|" + (liveViewerUnlocked ? "1" : "0");
+      if (force || sig !== liveViewerLastSig) {
+        liveViewerLastSig = sig;
+        render();
+      } else {
+        const el = document.getElementById("lv-upd");
+        if (el && liveViewerLastAt) {
+          const s = new Date(liveViewerLastAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+          el.textContent = (liveViewerTrip?._saved ? "저장된 기록 · " : "1.5초마다 자동 업데이트 · ") + "최근 확인 " + s;
+        }
+      }
+    } finally {
+      liveViewerBusy = false;
+    }
+  }
+
+  function renderMediaGrid(sp, spotIdx, allowDel, isGuest) {
+    const photos = Array.isArray(sp.photos) ? sp.photos : [];
+    const videos = Array.isArray(sp.videos) ? sp.videos : [];
+    if (!photos.length && !videos.length) return `<div style="font-size:12.5px;color:var(--muted);margin-top:8px">아직 등록된 사진·동영상이 없어요.</div>`;
+    const pHtml = photos.map((src, i) => {
+      const u = typeof src === "string" ? src : (src?.url || src?.previewUrl || "");
+      return `
+      <div class="ph">
+        <button class="open" data-act="open-photo" data-src="${esc(u)}"><img src="${esc(u)}" loading="lazy" alt="사진"></button>
+        <span class="badge-spot">#${spotIdx+1}</span>
+        ${allowDel ? `<button class="del" data-act="${isGuest?'guest-del-photo':'host-del-photo'}" data-s="${spotIdx}" data-i="${i}">✕</button>` : ""}
+      </div>`;
+    }).join("");
+    const vHtml = videos.map((v, i) => {
+      const u = typeof v === "string" ? v : (v?.url || "");
+      return `
+      <div class="ph" style="background:#0f172a">
+        <button class="open" data-act="open-video" data-src="${esc(u)}" style="position:relative">
+          <video src="${esc(u)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video>
+          <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span>
+        </button>
+        <span class="badge-spot badge-vid">#${spotIdx+1} 🎬</span>
+        ${allowDel ? `<button class="del" data-act="${isGuest?'guest-del-video':'host-del-video'}" data-s="${spotIdx}" data-i="${i}">✕</button>` : ""}
+      </div>`;
+    }).join("");
+    return `<div class="media-grid">${pHtml}${vHtml}</div>`;
+  }
+
+  function shareTargetLabel(t, others) {
+    if (!t || t.shareFamily !== true) return "🔒 나만 보기";
+    const sw = Array.isArray(t.sharedWith) ? t.sharedWith : ["all"];
+    if (sw.includes("all") || sw.length === 0) return "🌐 전체 가족에게 공개 중";
+    const names = sw.map(uid => {
+      const f = (others || []).find(o => o.id === uid);
+      return f ? (f.name || f.username) : null;
+    }).filter(Boolean);
+    return names.length ? `👥 ${names.join(", ")} 님에게만 공개 중` : "👥 지정된 가족에게만 공개 중";
+  }
+
+  function renderLiveEditor() {
+    if (!liveDraft || !liveDraft.active) {
+      return `<div class="card" style="text-align:center;padding:26px 16px">
+        <div style="font-size:34px;margin-bottom:6px">✈️</div>
+        <h2 style="margin:0 0 6px;font-size:18px">새 여행·특정상황 기록 시작하기</h2>
+        <p style="margin:0 0 16px;font-size:13.5px;color:var(--muted)">상세 설정을 넣고 장면별로 사진·동영상·메모를 올리면<br>동반자와 실시간 뷰어로 함께 채울 수 있어요.</p>
+        <button class="btn primary" data-act="start-live" style="min-height:46px;padding:0 22px">📸 새 기록 시작하기</button>
+        <button class="btn" data-act="start-live-score" style="display:flex;width:100%;max-width:340px;margin:10px auto 0;min-height:46px;padding:0 16px;justify-content:center;font-size:14.5px;font-weight:800;background:#f0fdf4;border:1.5px solid #4ade80;color:#166534">⛳ 스코어 라이브 + 여행 같이 시작 ↗</button>
+        <div style="margin-top:8px;font-size:12px;color:var(--muted);line-height:1.5">라운딩하며 스코어북 라이브에 올린 사진·동영상이<br>이 여행 기록에도 함께 쌓여요.</div>
+      </div>`;
+    }
+    const spots = liveDraft.spots || [];
+    const sIdx = Math.max(0, Math.min(spots.length - 1, Number(liveDraft.spotIdx) || 0));
+    liveDraft.spotIdx = sIdx;
+    const sp = spots[sIdx];
+    const spotOpts = spots.map((s, i) => `<option value="${i}" ${i===sIdx?"selected":""}>#${i+1} ${esc(s.title || ("장면 " + (i+1)))}</option>`).join("");
+
+    return `
+      ${renderScorePicker()}
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <b style="font-size:16px">📝 여행·상황 상세 설정</b>
+          <div style="display:flex;gap:6px">
+            <button class="btn small blue" data-act="share-live">🔗 동반자 보기 링크 복사</button>
+            <button class="btn small danger" data-act="cancel-live">🗑️ 취소</button>
+          </div>
+        </div>
+        <label class="lbl">제목</label>
+        <input id="tr-title" class="inp" value="${esc(liveDraft.title)}" placeholder="예: 태국 방콕·차층사오 골프 여행">
+        <label class="lbl">유형</label>
+        <div class="chips">${CATS.map(c => `<button type="button" class="chip ${liveDraft.category===c?"on":""}" data-act="set-cat" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+        ${(liveDraft.category === "⛳ 스코어 라이브" || liveDraft.category === "⛳ 골프투어") ? `
+        <div style="margin:10px 0 2px;padding:11px 12px;border-radius:11px;background:#f0fdf4;border:1.5px solid #86efac">
+          <div style="font-size:13px;font-weight:800;color:#166534;margin-bottom:4px">⛳ 스코어 라이브와 같이 기록해요</div>
+          <div style="font-size:12.5px;color:#14532d;line-height:1.5">라운딩 중 스코어북 라이브에서 올린 사진·동영상은 이 여행 기록의 현재 장면에도 자동으로 함께 쌓여요.</div>
+          <label style="display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12.5px;font-weight:800;color:#166534;cursor:pointer">
+            <input id="tr-sync-media" type="checkbox" ${liveDraft.syncMedia === false ? "" : "checked"} style="width:17px;height:17px;accent-color:var(--green)">
+            ✈️ 사진·동영상 자동 동시 저장
+          </label>
+          <button type="button" class="btn primary" data-act="open-score-live" style="width:100%;min-height:46px;margin-top:8px;font-size:15px;font-weight:800">⛳ 스코어 라이브 입력 열기 ↗</button>
+          <button type="button" class="btn" data-act="score-pick-open" style="width:100%;min-height:42px;margin-top:6px;font-size:13.5px;font-weight:800;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8">📥 스코어북 데이터 불러오기</button>
+        </div>` : ""}
+        <div class="row2">
+          <div><label class="lbl">시작일</label><input id="tr-start" type="date" class="inp" value="${esc(liveDraft.startDate)}"></div>
+          <div><label class="lbl">종료일</label><input id="tr-end" type="date" class="inp" value="${esc(liveDraft.endDate)}"></div>
+        </div>
+        <div class="row2">
+          <div><label class="lbl">장소</label><input id="tr-place" class="inp" value="${esc(liveDraft.place)}" placeholder="예: 태국 방콕 / 강릉"></div>
+          <div><label class="lbl">함께한 사람</label><input id="tr-comp" class="inp" value="${esc(liveDraft.companions)}" placeholder="예: 조선희, 유장재, 이은영"></div>
+        </div>
+        <div class="row2">
+          <div><label class="lbl">🔐 동반자 업로드 비밀번호</label><input id="tr-pin" class="inp" value="${esc(liveDraft.livePin)}" placeholder="예: 7777 (설정 시 동반자도 업로드)"></div>
+          <div><label class="lbl">전체 메모</label><input id="tr-memo" class="inp" value="${esc(liveDraft.memo)}" placeholder="기억할 포인트 한 줄"></div>
+        </div>
+        ${currentUser?.role !== "personal" ? (() => {
+          const others = familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id && a.id !== currentUser?.id);
+          const sw = Array.isArray(liveDraft.sharedWith) ? liveDraft.sharedWith : ["all"];
+          const isAll = sw.includes("all") || sw.length === 0;
+          return `<div style="margin-top:10px;padding:10px;border-radius:10px;background:${liveDraft.shareFamily===true?"#f0fdf4":"#f8fafc"};border:1px solid ${liveDraft.shareFamily===true?"#86efac":"#e2e8f0"}">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;cursor:pointer">
+              <input id="tr-share-family" type="checkbox" ${liveDraft.shareFamily === true ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--green)">
+              👨‍👩‍👧‍👦 가족과 이 기록 공유하기
+              <span style="margin-left:auto;font-size:11.5px;font-weight:700;color:${liveDraft.shareFamily===true?"#166534":"#64748b"}">${esc(shareTargetLabel(liveDraft, others))}</span>
+            </label>
+            ${liveDraft.shareFamily === true ? (others.length ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #bbf7d0">
+              <div style="font-size:12px;color:#166534;font-weight:700;margin-bottom:6px">공개할 가족 선택 (체크한 분에게만 보여요):</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <button type="button" class="btn small ${isAll?"primary":""}" data-act="toggle-share-target" data-uid="all">${isAll?"☑":"☐"} 전체 가족</button>
+                ${others.map(o => {
+                  const on = !isAll && sw.includes(o.id);
+                  return `<button type="button" class="btn small ${on?"primary":""}" data-act="toggle-share-target" data-uid="${esc(o.id)}">${on?"☑":"☐"} ${esc(o.name || o.username)}</button>`;
+                }).join("")}
+              </div>
+            </div>` : `<div style="margin-top:6px;font-size:12px;color:var(--muted)">아직 승인된 다른 가족 계정이 없어요. 가족이 가입·승인되면 여기서 사람별로 골라 공개할 수 있어요.</div>`) : ""}
+          </div>`;
+        })() : `<div style="margin-top:8px;font-size:12.5px;color:var(--muted)">👤 개인 계정 모드: 내 여행·추억만 따로 보관됩니다.</div>`}
+      </div>
+
+      <div class="card">
+        <div class="spot-nav">
+          <b style="font-size:15px;color:#166534">📍 장면 #${sIdx+1} / ${spots.length}</b>
+          <div style="display:flex;align-items:center;gap:4px">
+            <button class="btn small" data-act="spot-prev">◀</button>
+            <select id="tr-spot-sel" class="inp" style="width:auto;padding:5px 8px;font-size:13px;font-weight:700">${spotOpts}</select>
+            <button class="btn small" data-act="spot-next">▶</button>
+            <button class="btn small primary" data-act="spot-add">+ 장면 추가</button>
+            <button class="btn small" data-act="score-pick-open" style="background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:800">📥 스코어북</button>
+          </div>
+        </div>
+        ${spots.length > 1 ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin:-2px 0 10px">${spots.map((s, i) => {
+          const pc = (s.photos || []).length, vc = (s.videos || []).length;
+          const cnt = (pc || vc) ? ` ${pc ? "📷" + pc : ""}${vc ? " 🎬" + vc : ""}`.trim() : "";
+          return `<button type="button" data-act="spot-jump" data-idx="${i}" style="padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:800;cursor:pointer;border:1px solid ${i===sIdx?"#166534":"#cbd5e1"};background:${i===sIdx?"#166534":"#f8fafc"};color:${i===sIdx?"#fff":"#334155"}">${esc(s.title || ("장면 "+(i+1)))}${cnt ? " · " + cnt : ""}</button>`;
+        }).join("")}</div>` : ""}
+
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px">
+          <label for="tr-host-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
+          <label for="tr-host-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
+          <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <label for="tr-host-file" class="btn small" style="flex:1;justify-content:center;min-height:38px;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
+          <label for="tr-host-all-file" class="btn small" style="justify-content:center;min-height:38px;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
+          ${(sp.photos?.length) ? `<button class="btn small" data-act="ai-suggest" style="min-height:38px;background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:800">✨ AI 추천</button>` : ""}
+        </div>
+        ${aiSuggestion ? `
+          <div style="margin-bottom:10px;padding:10px;border-radius:10px;background:#fefce8;border:1px solid #fde047;font-size:12.5px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+              <b style="color:#854d0e">✨ AI 추천 결과</b>
+              <button class="btn small" data-act="ai-dismiss" style="padding:2px 7px;min-height:24px;font-size:11px">닫기</button>
+            </div>
+            <div><b>전체 제목:</b> ${esc(aiSuggestion.tripTitle || "-")} / <b>지역:</b> ${esc(aiSuggestion.tripPlace || "-")}</div>
+            <div><b>장면 제목:</b> ${esc(aiSuggestion.spotTitle || "-")} / <b>장소:</b> ${esc(aiSuggestion.spotPlace || "-")}</div>
+            <div style="margin-top:2px;color:#475569"><b>메모:</b> ${esc(aiSuggestion.spotNote || "-")}</div>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+              <button class="btn small primary" data-act="ai-apply-all">전체 덮어쓰기</button>
+              <button class="btn small" data-act="ai-apply-spot">이 장면만 적용</button>
+            </div>
+          </div>` : ""}
+        <div id="tr-host-upload-status" style="display:${(hostUploadMsg||hostUploadErr)?"block":"none"};margin-bottom:8px;padding:7px 10px;border-radius:8px;border:1px solid ${hostUploadErr?"#fecaca":"#bfdbfe"};background:${hostUploadErr?"#fef2f2":"#eff6ff"};color:${hostUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(hostUploadErr || hostUploadMsg)}</div>
+
+        <div class="row2">
+          <div><label class="lbl">장면 제목</label><input id="sp-title" class="inp" value="${esc(sp.title)}" placeholder="예: 썬라이즈라군 CC 도착"></div>
+          <div><label class="lbl">날짜·시간</label><input id="sp-time" class="inp" value="${esc(sp.time)}"></div>
+        </div>
+        <label class="lbl">세부 장소</label>
+        <input id="sp-place" class="inp" value="${esc(sp.place)}" placeholder="예: 클럽하우스 / 1번 홀">
+        <label class="lbl">메모 / 일기</label>
+        <textarea id="sp-note" class="inp" placeholder="그 순간의 느낌이나 기억할 내용을 적어두세요">${esc(sp.note)}</textarea>
+
+        ${renderMediaGrid(sp, sIdx, true, false)}
+        ${spots.length > 1 ? `<div style="margin-top:10px;text-align:right"><button class="btn small danger" data-act="spot-del">이 장면 삭제</button></div>` : ""}
+      </div>
+
+      <button class="btn primary" data-act="save-live" style="width:100%;min-height:48px;font-size:16px">💾 기록 완료 저장 (동반자 미디어 합치기)</button>
+    `;
+  }
+
+  function renderTripList() {
+    if (!trips.length) {
+      return `<div class="card" style="text-align:center;color:var(--muted);padding:28px 14px">아직 저장된 여행·추억 기록이 없어요.</div>`;
+    }
+    return trips.slice().sort((a,b) => String(b.startDate||"").localeCompare(String(a.startDate||""))).map(t => {
+      const opened = openedTripId === t.id;
+      const totalPhotos = (t.spots||[]).reduce((s,x)=>s+(x.photos?.length||0),0);
+      const totalVideos = (t.spots||[]).reduce((s,x)=>s+(x.videos?.length||0),0);
+      return `<div class="trip-item">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+          <div style="cursor:pointer;flex:1" data-act="toggle-trip" data-id="${esc(t.id)}">
+            <div style="font-size:12px;color:var(--muted);font-weight:700">${esc(t.category || "")} · ${esc(t.startDate || "")}${t.endDate && t.endDate!==t.startDate ? " ~ " + esc(t.endDate) : ""}</div>
+            <b style="font-size:16px;display:block;margin:2px 0">${esc(t.title || "제목 없는 기록")}</b>
+            <div style="font-size:12.5px;color:var(--muted)">${t.place ? "📍 "+esc(t.place)+" · " : ""}장면 ${(t.spots||[]).length}개 · 📷 ${totalPhotos} · 🎬 ${totalVideos}</div>
+          </div>
+          <button class="btn small" data-act="toggle-trip" data-id="${esc(t.id)}">${opened ? "접기" : "열기"}</button>
+        </div>
+        ${currentUser?.role !== "personal" ? (() => {
+          const others = familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id && a.id !== currentUser?.id);
+          const sw = Array.isArray(t.sharedWith) ? t.sharedWith : ["all"];
+          const isAll = sw.includes("all") || sw.length === 0;
+          return `<div style="margin-top:8px;padding:8px 10px;border-radius:9px;background:${t.shareFamily===true?"#f0fdf4":"#f8fafc"};border:1px solid ${t.shareFamily===true?"#bbf7d0":"#e2e8f0"}">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;cursor:pointer;color:${t.shareFamily===true?"#166534":"#64748b"}">
+              <input type="checkbox" data-act="toggle-saved-share" data-id="${esc(t.id)}" ${t.shareFamily===true?"checked":""} style="width:16px;height:16px;accent-color:var(--green)">
+              ${esc(shareTargetLabel(t, others))}
+            </label>
+            ${t.shareFamily === true ? (others.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">
+              <button type="button" class="btn small ${isAll?"primary":""}" data-act="toggle-saved-target" data-id="${esc(t.id)}" data-uid="all">${isAll?"☑":"☐"} 전체 가족</button>
+              ${others.map(o => {
+                const on = !isAll && sw.includes(o.id);
+                return `<button type="button" class="btn small ${on?"primary":""}" data-act="toggle-saved-target" data-id="${esc(t.id)}" data-uid="${esc(o.id)}">${on?"☑":"☐"} ${esc(o.name || o.username)}</button>`;
+              }).join("")}
+            </div>` : `<div style="margin-top:4px;font-size:11.5px;color:var(--muted)">승인된 다른 가족 계정이 생기면 사람별로 선택할 수 있어요.</div>`) : ""}
+          </div>`;
+        })() : ""}
+        ${opened ? `
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+            ${t.companions ? `<div style="font-size:13px;margin-bottom:4px">👥 <b>함께한 사람:</b> ${esc(t.companions)}</div>` : ""}
+            ${t.memo ? `<div style="font-size:13px;margin-bottom:8px;color:#334155">📝 ${esc(t.memo)}</div>` : ""}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+              <button class="btn small blue" data-act="share-saved" data-id="${esc(t.id)}">🔗 동반자 보기 링크 공유</button>
+              <button class="btn small" data-act="edit-saved" data-id="${esc(t.id)}">✏️ 이어서 편집</button>
+              <button class="btn small danger" data-act="del-saved" data-id="${esc(t.id)}">🗑️ 삭제</button>
+            </div>
+            ${(t.spots||[]).map((sp, i) => `
+              <div class="spot-card">
+                <div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px">
+                  <b>#${i+1} ${esc(sp.title || "장면")}</b>
+                  <span style="font-size:12px;color:var(--muted)">${esc(sp.time || "")}</span>
+                </div>
+                ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">📍 ${esc(sp.place)}</div>` : ""}
+                ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
+                ${renderMediaGrid(sp, i, false, false)}
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  function renderLiveViewer() {
+    ensureMediaInputs();
+    if (!liveViewerTrip) {
+      return `<div class="card" style="text-align:center;padding:28px 16px">
+        <div style="font-size:32px;margin-bottom:8px">⏳</div>
+        <b>공유된 여행 기록을 불러오는 중이거나 찾을 수 없어요.</b>
+        <div style="margin-top:12px"><button class="btn small" data-act="lv-refresh">🔄 다시 불러오기</button></div>
+      </div>`;
+    }
+    const t = liveViewerTrip;
+    const spots = Array.isArray(t.spots) ? t.spots : [];
+    const sIdx = Math.max(0, Math.min(spots.length - 1, Number(liveViewerSpotIdx) || 0));
+    liveViewerSpotIdx = sIdx;
+    const spotOpts = spots.map((s, i) => `<option value="${i}" ${i===sIdx?"selected":""}>#${i+1} ${esc(s.title || ("장면 " + (i+1)))}</option>`).join("");
+    const pinSet = !!String(t.livePin || "").trim();
+    const updStr = liveViewerLastAt ? new Date(liveViewerLastAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "";
+
+    const guestBox = !pinSet
+      ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:#64748b">🔒 호스트가 업로드 비밀번호를 설정하면 동반자도 사진·동영상을 올릴 수 있어요.</div>`
+      : (!liveViewerUnlocked
+        ? `<div style="margin-top:10px;padding:12px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1">
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px">🔐 동반자 사진·동영상 올리기 (인증번호 입력)</div>
+            <div style="display:flex;gap:8px">
+              <input id="lv-pin-inp" class="inp" type="text" placeholder="호스트가 알려준 비밀번호" style="flex:1">
+              <button class="btn primary" data-act="lv-unlock" style="white-space:nowrap">확인</button>
+            </div>
+          </div>`
+        : `<div style="margin-top:10px;padding:12px;border-radius:10px;background:#f0fdf4;border:1.5px solid #86efac">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+              <b style="font-size:13px;color:#166534">🔓 동반자 사진·동영상 올리기</b>
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                <button class="btn small" data-act="lv-spot-prev">◀</button>
+                <select id="lv-spot-sel" class="inp" style="width:auto;padding:4px 8px;font-size:12.5px;font-weight:700">${spotOpts}</select>
+                <button class="btn small" data-act="lv-spot-next">▶</button>
+                <button class="btn small primary" data-act="lv-toggle-add-spot">+ 장면 추가</button>
+              </div>
+            </div>
+            ${liveViewerAddOpen ? `
+              <div style="margin-bottom:10px;padding:10px;border-radius:8px;background:#fff;border:1px solid #cbd5e1">
+                <div style="font-size:12.5px;font-weight:800;margin-bottom:6px">📍 새 장면 추가</div>
+                <input id="lv-new-sp-title" class="inp" placeholder="장면 제목 (예: 야시장 저녁)" style="margin-bottom:6px">
+                <input id="lv-new-sp-place" class="inp" placeholder="세부 장소 (선택)" style="margin-bottom:6px">
+                <input id="lv-new-sp-note" class="inp" placeholder="한 줄 메모 (선택)" style="margin-bottom:8px">
+                <div style="display:flex;gap:6px;justify-content:flex-end">
+                  <button class="btn small" data-act="lv-toggle-add-spot">닫기</button>
+                  <button class="btn small primary" data-act="lv-add-spot-submit">장면 추가하기</button>
+                </div>
+              </div>` : ""}
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px">
+              <label for="tr-guest-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
+              <label for="tr-guest-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
+              <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
+            </div>
+            <div style="display:flex;gap:8px">
+              <label for="tr-guest-file" class="btn small" style="flex:1;min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
+              <label for="tr-guest-all-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
+            </div>
+            <div id="lv-guest-upload-status" style="display:${(liveGuestUploadMsg||liveGuestUploadErr)?"block":"none"};margin-top:8px;padding:7px 10px;border-radius:8px;border:1px solid ${liveGuestUploadErr?"#fecaca":"#bfdbfe"};background:${liveGuestUploadErr?"#fef2f2":"#eff6ff"};color:${liveGuestUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveGuestUploadErr || liveGuestUploadMsg)}</div>
+          </div>`);
+
+    return `<div class="card">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+            ${t._saved
+              ? `<span style="background:#166534;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">✅ 완료</span>`
+              : `<span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">🔴 LIVE</span>`}
+            <span style="font-size:12px;color:var(--muted);font-weight:700">${esc(t.category || "")} · ${esc(t.startDate || "")}${t.endDate && t.endDate!==t.startDate ? " ~ " + esc(t.endDate) : ""}</span>
+          </div>
+          <h2 style="margin:0;font-size:19px">${esc(t.title || "실시간 여행·추억")}</h2>
+          <div id="lv-upd" style="font-size:12px;color:var(--muted);margin-top:3px">${t._saved ? "저장된 기록 · " : "1.5초마다 자동 업데이트 · "}최근 확인 ${esc(updStr)}</div>
+        </div>
+        <button class="btn small" data-act="lv-refresh">🔄 새로고침</button>
+      </div>
+      ${t.place || t.companions || t.memo ? `
+        <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid var(--line);font-size:13px">
+          ${t.place ? `<div>📍 <b>장소:</b> ${esc(t.place)}</div>` : ""}
+          ${t.companions ? `<div>👥 <b>함께한 사람:</b> ${esc(t.companions)}</div>` : ""}
+          ${t.memo ? `<div style="margin-top:4px;white-space:pre-wrap">📝 ${esc(t.memo)}</div>` : ""}
+        </div>` : ""}
+      ${guestBox}
+      ${spots.map((sp, i) => `
+        <div class="spot-card">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px">
+            <b>#${i+1} ${esc(sp.title || "장면")}</b>
+            <span style="font-size:12px;color:var(--muted)">${esc(sp.time || "")}</span>
+          </div>
+          ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">📍 ${esc(sp.place)}</div>` : ""}
+          ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
+          ${renderMediaGrid(sp, i, liveViewerUnlocked, true)}
+        </div>
+      `).join("")}
+    </div>`;
+  }
+
+  function renderLogin() {
+    return `<div class="card">
+      <div class="tabs" style="margin-bottom:14px">
+        <button class="tab-btn ${loginMode==="login"?"active":""}" data-act="login-mode" data-mode="login">🔒 로그인</button>
+        <button class="tab-btn ${loginMode==="signup"?"active":""}" data-act="login-mode" data-mode="signup">📝 회원가입 신청</button>
+      </div>
+      ${loginMode === "login" ? `
+        <p style="margin:0 0 12px;font-size:13.5px;color:var(--muted)">승인된 가족 계정으로 로그인하면 가족과 여행·추억을 함께 나눌 수 있어요.</p>
+        <label class="lbl">아이디</label>
+        <input id="lg-user" class="inp" placeholder="아이디 입력" autocapitalize="off">
+        <label class="lbl">비밀번호</label>
+        <input id="lg-pass" class="inp" type="password" placeholder="비밀번호 입력">
+        <div style="margin-top:14px"><button class="btn primary" data-act="do-login" style="width:100%;min-height:44px">로그인</button></div>
+      ` : `
+        <p style="margin:0 0 10px;font-size:13.5px;color:var(--muted)">가입 신청 후 <b>정종배 님이 승인</b>하면 바로 사용할 수 있어요.</p>
+        <label class="lbl">계정 종류</label>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <label style="flex:1;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;background:#f8fafc">
+            <input type="radio" name="su-role" value="personal" checked> 👤 개인 (내 기록만)
+          </label>
+          <label style="flex:1;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;background:#f0fdf4">
+            <input type="radio" name="su-role" value="member"> 👨‍👩‍👧‍👦 가족 (함께 공유)
+          </label>
+        </div>
+        <label class="lbl">아이디 (영문·숫자 3자 이상)</label>
+        <input id="su-user" class="inp" placeholder="예: seonhee" autocapitalize="off">
+        <label class="lbl">이름 (화면에 표시될 이름)</label>
+        <input id="su-name" class="inp" placeholder="예: 조선희">
+        <label class="lbl">비밀번호 (4자 이상)</label>
+        <input id="su-pass" class="inp" type="password" placeholder="비밀번호">
+        <label class="lbl">비밀번호 확인</label>
+        <input id="su-pass2" class="inp" type="password" placeholder="비밀번호 다시 입력">
+        <div style="margin-top:14px"><button class="btn primary" data-act="do-signup" style="width:100%;min-height:44px">가입 신청하기</button></div>
+      `}
+    </div>`;
+  }
+
+  function renderFamilyList() {
+    if (!familyTrips.length) {
+      return `<div class="card" style="text-align:center;color:var(--muted);padding:28px 14px">아직 공유된 가족 여행·추억 기록이 없어요.</div>`;
+    }
+    return familyTrips.map(t => {
+      const opened = openedTripId === t.id;
+      const totalPhotos = (t.spots||[]).reduce((s,x)=>s+(x.photos?.length||0),0);
+      const totalVideos = (t.spots||[]).reduce((s,x)=>s+(x.videos?.length||0),0);
+      return `<div class="trip-item">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+          <div style="cursor:pointer;flex:1" data-act="toggle-trip" data-id="${esc(t.id)}">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px">
+              <span style="background:#dcfce7;color:#166534;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800">👤 ${esc(t._ownerName || "가족")}</span>
+              <span style="font-size:12px;color:var(--muted);font-weight:700">${esc(t.category || "")} · ${esc(t.startDate || "")}${t.endDate && t.endDate!==t.startDate ? " ~ " + esc(t.endDate) : ""}</span>
+            </div>
+            <b style="font-size:16px;display:block;margin:2px 0">${esc(t.title || "제목 없는 기록")}</b>
+            <div style="font-size:12.5px;color:var(--muted)">${t.place ? "📍 "+esc(t.place)+" · " : ""}장면 ${(t.spots||[]).length}개 · 📷 ${totalPhotos} · 🎬 ${totalVideos}</div>
+          </div>
+          <button class="btn small" data-act="toggle-trip" data-id="${esc(t.id)}">${opened ? "접기" : "열기"}</button>
+        </div>
+        ${opened ? `
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+            ${t.companions ? `<div style="font-size:13px;margin-bottom:4px">👥 <b>함께한 사람:</b> ${esc(t.companions)}</div>` : ""}
+            ${t.memo ? `<div style="font-size:13px;margin-bottom:8px;color:#334155">📝 ${esc(t.memo)}</div>` : ""}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+              <button class="btn small blue" data-act="share-family-trip" data-id="${esc(t.id)}" data-uid="${esc(t._ownerId)}">🔗 다른 사람에게 뷰어 링크 공유</button>
+            </div>
+            ${(t.spots||[]).map((sp, i) => `
+              <div class="spot-card">
+                <div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px">
+                  <b>#${i+1} ${esc(sp.title || "장면")}</b>
+                  <span style="font-size:12px;color:var(--muted)">${esc(sp.time || "")}</span>
+                </div>
+                ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">📍 ${esc(sp.place)}</div>` : ""}
+                ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
+                ${renderMediaGrid(sp, i, false, false)}
+              </div>
+            `).join("")}
+          </div>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  function renderAdminPanel() {
+    const pending = familyAccounts.filter(a => a.status === "pending");
+    const approved = familyAccounts.filter(a => a.status === "approved");
+    const rejected = familyAccounts.filter(a => a.status === "rejected");
+    const row = (a, btns) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap">
+      <div>
+        <b style="font-size:14.5px">${esc(a.name || a.username)}</b>
+        <span style="font-size:12px;color:var(--muted)">(@${esc(a.username)})${a.role==="admin"?" · 👑 관리자":(a.role==="personal"?" · 👤 개인":" · 👨‍👩‍👧‍👦 가족")}</span>
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">${btns}</div>
+    </div>`;
+    return `
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15.5px">⏳ 승인 대기 (${pending.length})</h3>
+        ${pending.length ? pending.map(a => row(a, `
+          <button class="btn small" data-act="adm-approve-personal" data-id="${esc(a.id)}" style="background:#eff6ff;border-color:#93c5fd;color:#1d4ed8">👤 개인 승인</button>
+          <button class="btn small primary" data-act="adm-approve" data-id="${esc(a.id)}">👨‍👩‍👧‍👦 가족 승인</button>
+          <button class="btn small danger" data-act="adm-reject" data-id="${esc(a.id)}">⛔ 거절</button>
+        `)).join("") : `<div style="font-size:13px;color:var(--muted)">승인 대기 중인 신청자가 없어요.</div>`}
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15.5px">✅ 승인된 계정 (${approved.length})</h3>
+        ${approved.map(a => row(a, a.username === "jongbaejung" ? `<span style="font-size:12px;color:#166534;font-weight:700">대표님</span>` : `
+          <button class="btn small" data-act="adm-toggle-role" data-id="${esc(a.id)}">${a.role==="personal"?"👨‍👩‍👧‍👦 가족으로":"👤 개인으로"}</button>
+          <button class="btn small" data-act="adm-reject" data-id="${esc(a.id)}">⛔ 정지</button>
+          <button class="btn small danger" data-act="adm-del" data-id="${esc(a.id)}">삭제</button>
+        `)).join("")}
+      </div>
+      ${rejected.length ? `<div class="card">
+        <h3 style="margin:0 0 8px;font-size:15.5px">⛔ 거절/정지 (${rejected.length})</h3>
+        ${rejected.map(a => row(a, `
+          <button class="btn small primary" data-act="adm-approve" data-id="${esc(a.id)}">✅ 승인</button>
+          <button class="btn small danger" data-act="adm-del" data-id="${esc(a.id)}">삭제</button>
+        `)).join("")}
+      </div>` : ""}
+    `;
+  }
+
+  function render() {
+    const app = document.getElementById("app");
+    const hdr = document.getElementById("hdr-user");
+    if (hdr) {
+      hdr.innerHTML = isLiveViewer
+        ? "동반자 보기"
+        : (currentUser ? `${esc(currentUser.name || currentUser.username)} 님 <button class="top-link" data-act="do-logout" style="margin-left:4px;cursor:pointer">로그아웃</button>` : "");
+    }
+    if (isLiveViewer) {
+      app.innerHTML = renderLiveViewer();
+      return;
+    }
+    if (!currentUser) {
+      app.innerHTML = renderLogin();
+      return;
+    }
+    if (currentUser.role === "personal" && (tab === "family" || tab === "admin")) tab = "live";
+    ensureMediaInputs();
+    const pendingCnt = familyAccounts.filter(a => a.status === "pending").length;
+    const albumSection = (currentUser && currentUser.role !== "personal" && (tab === "list" || tab === "family"))
+      ? renderPhotoAlbumSection() : "";
+    const driveShortcut = (isAdmin() && (tab === "live" || tab === "list" || tab === "family"))
+      ? renderDriveShortcut() : "";
+    app.innerHTML = `
+      <div class="tabs">
+        <button class="tab-btn ${tab==="live"?"active":""}" data-act="tab" data-tab="live">📍 기록</button>
+        <button class="tab-btn ${tab==="list"?"active":""}" data-act="tab" data-tab="list">📚 내 기록(${trips.length})</button>
+        ${currentUser?.role !== "personal" ? `<button class="tab-btn ${tab==="family"?"active":""}" data-act="tab" data-tab="family">👨‍👩‍👧‍👦 가족(${familyTrips.length})</button>` : ""}
+        ${isAdmin() ? `<button class="tab-btn ${tab==="admin"?"active":""}" data-act="tab" data-tab="admin">🔐 승인${pendingCnt ? `(${pendingCnt})` : ""}</button>` : ""}
+      </div>
+      ${driveShortcut}
+      ${albumSection}
+      ${tab === "live" ? renderLiveEditor() : (tab === "list" ? renderTripList() : (tab === "family" ? renderFamilyList() : renderAdminPanel()))}
+    `;
+  }
+
+  function setStatusBox(id, msg, isErr, isHost) {
+    if (isHost) { hostUploadMsg = isErr ? "" : (msg||""); hostUploadErr = isErr ? (msg||"") : ""; }
+    else { liveGuestUploadMsg = isErr ? "" : (msg||""); liveGuestUploadErr = isErr ? (msg||"") : ""; }
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!msg) { el.style.display = "none"; el.textContent = ""; return; }
+    el.style.display = "block";
+    el.style.color = isErr ? "#b91c1c" : "#1d4ed8";
+    el.style.background = isErr ? "#fef2f2" : "#eff6ff";
+    el.style.borderColor = isErr ? "#fecaca" : "#bfdbfe";
+    el.textContent = msg;
+  }
+
+  function stopGalleryAuto() {
+    galleryAuto = false;
+    clearTimeout(galleryTimer);
+    galleryTimer = null;
+  }
+  async function getGeminiApiKey() {
+    if (cachedGeminiKey) return cachedGeminiKey;
+    const uid = currentUser?.id || liveUid || "efe3ad1a-9779-4c2a-b442-0f4868116460";
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/sb_get_gemini_key`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_user_id: uid })
+    });
+    if (!res.ok) throw new Error("AI 키 조회 실패");
+    const key = await res.json();
+    if (!key || typeof key !== "string") throw new Error("AI 키 없음");
+    cachedGeminiKey = key;
+    return key;
+  }
+
+  async function extractExifGps(file) {
+    try {
+      const buf = await file.slice(0, 131072).arrayBuffer();
+      const v = new DataView(buf);
+      if (v.byteLength < 12 || v.getUint16(0, false) !== 0xFFD8) return null;
+      let off = 2;
+      while (off + 4 < v.byteLength) {
+        const marker = v.getUint16(off, false);
+        off += 2;
+        if (marker === 0xFFE1) {
+          if (v.getUint32(off + 2, false) !== 0x45786966) break;
+          const tiff = off + 8;
+          const le = v.getUint16(tiff, false) === 0x4949;
+          const u16 = p => v.getUint16(p, le);
+          const u32 = p => v.getUint32(p, le);
+          const rat = p => { const n = u32(p), d = u32(p + 4); return d ? n / d : 0; };
+          const ifd0 = tiff + u32(tiff + 4);
+          const cnt0 = u16(ifd0);
+          let gpsIfd = 0;
+          for (let i = 0; i < cnt0; i++) {
+            const ent = ifd0 + 2 + i * 12;
+            if (u16(ent) === 0x8825) { gpsIfd = tiff + u32(ent + 8); break; }
+          }
+          if (!gpsIfd) return null;
+          const gCnt = u16(gpsIfd);
+          let latRef = "N", lonRef = "E", lat = null, lon = null;
+          const readDms = p => rat(p) + rat(p + 8) / 60 + rat(p + 16) / 3600;
+          for (let i = 0; i < gCnt; i++) {
+            const ent = gpsIfd + 2 + i * 12;
+            const tag = u16(ent);
+            if (tag === 1) latRef = String.fromCharCode(v.getUint8(ent + 8));
+            else if (tag === 2) lat = readDms(tiff + u32(ent + 8));
+            else if (tag === 3) lonRef = String.fromCharCode(v.getUint8(ent + 8));
+            else if (tag === 4) lon = readDms(tiff + u32(ent + 8));
+          }
+          if (lat !== null && lon !== null && (lat !== 0 || lon !== 0)) {
+            return { lat: latRef === "S" ? -lat : lat, lon: lonRef === "W" ? -lon : lon };
+          }
+          return null;
+        }
+        if ((marker & 0xFF00) !== 0xFF00) break;
+        off += v.getUint16(off, false);
+      }
+    } catch(_) {}
+    return null;
+  }
+
+  async function reverseGeocode(lat, lon) {
+    try {
+      const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ko`);
+      if (!r.ok) return "";
+      const d = await r.json();
+      const parts = [d.countryName, d.principalSubdivision, d.city, d.locality].filter(Boolean);
+      return [...new Set(parts)].join(" ").trim();
+    } catch(_) { return ""; }
+  }
+
+  async function suggestFromSpotPhotos(sp, geoHint, isAuto) {
+    const photos = (sp?.photos || []).slice(0, 4);
+    if (!photos.length || aiBusy) return;
+    aiBusy = true;
+    setStatusBox("tr-host-upload-status", "✨ 사진과 지역을 보고 제목·내용 추천 생성 중...", false, true);
+    try {
+      const apiKey = await getGeminiApiKey();
+      const parts = [{
+        text: [
+          "당신은 사용자의 여행·일상 사진들을 보고 한국어로 자연스럽고 간결하게 기록 제목·장소·메모를 추천하는 비서입니다.",
+          "반드시 유효한 JSON만 출력하세요(마크다운 코드블록 금지).",
+          `현재 입력된 참고 정보: 카테고리=${liveDraft?.category || ""}, 날짜=${liveDraft?.startDate || ""}, 기존 여행제목=${liveDraft?.title || ""}, 기존 여행장소=${liveDraft?.place || ""}, 사진 GPS 지역힌트=${geoHint || sp?._geoHint || "없음"}`,
+          "규칙:",
+          "1. tripTitle과 spotTitle은 반드시 지역명과 장소/상황을 기본으로 지으세요(예: '태국 화삼롱 골프투어', '화삼롱 아침 라운딩 출발').",
+          "2. GPS 지역힌트나 사진 속 간판/풍경으로 지역·장소를 추론하세요. 확실하지 않은 상호는 지어내지 말고 보이는 분위기/상황 중심으로 자연스럽게 적으세요.",
+          "3. spotNote는 사진 속 상황·분위기를 1~2문장으로 담백하게 정리하세요.",
+          `JSON 형식: {"tripTitle":"","tripPlace":"","spotTitle":"","spotPlace":"","spotNote":""}`
+        ].join("\n")
+      }];
+      photos.forEach(p => {
+        if (typeof p === "string" && p.startsWith("data:")) {
+          const comma = p.indexOf(",");
+          const mime = p.slice(5, p.indexOf(";")) || "image/jpeg";
+          parts.push({ inline_data: { mime_type: mime, data: p.slice(comma + 1) } });
+        }
+      });
+      const models = ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
+      let parsed = null;
+      for (const m of models) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { temperature: 0.4, responseMimeType: "application/json" }
+            })
+          });
+          if (!res.ok) continue;
+          const j = await res.json();
+          const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const clean = txt.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+          parsed = JSON.parse(clean);
+          if (parsed && typeof parsed === "object") break;
+        } catch(_) {}
+      }
+      if (!parsed) throw new Error("추천 생성에 실패했어요.");
+      aiSuggestion = parsed;
+      let autoApplied = false;
+      if (liveDraft) {
+        if (!String(liveDraft.title || "").trim() && parsed.tripTitle) { liveDraft.title = parsed.tripTitle; autoApplied = true; }
+        if (!String(liveDraft.place || "").trim() && parsed.tripPlace) { liveDraft.place = parsed.tripPlace; autoApplied = true; }
+        const curTitle = String(sp.title || "").trim();
+        if ((!curTitle || curTitle === "첫 번째 장면" || /^장면\s*\d+$/.test(curTitle)) && parsed.spotTitle) {
+          sp.title = parsed.spotTitle; autoApplied = true;
+        }
+        if (!String(sp.place || "").trim() && parsed.spotPlace) { sp.place = parsed.spotPlace; autoApplied = true; }
+        if (!String(sp.note || "").trim() && parsed.spotNote) { sp.note = parsed.spotNote; autoApplied = true; }
+        if (autoApplied) { saveLiveDraft(); scheduleLivePush(); }
+      }
+      setStatusBox("tr-host-upload-status", "", false, true);
+      render();
+      toast(autoApplied ? "✨ 사진·지역에 맞춰 제목과 내용을 채웠어요!" : "✨ AI 추천이 준비됐어요!");
+    } catch(err) {
+      setStatusBox("tr-host-upload-status", err.message || "AI 추천 실패", true, true);
+    } finally {
+      aiBusy = false;
+    }
+  }
+
+  let galleryModalOpen = false;
+  window.addEventListener("popstate", () => {
+    if (galleryModalOpen) closeMediaModal(true);
+  });
+  function closeMediaModal(fromPop = false) {
+    stopGalleryAuto();
+    const wasOpen = galleryModalOpen;
+    galleryModalOpen = false;
+    const box = document.getElementById("modal-box");
+    if (box) box.innerHTML = "";
+    if (!fromPop && wasOpen && history.state?.trGallery) {
+      try { history.back(); } catch(_) {}
+    }
+  }
+  function collectGalleryItems() {
+    let srcTrip = null;
+    if (isLiveViewer) srcTrip = liveViewerTrip;
+    else if (tab === "list") srcTrip = trips.find(x => x.id === openedTripId);
+    else if (tab === "family") srcTrip = familyTrips.find(x => x.id === openedTripId);
+    else srcTrip = liveDraft;
+    const list = [];
+    (srcTrip?.spots || []).forEach((sp, si) => {
+      const lbl = `#${si+1} ${sp.title || ("장면 " + (si+1))}`;
+      (sp.photos || []).forEach(p => { if (p) list.push({ type: "photo", src: p, label: lbl }); });
+      (sp.videos || []).forEach(v => {
+        const u = typeof v === "string" ? v : (v?.url || "");
+        if (u) list.push({ type: "video", src: u, label: lbl });
+      });
+    });
+    return list;
+  }
+  function renderMediaModal() {
+    const box = document.getElementById("modal-box");
+    if (!box || !galleryItems.length) return;
+    clearTimeout(galleryTimer);
+    galleryIdx = ((galleryIdx % galleryItems.length) + galleryItems.length) % galleryItems.length;
+    const cur = galleryItems[galleryIdx];
+    const multi = galleryItems.length > 1;
+    const playSrc = (() => {
+      const gid0 = extractGDriveId(cur.src);
+      return gid0 ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(gid0)}&export=download&confirm=t` : cur.src;
+    })();
+    box.innerHTML = `
+      <div class="modal-bg" id="tr-modal-bg" style="flex-direction:column;gap:10px;padding:12px">
+        <div style="width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff">
+          <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${galleryIdx+1} / ${galleryItems.length} · ${esc(cur.label)}</div>
+          <div style="display:flex;gap:6px;flex-shrink:0">
+            <button class="btn small" data-act="gal-dl" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">⬇️ 저장</button>
+            ${multi ? `<button class="btn small" data-act="gal-auto" style="background:${galleryAuto?"#16a34a":"rgba(255,255,255,.16)"};color:#fff;border-color:rgba(255,255,255,.35)">${galleryAuto?"⏸ 연속 중":"▶ 연속보기"}</button>` : ""}
+            <button class="btn small" data-act="gal-close" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">✕ 닫기</button>
+          </div>
+        </div>
+        <div id="tr-modal-stage" style="position:relative;width:100%;max-width:760px;flex:1;display:flex;align-items:center;justify-content:center;min-height:0">
+          ${multi ? `<button class="btn" data-act="gal-prev" aria-label="이전" style="position:absolute;left:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">◀</button>` : ""}
+          ${cur.type === "photo"
+            ? `<img src="${esc(cur.src)}" style="max-width:100%;max-height:78dvh;object-fit:contain;border-radius:10px">`
+            : `<video id="tr-modal-vid" src="${esc(playSrc)}" controls autoplay playsinline preload="auto" style="max-width:100%;max-height:78dvh;border-radius:10px;background:#000"></video>`}
+          ${multi ? `<button class="btn" data-act="gal-next" aria-label="다음" style="position:absolute;right:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">▶</button>` : ""}
+        </div>
+      </div>`;
+    if (cur.type === "video") {
+      const vEl = document.getElementById("tr-modal-vid");
+      const st = document.getElementById("tr-modal-stage");
+      const gid = extractGDriveId(cur.src);
+      if (vEl) {
+        const tryAutoPlay = () => {
+          const p = vEl.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(() => {
+              vEl.muted = true;
+              const p2 = vEl.play();
+              if (p2 && typeof p2.catch === "function") p2.catch(() => {});
+              if (st && !st.querySelector(".tr-unmute-btn")) {
+                const ub = document.createElement("button");
+                ub.type = "button";
+                ub.className = "btn small tr-unmute-btn";
+                ub.textContent = "🔇 소리 켜기";
+                ub.style.cssText = "position:absolute;top:12px;right:12px;z-index:6;background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 12px;font-size:12px";
+                ub.onclick = () => { vEl.muted = false; vEl.play().catch(()=>{}); ub.remove(); };
+                st.appendChild(ub);
+              }
+            });
+          }
+        };
+        tryAutoPlay();
+        vEl.addEventListener("canplay", () => { if (vEl.paused) tryAutoPlay(); }, { once: true });
+        if (gid) {
+          let triedFallback = false;
+          vEl.onerror = () => {
+            if (!triedFallback && cur.src && vEl.src !== cur.src) {
+              triedFallback = true;
+              vEl.src = cur.src;
+              vEl.load();
+              tryAutoPlay();
+              return;
+            }
+            if (st) vEl.outerHTML = `<iframe src="https://drive.google.com/file/d/${esc(gid)}/preview?autoplay=1" allow="autoplay; fullscreen" style="width:100%;max-width:740px;height:68dvh;border:0;border-radius:10px;background:#000"></iframe>`;
+          };
+        }
+      }
+    }
+    const bg = document.getElementById("tr-modal-bg");
+    if (bg) {
+      let sx = 0, sy = 0;
+      bg.ontouchstart = (ev) => { if (ev.touches?.[0]) { sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; } };
+      bg.ontouchend = (ev) => {
+        if (!multi || !ev.changedTouches?.[0]) return;
+        const dx = ev.changedTouches[0].clientX - sx;
+        const dy = ev.changedTouches[0].clientY - sy;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+          galleryIdx += (dx < 0 ? 1 : -1);
+          renderMediaModal();
+        }
+      };
+    }
+    if (galleryAuto && multi) {
+      if (cur.type === "photo") {
+        galleryTimer = setTimeout(() => { if (galleryAuto) { galleryIdx++; renderMediaModal(); } }, 3000);
+      } else {
+        const vEl = document.getElementById("tr-modal-vid");
+        if (vEl) vEl.onended = () => { if (galleryAuto) { galleryIdx++; renderMediaModal(); } };
+      }
+    }
+  }
+  function openMediaGallery(src, type) {
+    galleryItems = collectGalleryItems();
+    if (!galleryItems.length) galleryItems = [{ type, src, label: "" }];
+    const idx = galleryItems.findIndex(x => x.src === src && x.type === type);
+    galleryIdx = idx >= 0 ? idx : 0;
+    galleryAuto = false;
+    if (!galleryModalOpen) {
+      try { history.pushState({ trGallery: true }, ""); } catch(_) {}
+      galleryModalOpen = true;
+    }
+    renderMediaModal();
+  }
+  async function copyOrShare(url, title) {
+    try { if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url); } catch(_) {}
+    if (navigator.share) {
+      try { await navigator.share({ title: title || "여행·추억 공유", url }); toast("공유 링크를 보냈어요!"); return; } catch(_) {}
+    }
+    toast("공유 링크를 복사했어요!");
+  }
+
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-act]");
+    if (!t) return;
+    const a = t.dataset.act;
+
+    if (a === "open-photo") {
+      openMediaGallery(t.dataset.src, "photo");
+      return;
+    }
+    if (a === "open-video") {
+      openMediaGallery(t.dataset.src, "video");
+      return;
+    }
+    if (a === "gal-prev") { galleryIdx--; renderMediaModal(); return; }
+    if (a === "gal-next") { galleryIdx++; renderMediaModal(); return; }
+    if (a === "gal-close") { closeMediaModal(); return; }
+    if (a === "gal-dl") {
+      const cur = galleryItems[galleryIdx];
+      if (!cur || !cur.src) return;
+      const ext = cur.type === "video" ? "mp4" : "jpg";
+      const fname = `travel_${cur.type}_${galleryIdx + 1}.${ext}`;
+      toast("파일을 저장하고 있어요...");
+      try {
+        const res = await fetch(cur.src);
+        if (!res.ok) throw new Error("fetch failed");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fname;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast("저장이 시작됐어요!");
+      } catch (_) {
+        window.open(cur.src, "_blank");
+      }
+      return;
+    }
+    if (a === "gal-auto") {
+      galleryAuto = !galleryAuto;
+      renderMediaModal();
+      toast(galleryAuto ? "연속보기를 시작해요! ▶" : "연속보기를 멈췄어요.");
+      return;
+    }
+    if (a === "login-mode") { loginMode = t.dataset.mode || "login"; render(); return; }
+    if (a === "do-logout") {
+      currentUser = null;
+      trips = [];
+      familyTrips = [];
+      try {
+        localStorage.removeItem("jjb_travel_user");
+        localStorage.setItem("jjb_travel_logged_out", "1");
+      } catch(_) {}
+      render();
+      return;
+    }
+    if (a === "do-signup") {
+      const u = String(document.getElementById("su-user")?.value || "").trim().toLowerCase();
+      const name = String(document.getElementById("su-name")?.value || "").trim();
+      const p1 = String(document.getElementById("su-pass")?.value || "");
+      const p2 = String(document.getElementById("su-pass2")?.value || "");
+      if (!/^[a-z0-9_]{3,20}$/.test(u)) { toast("아이디는 영문·숫자 3~20자로 입력하세요."); return; }
+      if (!name) { toast("이름을 입력하세요."); return; }
+      if (p1.length < 4) { toast("비밀번호는 4자 이상 입력하세요."); return; }
+      if (p1 !== p2) { toast("비밀번호가 서로 달라요."); return; }
+      await loadFamilyAccounts();
+      if (u === "jongbaejung" || familyAccounts.some(x => x.username === u)) {
+        toast("이미 사용 중인 아이디예요."); return;
+      }
+      const roleChoice = document.querySelector('input[name="su-role"]:checked')?.value === "personal" ? "personal" : "member";
+      const pwHash = await sha256(u + ":" + p1);
+      familyAccounts.push({ id: newId(roleChoice === "personal" ? "usr" : "fam"), username: u, name, pwHash, role: roleChoice, status: "pending", createdAt: Date.now() });
+      const ok = await saveFamilyAccounts();
+      if (!ok) { toast("가입 신청에 실패했어요."); return; }
+      loginMode = "login";
+      render();
+      toast("가입 신청 완료! 정종배 님 승인 후 로그인할 수 있어요.");
+      return;
+    }
+    if (a === "do-login") {
+      const u = String(document.getElementById("lg-user")?.value || "").trim().toLowerCase();
+      const p = document.getElementById("lg-pass")?.value || "";
+      if (!u || !p) { toast("아이디와 비밀번호를 입력하세요."); return; }
+      if (u === "jongbaejung") {
+        const res = await suRpc("sb_login", { p_username: u, p_password: p });
+        const data = await res.json();
+        if (!data?.ok || !data.user) { toast(data?.error || "로그인 실패"); return; }
+        currentUser = data.user;
+      } else {
+        await loadFamilyAccounts();
+        const acc = familyAccounts.find(x => x.username === u);
+        const h = await sha256(u + ":" + p);
+        if (!acc || acc.pwHash !== h) { toast("아이디 또는 비밀번호가 맞지 않아요."); return; }
+        if (acc.status === "pending") { toast("⏳ 정종배 님의 승인 대기 중입니다."); return; }
+        if (acc.status !== "approved") { toast("⛔ 사용이 제한된 계정입니다."); return; }
+        currentUser = { id: acc.id, username: acc.username, name: acc.name, role: acc.role };
+      }
+      try {
+        localStorage.removeItem("jjb_travel_logged_out");
+        localStorage.setItem("jjb_travel_user", JSON.stringify(currentUser));
+        if (currentUser.username === "jongbaejung") localStorage.setItem("jung-hub-user", JSON.stringify(currentUser));
+      } catch(_) {}
+      await Promise.all([loadTrips(), loadFamilyTrips()]);
+      render();
+      return;
+    }
+    if (a === "tab") {
+      tab = t.dataset.tab;
+      albumFormOpen = false;
+      if (tab === "family" || tab === "admin") {
+        await loadFamilyTrips();
+      } else if (tab === "list") {
+        await loadFamilyPhotoAlbums();
+      }
+      render(); return;
+    }
+    if (a === "album-toggle") {
+      albumOpen = !isAlbumOpen();
+      try { localStorage.setItem("jjb_travel_album_open", albumOpen ? "1" : "0"); } catch(_) {}
+      render(); return;
+    }
+    if (a === "album-form-open") { albumFormOpen = true; render(); return; }
+    if (a === "album-form-close") { albumFormOpen = false; render(); return; }
+    if (a === "album-save") {
+      if (!currentUser) { toast("로그인 후 사용할 수 있어요."); return; }
+      if (albumBusy) return;
+      const title = String(document.getElementById("al-title")?.value || "").trim();
+      const rawUrl = String(document.getElementById("al-url")?.value || "").trim();
+      const memo = String(document.getElementById("al-memo")?.value || "").trim();
+      if (!title) { toast("앨범 이름을 입력하세요."); return; }
+      if (!rawUrl) { toast("구글 포토 공유 링크를 입력하세요."); return; }
+      if (!/^https:\/\//i.test(rawUrl)) { toast("https:// 로 시작하는 주소만 넣을 수 있어요."); return; }
+      let host = "";
+      try {
+        const u = new URL(rawUrl);
+        if (u.protocol !== "https:") { toast("https:// 로 시작하는 주소만 넣을 수 있어요."); return; }
+        host = String(u.hostname || "").toLowerCase();
+      } catch(_) { toast("주소 형식이 올바르지 않아요. 링크를 다시 확인해 주세요."); return; }
+      const isGooglePhotos = host === "photos.app.goo.gl" || host === "photos.google.com" || /(^|\.)photos\.google\.com$/.test(host) || /(^|\.)photos\.app\.goo\.gl$/.test(host);
+      if (!isGooglePhotos) {
+        if (!confirm("구글 포토 공유 링크가 아닌 것 같아요.\n그래도 이 주소로 저장할까요?")) return;
+      }
+      const item = {
+        id: newId("alb"),
+        title: title.slice(0, 60),
+        url: rawUrl,
+        memo: memo.slice(0, 80),
+        addedBy: currentUser.id,
+        addedName: currentUser.name || currentUser.username || "",
+        createdAt: Date.now()
+      };
+      albumBusy = true;
+      familyPhotoAlbums = [item, ...(Array.isArray(familyPhotoAlbums) ? familyPhotoAlbums : [])];
+      albumOpen = true;
+      const ok = await saveFamilyPhotoAlbums();
+      albumBusy = false;
+      if (!ok) {
+        familyPhotoAlbums = familyPhotoAlbums.filter(x => x.id !== item.id);
+        render(); toast("저장에 실패했어요. 잠시 후 다시 시도해 주세요."); return;
+      }
+      albumFormOpen = false;
+      render();
+      toast(isGooglePhotos ? "공유 앨범을 추가했어요!" : "공유 앨범을 추가했어요. (구글 포토 링크가 아닌 주소예요)");
+      return;
+    }
+    if (a === "album-del") {
+      const al = (familyPhotoAlbums || []).find(x => x.id === t.dataset.id);
+      if (!al) return;
+      if (!canDeleteAlbum(al)) { toast("본인이 추가했거나 관리자만 삭제할 수 있어요."); return; }
+      if (!confirm(`'${al.title}' 공유 앨범 바로가기를 삭제할까요?`)) return;
+      const before = familyPhotoAlbums.slice();
+      familyPhotoAlbums = familyPhotoAlbums.filter(x => x.id !== al.id);
+      const ok = await saveFamilyPhotoAlbums();
+      if (!ok) { familyPhotoAlbums = before; render(); toast("삭제 저장에 실패했어요."); return; }
+      render(); toast("삭제했어요.");
+      return;
+    }
+    if ((a === "adm-approve" || a === "adm-approve-personal") && isAdmin()) {
+      const acc = familyAccounts.find(x => x.id === t.dataset.id);
+      if (acc) {
+        acc.status = "approved";
+        acc.role = (a === "adm-approve-personal") ? "personal" : "member";
+        await saveFamilyAccounts(); await loadFamilyTrips(); render();
+        toast(`${acc.name} 님을 ${acc.role === "personal" ? "👤 개인 계정" : "👨‍👩‍👧‍👦 가족 계정"}으로 승인했어요! ✅`);
+      }
+      return;
+    }
+    if (a === "adm-toggle-role" && isAdmin()) {
+      const acc = familyAccounts.find(x => x.id === t.dataset.id);
+      if (acc && acc.username !== "jongbaejung") {
+        acc.role = acc.role === "personal" ? "member" : "personal";
+        await saveFamilyAccounts(); await loadFamilyTrips(); render();
+        toast(`${acc.name} 님을 ${acc.role === "personal" ? "👤 개인 계정" : "👨‍👩‍👧‍👦 가족 계정"}으로 바꿨어요.`);
+      }
+      return;
+    }
+    if (a === "adm-reject" && isAdmin()) {
+      const acc = familyAccounts.find(x => x.id === t.dataset.id);
+      if (acc && acc.username !== "jongbaejung") { acc.status = "rejected"; await saveFamilyAccounts(); await loadFamilyTrips(); render(); toast(`${acc.name} 님을 거절/정지했어요.`); }
+      return;
+    }
+    if (a === "adm-del" && isAdmin()) {
+      if (!confirm("이 가족 계정을 목록에서 삭제할까요?")) return;
+      familyAccounts = familyAccounts.filter(x => x.id !== t.dataset.id || x.username === "jongbaejung");
+      await saveFamilyAccounts(); await loadFamilyTrips(); render(); toast("삭제했어요.");
+      return;
+    }
+    if (a === "share-family-trip") {
+      const uid = t.dataset.uid;
+      const found = familyTrips.find(x => x.id === t.dataset.id && x._ownerId === uid);
+      if (!found) return;
+      const sid = found.shareId || found.id;
+      const link = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(uid)}&live_id=${encodeURIComponent(sid)}`;
+      copyOrShare(link, found.title || "여행·추억 기록");
+      uploadJson(`travel-live/${uid}/${sid}.json`, { ...found, _saved: true });
+      return;
+    }
+    if (a === "toggle-saved-target") {
+      const tid = t.dataset.id;
+      const uid = t.dataset.uid;
+      const item = trips.find(x => x.id === tid);
+      if (!item) return;
+      item.shareFamily = true;
+      if (uid === "all") {
+        item.sharedWith = ["all"];
+      } else {
+        let sw = Array.isArray(item.sharedWith) ? item.sharedWith.filter(x => x !== "all") : [];
+        if (sw.includes(uid)) sw = sw.filter(x => x !== uid);
+        else sw.push(uid);
+        item.sharedWith = sw.length ? sw : ["all"];
+      }
+      await saveTrips();
+      await loadFamilyTrips();
+      render();
+      return;
+    }
+    if (a === "toggle-share-target" && liveDraft) {
+      const uid = t.dataset.uid;
+      if (uid === "all") {
+        liveDraft.sharedWith = ["all"];
+      } else {
+        let sw = Array.isArray(liveDraft.sharedWith) ? liveDraft.sharedWith.filter(x => x !== "all") : [];
+        if (sw.includes(uid)) sw = sw.filter(x => x !== uid);
+        else sw.push(uid);
+        liveDraft.sharedWith = sw.length ? sw : ["all"];
+      }
+      saveLiveDraft(); scheduleLivePush(); render();
+      return;
+    }
+    if (a === "start-live") { liveDraft = defaultDraft(); saveLiveDraft(); scheduleLivePush(); render(); return; }
+    if (a === "start-live-score") {
+      liveDraft = defaultDraft();
+      liveDraft.category = "⛳ 스코어 라이브";
+      liveDraft.syncMedia = true;
+      if (liveDraft.spots && liveDraft.spots[0]) {
+        liveDraft.spots[0].title = "1번 홀";
+        liveDraft.spots[0]._hole = 0;
+      }
+      saveLiveDraft(); scheduleLivePush(); render();
+      toast("⛳ 스코어 라이브 기록을 열었어요. 제목·장소를 채운 뒤 '스코어 라이브 입력 열기'를 누르세요.");
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch(_) {}
+      return;
+    }
+    if (a === "score-pick-open") {
+      if (!liveDraft) { toast("먼저 여행·상황 기록을 시작해 주세요."); return; }
+      scorePickOpen = true;
+      render();
+      if (!scorePickRounds.length && !scorePickBusy) await loadScorebookRounds();
+      return;
+    }
+    if (a === "score-pick-close") { scorePickOpen = false; render(); return; }
+    if (a === "score-pick-refresh") { await loadScorebookRounds(); return; }
+    if (a === "score-pick-import") {
+      const src = t.dataset.src || "saved";
+      if (src === "live") {
+        const live = readScorebookLive();
+        if (!live) { toast("진행 중인 라이브 라운드가 없어요."); return; }
+        await importScorebookRound(live, true);
+        return;
+      }
+      const rid = t.dataset.id || "";
+      const r = scorePickRounds.find(x => x.id === rid);
+      if (!r) { toast("라운드를 찾지 못했어요. 새로고침해 주세요."); return; }
+      await importScorebookRound(r, false);
+      return;
+    }
+    if (a === "open-score-live") {
+      if (!liveDraft) return;
+      saveLiveDraft();
+      try { await pushLiveNow(); } catch(_) {}
+      const q = new URLSearchParams({ tab: "live", from: "travel", v: "1215travel_live4" });
+      const place = String(liveDraft.place || "").trim();
+      const comp = String(liveDraft.companions || "").trim();
+      const startDate = String(liveDraft.startDate || "").trim();
+      if (place) q.set("place", place.slice(0, 40));
+      if (comp) q.set("comp", comp.slice(0, 90));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(startDate)) q.set("date", startDate);
+      location.href = "scorebook.html?" + q.toString();
+      return;
+    }
+    if (a === "cancel-live") {
+      if (!confirm("작성 중인 라이브 기록을 취소할까요?")) return;
+      liveDraft = null; saveLiveDraft(); render(); toast("취소했어요."); return;
+    }
+    if (a === "set-cat" && liveDraft) { liveDraft.category = t.dataset.cat; saveLiveDraft(); scheduleLivePush(); render(); return; }
+    if (a === "open-burst-cam") { openBurstCamera(t.dataset.mode || "host", t.dataset.media || "photo"); return; }
+    if (a === "spot-prev" && liveDraft) { liveDraft.spotIdx = Math.max(0, (liveDraft.spotIdx||0) - 1); saveLiveDraft(); render(); return; }
+    if (a === "spot-jump" && liveDraft) { liveDraft.spotIdx = Math.max(0, Math.min((liveDraft.spots?.length||1)-1, Number(t.dataset.idx)||0)); saveLiveDraft(); render(); return; }
+    if (a === "spot-next" && liveDraft) { liveDraft.spotIdx = Math.min((liveDraft.spots?.length||1)-1, (liveDraft.spotIdx||0) + 1); saveLiveDraft(); render(); return; }
+    if (a === "spot-add" && liveDraft) {
+      liveDraft.spots.push({ id: newId("sp"), title: `장면 ${liveDraft.spots.length + 1}`, time: nowTimeStr(), place: "", note: "", photos: [], videos: [] });
+      liveDraft.spotIdx = liveDraft.spots.length - 1;
+      saveLiveDraft(); scheduleLivePush(); render(); return;
+    }
+    if (a === "spot-del" && liveDraft && liveDraft.spots.length > 1) {
+      if (!confirm("현재 장면을 삭제할까요?")) return;
+      liveDraft.spots.splice(liveDraft.spotIdx || 0, 1);
+      liveDraft.spotIdx = Math.max(0, (liveDraft.spotIdx||0) - 1);
+      saveLiveDraft(); scheduleLivePush(); render(); return;
+    }
+    if (a === "ai-suggest" && liveDraft) {
+      const sp = liveDraft.spots?.[liveDraft.spotIdx || 0];
+      if (sp) suggestFromSpotPhotos(sp, sp._geoHint || "", false);
+      return;
+    }
+    if (a === "ai-dismiss") { aiSuggestion = null; render(); return; }
+    if (a === "ai-apply-all" && liveDraft && aiSuggestion) {
+      const sp = liveDraft.spots?.[liveDraft.spotIdx || 0];
+      if (aiSuggestion.tripTitle) liveDraft.title = aiSuggestion.tripTitle;
+      if (aiSuggestion.tripPlace) liveDraft.place = aiSuggestion.tripPlace;
+      if (sp) {
+        if (aiSuggestion.spotTitle) sp.title = aiSuggestion.spotTitle;
+        if (aiSuggestion.spotPlace) sp.place = aiSuggestion.spotPlace;
+        if (aiSuggestion.spotNote) sp.note = aiSuggestion.spotNote;
+      }
+      saveLiveDraft(); scheduleLivePush(); aiSuggestion = null; render(); toast("전체 추천을 적용했어요!"); return;
+    }
+    if (a === "ai-apply-spot" && liveDraft && aiSuggestion) {
+      const sp = liveDraft.spots?.[liveDraft.spotIdx || 0];
+      if (sp) {
+        if (aiSuggestion.spotTitle) sp.title = aiSuggestion.spotTitle;
+        if (aiSuggestion.spotPlace) sp.place = aiSuggestion.spotPlace;
+        if (aiSuggestion.spotNote) sp.note = aiSuggestion.spotNote;
+      }
+      saveLiveDraft(); scheduleLivePush(); aiSuggestion = null; render(); toast("장면 추천을 적용했어요!"); return;
+    }
+    if (a === "host-del-photo" && liveDraft) {
+      if (!confirm("이 사진을 삭제할까요?")) return;
+      const sp = liveDraft.spots[Number(t.dataset.s)];
+      sp?.photos?.splice(Number(t.dataset.i), 1);
+      saveLiveDraft(); scheduleLivePush(); render(); return;
+    }
+    if (a === "host-del-video" && liveDraft) {
+      if (!confirm("이 동영상을 삭제할까요?")) return;
+      const sp = liveDraft.spots[Number(t.dataset.s)];
+      const [rem] = sp?.videos?.splice(Number(t.dataset.i), 1) || [];
+      if (rem?.path) deleteCloudFile(rem.path);
+      saveLiveDraft(); scheduleLivePush(); render(); return;
+    }
+    if (a === "share-live" && liveDraft && currentUser) {
+      const sid = liveDraft.shareId || liveDraft.id;
+      const link = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`;
+      copyOrShare(link, liveDraft.title || "실시간 여행 기록");
+      pushLiveNow();
+      return;
+    }
+    if (a === "save-live" && liveDraft && currentUser) {
+      toast("동반자 사진·동영상 합치고 저장 중...");
+      const sid = liveDraft.shareId || liveDraft.id;
+      const gm = await fetchJson(`travel-live/${currentUser.id}/${sid}_guest_media.json`);
+      const finalTrip = JSON.parse(JSON.stringify(liveDraft));
+      delete finalTrip.active;
+      delete finalTrip.spotIdx;
+      finalTrip._saved = true;
+      finalTrip.savedAt = Date.now();
+      if (gm) mergeGuestIntoTrip(finalTrip, gm);
+      const idx = trips.findIndex(x => x.id === finalTrip.id);
+      if (idx >= 0) trips[idx] = finalTrip; else trips.unshift(finalTrip);
+      const ok = await saveTrips();
+      if (!ok) { toast("저장에 실패했어요. 다시 시도해 주세요."); return; }
+      await uploadJson(`travel-live/${currentUser.id}/${sid}.json`, finalTrip);
+      liveDraft = null; saveLiveDraft();
+      openedTripId = finalTrip.id;
+      tab = "list";
+      render();
+      toast("기록이 저장됐어요! 🎉");
+      return;
+    }
+    if (a === "toggle-trip") {
+      openedTripId = openedTripId === t.dataset.id ? "" : t.dataset.id;
+      render(); return;
+    }
+    if (a === "edit-saved") {
+      const found = trips.find(x => x.id === t.dataset.id);
+      if (!found) return;
+      liveDraft = { ...JSON.parse(JSON.stringify(found)), active: true, spotIdx: 0 };
+      if (!liveDraft.shareId) liveDraft.shareId = liveDraft.id;
+      saveLiveDraft(); scheduleLivePush();
+      tab = "live"; render(); return;
+    }
+    if (a === "del-saved") {
+      if (!confirm("이 여행 기록을 삭제할까요?")) return;
+      trips = trips.filter(x => x.id !== t.dataset.id);
+      await saveTrips();
+      render(); toast("삭제했어요."); return;
+    }
+    if (a === "share-saved" && currentUser) {
+      const found = trips.find(x => x.id === t.dataset.id);
+      if (!found) return;
+      const sid = found.shareId || found.id;
+      const payload = { ...found, _saved: true };
+      const link = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`;
+      copyOrShare(link, found.title || "여행 기록");
+      uploadJson(`travel-live/${currentUser.id}/${sid}.json`, payload);
+      return;
+    }
+    if (a === "lv-refresh") { loadLiveViewer(true); return; }
+    if (a === "lv-unlock") {
+      const pin = String(document.getElementById("lv-pin-inp")?.value || "").trim();
+      const targetPin = String(liveViewerTrip?.livePin || "").trim();
+      if (pin && pin === targetPin) {
+        try { localStorage.setItem("jjb_travel_unlock_" + liveId, pin); } catch(_) {}
+        liveViewerUnlocked = true;
+        render(); toast("인증 완료! 이제 사진·동영상을 올릴 수 있어요.");
+      } else {
+        toast("비밀번호가 맞지 않아요.");
+      }
+      return;
+    }
+    if (a === "lv-spot-prev") { liveViewerSpotIdx = Math.max(0, liveViewerSpotIdx - 1); render(); return; }
+    if (a === "lv-spot-next") { liveViewerSpotIdx = Math.min((liveViewerTrip?.spots?.length||1)-1, liveViewerSpotIdx + 1); render(); return; }
+    if (a === "lv-toggle-add-spot" && isLiveViewer && liveViewerUnlocked) {
+      liveViewerAddOpen = !liveViewerAddOpen; render(); return;
+    }
+    if (a === "lv-add-spot-submit" && isLiveViewer && liveViewerUnlocked) {
+      const title = String(document.getElementById("lv-new-sp-title")?.value || "").trim() || `동반자 장면 ${(liveViewerTrip?.spots?.length||0) + 1}`;
+      const place = String(document.getElementById("lv-new-sp-place")?.value || "").trim();
+      const note = String(document.getElementById("lv-new-sp-note")?.value || "").trim();
+      const newSp = { id: newId("gsp"), title, time: nowTimeStr(), place, note, photos: [], videos: [], _byGuest: true };
+      if (!Array.isArray(liveGuestMedia.addedSpots)) liveGuestMedia.addedSpots = [];
+      liveGuestMedia.addedSpots.push(newSp);
+      liveGuestUploading = true;
+      try {
+        const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+        if (!ok) { toast("장면 추가에 실패했어요."); return; }
+        mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
+        liveViewerSpotIdx = (liveViewerTrip?.spots?.length || 1) - 1;
+        liveViewerAddOpen = false;
+        render();
+        toast(`'${title}' 장면을 추가했어요! 📍`);
+      } finally {
+        liveGuestUploading = false;
+      }
+      return;
+    }
+    if (a === "guest-del-photo" && isLiveViewer && liveViewerUnlocked) {
+      if (!confirm("이 사진을 삭제할까요?")) return;
+      const s = Number(t.dataset.s), i = Number(t.dataset.i);
+      const pid = liveViewerTrip?.spots?.[s]?.photos?.[i];
+      if (pid && liveGuestMedia.spots?.[s]?.photos) {
+        liveGuestMedia.spots[s].photos = liveGuestMedia.spots[s].photos.filter(x => x !== pid);
+        await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+      }
+      liveViewerTrip?.spots?.[s]?.photos?.splice(i, 1);
+      render(); toast("사진을 삭제했어요."); return;
+    }
+    if (a === "guest-del-video" && isLiveViewer && liveViewerUnlocked) {
+      if (!confirm("이 동영상을 삭제할까요?")) return;
+      const s = Number(t.dataset.s), i = Number(t.dataset.i);
+      const v = liveViewerTrip?.spots?.[s]?.videos?.[i];
+      const vurl = typeof v === "string" ? v : v?.url;
+      if (vurl && liveGuestMedia.spots?.[s]?.videos) {
+        liveGuestMedia.spots[s].videos = liveGuestMedia.spots[s].videos.filter(x => (typeof x === "string" ? x : x?.url) !== vurl);
+        await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+      }
+      if (v?.path) deleteCloudFile(v.path);
+      liveViewerTrip?.spots?.[s]?.videos?.splice(i, 1);
+      render(); toast("동영상을 삭제했어요."); return;
+    }
+  });
+
+  document.addEventListener("input", (e) => {
+    if (!liveDraft) return;
+    const sp = liveDraft.spots?.[liveDraft.spotIdx || 0];
+    const id = e.target.id;
+    if (id === "tr-title") liveDraft.title = e.target.value;
+    else if (id === "tr-start") liveDraft.startDate = e.target.value;
+    else if (id === "tr-end") liveDraft.endDate = e.target.value;
+    else if (id === "tr-place") liveDraft.place = e.target.value;
+    else if (id === "tr-comp") liveDraft.companions = e.target.value;
+    else if (id === "tr-pin") liveDraft.livePin = e.target.value;
+    else if (id === "tr-memo") liveDraft.memo = e.target.value;
+    else if (sp && id === "sp-title") sp.title = e.target.value;
+    else if (sp && id === "sp-time") sp.time = e.target.value;
+    else if (sp && id === "sp-place") sp.place = e.target.value;
+    else if (sp && id === "sp-note") sp.note = e.target.value;
+    else return;
+    saveLiveDraft();
+    scheduleLivePush();
+  });
+
+  document.addEventListener("change", async (e) => {
+    const id = e.target.id;
+    if (e.target.dataset?.act === "toggle-saved-share") {
+      const tid = e.target.dataset.id;
+      const item = trips.find(x => x.id === tid);
+      if (!item) return;
+      item.shareFamily = !!e.target.checked;
+      if (item.shareFamily && (!Array.isArray(item.sharedWith) || !item.sharedWith.length)) {
+        item.sharedWith = ["all"];
+      }
+      await saveTrips();
+      await loadFamilyTrips();
+      render();
+      toast(item.shareFamily ? "가족과 공유하도록 설정했어요." : "나만 보기로 바꿨어요.");
+      return;
+    }
+    if (id === "tr-spot-sel" && liveDraft) { liveDraft.spotIdx = Number(e.target.value) || 0; saveLiveDraft(); render(); return; }
+    if (id === "tr-share-family" && liveDraft) { liveDraft.shareFamily = !!e.target.checked; saveLiveDraft(); scheduleLivePush(); render(); return; }
+    if (id === "tr-sync-media" && liveDraft) { liveDraft.syncMedia = !!e.target.checked; saveLiveDraft(); scheduleLivePush(); render(); toast(e.target.checked ? "스코어북 라이브 사진·동영상을 이 기록에도 함께 저장해요." : "자동 동시 저장을 껐어요."); return; }
+    if (id === "lv-spot-sel") { liveViewerSpotIdx = Number(e.target.value) || 0; return; }
+
+    if ((id === "tr-host-cam" || id === "tr-host-file" || id === "tr-host-all-file" || id === "tr-host-vid-cam" || id === "tr-host-vid-file") && e.target.files?.length && liveDraft) {
+      const isCamShot = id === "tr-host-cam";
+      const isVidCam = id === "tr-host-vid-cam";
+      const fs = [...e.target.files];
+      e.target.value = "";
+      const sIdxNow = liveDraft.spotIdx || 0;
+      if (isCamShot) reopenNativeCameraOrPrompt("tr-host-cam", `장면 #${sIdxNow + 1} 다음 사진 찍기`);
+      const sp = liveDraft.spots[sIdxNow];
+      const isVid = f => isVidCam || f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
+      const imgFiles = fs.filter(f => !isVid(f));
+      const vidFiles = fs.filter(f => isVid(f));
+      setStatusBox("tr-host-upload-status", `⏳ ${imgFiles.length && vidFiles.length ? "사진·동영상" : (vidFiles.length ? "동영상" : "사진")} 올리는 중...`, false, true);
+      (async () => {
+        try {
+          sp.photos = sp.photos || [];
+          sp.videos = sp.videos || [];
+          let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0;
+          let geoHint = sp._geoHint || "";
+          const pStore = travelPhotoStore(sp, sp.photos);
+          const vSigs = travelVideoSigs(sp);
+          const seenSigs = new Set();
+          for (let idx = 0; idx < imgFiles.length; idx++) {
+            const f = imgFiles[idx];
+            const sig = isCamShot ? "" : fileSigKey(f);
+            if (sig && (seenSigs.has("p:" + sig) || pStore.sigs.includes(sig))) { dupP++; continue; }
+            try {
+              setStatusBox("tr-host-upload-status", `⏳ 사진 올리는 중... (${idx + 1}/${imgFiles.length}장)`, false, true);
+              if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "jpg"));
+              if (!geoHint) {
+                const gps = await extractExifGps(f);
+                if (gps) { geoHint = await reverseGeocode(gps.lat, gps.lon); if (geoHint) sp._geoHint = geoHint; }
+              }
+              const d = await fileToDataUrl(f, 2560, 0.92);
+              const dh = dataUrlSigHash(d);
+              if (dh && pStore.hashes.includes(dh)) { dupP++; continue; }
+              if (d) {
+                sp.photos.push(await uploadPhotoToCloud(d, liveDraft.id));
+                if (sig) { pStore.sigs.push(sig); seenSigs.add("p:" + sig); }
+                if (dh) pStore.hashes.push(dh);
+                addedP++;
+              }
+            } catch(_) { failed++; }
+            if ((idx + 1) % 10 === 0 && idx + 1 < imgFiles.length) { saveLiveDraft(); scheduleLivePush(); }
+          }
+          for (let vIdx = 0; vIdx < vidFiles.length; vIdx++) {
+            const f = vidFiles[vIdx];
+            const sig = fileSigKey(f);
+            if ((sig && (seenSigs.has("v:" + sig) || vSigs.includes(sig))) || existingVideoDup(sp.videos, f)) { dupV++; continue; }
+            try {
+              if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "mp4"));
+              const mb = (f.size / (1024 * 1024)).toFixed(1);
+              setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편)`, false, true);
+              const up = await uploadVideoToCloud(f, liveDraft.id, pct => {
+                setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, true);
+              });
+              if (up) { sp.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++; }
+            } catch(_) { failed++; }
+    if ((id === "tr-guest-cam" || id === "tr-guest-file" || id === "tr-guest-all-file" || id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
+      const isCamShot = id === "tr-guest-cam";
+      const isVidCam = id === "tr-guest-vid-cam";
+      const fs = [...e.target.files];
+      e.target.value = "";
+      const s = liveViewerSpotIdx || 0;
+      if (isCamShot) reopenNativeCameraOrPrompt("tr-guest-cam", `장면 #${s + 1} 다음 사진 찍기`);
+      const isVid = f => isVidCam || f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
+      const imgFiles = fs.filter(f => !isVid(f));
+      const vidFiles = fs.filter(f => isVid(f));
+      liveGuestUploading = true;
+      setStatusBox("lv-guest-upload-status", `⏳ #${s+1} ${imgFiles.length && vidFiles.length ? "사진·동영상" : (vidFiles.length ? "동영상" : "사진")} 올리는 중...`, false, false);
+      (async () => {
+        try {
+          if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
+          const spot = liveGuestMedia.spots[s];
+          let addedP = 0, addedV = 0, failed = 0, dupP = 0, dupV = 0;
+          const pStore = travelPhotoStore(spot, spot.photos);
+          const vSigs = travelVideoSigs(spot);
+          const seenSigs = new Set();
+          for (let idx = 0; idx < imgFiles.length; idx++) {
+            const f = imgFiles[idx];
+            const sig = isCamShot ? "" : fileSigKey(f);
+            if (sig && (seenSigs.has("p:" + sig) || pStore.sigs.includes(sig))) { dupP++; continue; }
+            try {
+              setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 사진 올리는 중... (${idx + 1}/${imgFiles.length}장)`, false, false);
+              if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "jpg"));
+              const d = await fileToDataUrl(f, 2560, 0.92);
+              const dh = dataUrlSigHash(d);
+              if (dh && pStore.hashes.includes(dh)) { dupP++; continue; }
+              if (d) {
+                spot.photos.push(await uploadPhotoToCloud(d, liveId));
+                if (sig) { pStore.sigs.push(sig); seenSigs.add("p:" + sig); }
+                if (dh) pStore.hashes.push(dh);
+                addedP++;
+              }
+            } catch(_) { failed++; }
+          }
+          for (let vIdx = 0; vIdx < vidFiles.length; vIdx++) {
+            const f = vidFiles[vIdx];
+            const sig = fileSigKey(f);
+            if ((sig && (seenSigs.has("v:" + sig) || vSigs.includes(sig))) || existingVideoDup(spot.videos, f)) { dupV++; continue; }
+            try {
+              if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "mp4"));
+              const mb = (f.size / (1024 * 1024)).toFixed(1);
+              setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편)`, false, false);
+              const up = await uploadVideoToCloud(f, liveId, pct => {
+                setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, false);
+              });
+              if (up) { spot.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++; }
+            } catch(_) { failed++; }
+          }
+          const dupTotal = dupP + dupV;
+          if (addedP || addedV) {
+            setStatusBox("lv-guest-upload-status", `⏳ 저장 마무리 중...`, false, false);
+            const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+            if (!ok) throw new Error("저장에 실패했어요.");
+            mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
+            setStatusBox("lv-guest-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : (dupTotal ? `중복 ${dupTotal}개는 빼고 올렸어요.` : ""), false, false);
+            render();
+            toast(`${dedupeSummaryText(addedP, addedV, dupTotal, failed)}`);
+          } else if (dupTotal || failed) {
+            setStatusBox("lv-guest-upload-status", dupTotal ? `이미 올라간 파일이에요 (중복 ${dupTotal}개 제외)` : `⚠️ ${failed}개 파일은 올리지 못했어요.`, false, false);
+            toast(`${dedupeSummaryText(0, 0, dupTotal, failed)}`);
+          }
+        } catch(err) {
+          setStatusBox("lv-guest-upload-status", err.message || "미디어 업로드 실패", true, false);
+        } finally {
+          liveGuestUploading = false;
+        }
+      })();
+      return;
+    }
+            setStatusBox("lv-guest-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : "", false, false);
+            render();
+            if (addedP && addedV) toast(`사진 ${addedP}장 · 동영상 ${addedV}편을 올렸어요!`);
+            else if (addedP) toast(`사진 ${addedP}장을 올렸어요! 📷`);
+            else if (addedV) toast(`동영상 ${addedV}편을 올렸어요! 🎬`);
+          }
+        } catch(err) {
+          setStatusBox("lv-guest-upload-status", err.message || "미디어 업로드 실패", true, false);
+        } finally {
+          liveGuestUploading = false;
+        }
+      })();
+      return;
+    }
+  });
+
+  /* ===== 연속 사진·동영상 자동 촬영 (확인 없이 즉시 업로드) ===== */
+  const burstCam = {
+    open: false, mode: "host", media: "photo", facing: "environment", stream: null,
+    queue: [], processing: false, uploaded: 0, vidUploaded: 0, spotIdx: 0,
+    recorder: null, recChunks: [], recording: false, recStart: 0, recTimer: null, vidPct: 0
+  };
+
+  function updateBurstStatusUI() {
+    const badge = document.getElementById("burst-status-badge");
+    if (!badge) return;
+    if (burstCam.recording) {
+      const sec = Math.max(0, Math.floor((Date.now() - burstCam.recStart) / 1000));
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(sec % 60).padStart(2, "0");
+      badge.style.background = "rgba(220,38,38,0.92)";
+      badge.textContent = `🔴 녹화 중 ${mm}:${ss} · 중지하면 바로 올라가요`;
+      return;
+    }
+    const pending = burstCam.queue.length + (burstCam.processing ? 1 : 0);
+    if (pending > 0) {
+      badge.style.background = "rgba(37,99,235,0.9)";
+      const pctTxt = burstCam.vidPct > 0 ? ` ${burstCam.vidPct}%` : "";
+      badge.textContent = `⏳ 올리는 중 ${pending}건${pctTxt} · 사진 ${burstCam.uploaded} / 영상 ${burstCam.vidUploaded}`;
+    } else if (burstCam.uploaded > 0 || burstCam.vidUploaded > 0) {
+      badge.style.background = "rgba(22,163,74,0.92)";
+      badge.textContent = `✅ 자동 저장 완료 (사진 ${burstCam.uploaded}장 · 영상 ${burstCam.vidUploaded}편)`;
+    } else {
+      badge.style.background = "rgba(0,0,0,0.62)";
+      badge.textContent = burstCam.media === "video"
+        ? "녹화 후 중지하면 확인 없이 바로 올라가요"
+        : "셔터를 누르면 확인 없이 바로 올라가요";
+    }
+  }
+
+  async function processBurstQueue() {
+    if (burstCam.processing) return;
+    burstCam.processing = true;
+    updateBurstStatusUI();
+    try {
+      while (burstCam.queue.length > 0) {
+        const item = burstCam.queue.shift();
+        burstCam.vidPct = 0;
+        updateBurstStatusUI();
+        const s = item.spotIdx;
+        if (item.kind === "video") {
+          const f = item.file;
+          if (item.mode === "guest") {
+            if (!isLiveViewer || !liveViewerUnlocked) continue;
+            if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
+            const up = await uploadVideoToCloud(f, liveId, pct => { burstCam.vidPct = pct; updateBurstStatusUI(); });
+            if (up) {
+              liveGuestMedia.spots[s].videos.push(up);
+              const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+              if (ok) {
+                mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
+                burstCam.vidUploaded++;
+                render();
+              }
+            }
+          } else {
+            if (!liveDraft) continue;
+            const sp = liveDraft.spots[s];
+            if (!sp) continue;
+            sp.videos = sp.videos || [];
+            const up = await uploadVideoToCloud(f, liveDraft.id, pct => { burstCam.vidPct = pct; updateBurstStatusUI(); });
+            if (up) {
+              sp.videos.push(up);
+              saveLiveDraft(); scheduleLivePush();
+              burstCam.vidUploaded++;
+              render();
+            }
+          }
+        } else {
+          if (item.mode === "guest") {
+            if (!isLiveViewer || !liveViewerUnlocked) continue;
+            if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
+            liveGuestMedia.spots[s].photos.push(await uploadPhotoToCloud(item.dataUrl, liveId));
+            const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+            if (ok) {
+              mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
+              burstCam.uploaded++;
+              render();
+            }
+          } else {
+            if (!liveDraft) continue;
+            const sp = liveDraft.spots[s];
+            if (!sp) continue;
+            sp.photos = sp.photos || [];
+            sp.photos.push(await uploadPhotoToCloud(item.dataUrl, liveDraft.id));
+            saveLiveDraft(); scheduleLivePush();
+            burstCam.uploaded++;
+            render();
+          }
+        }
+        burstCam.vidPct = 0;
+        updateBurstStatusUI();
+      }
+    } catch (err) {
+      console.warn("Travel burst upload err:", err);
+      toast(err?.message || "자동 저장 중 오류가 났어요");
+    } finally {
+      burstCam.processing = false;
+      burstCam.vidPct = 0;
+      updateBurstStatusUI();
+      if (!burstCam.open && (burstCam.uploaded > 0 || burstCam.vidUploaded > 0)) {
+        toast(`자동 저장 완료! (사진 ${burstCam.uploaded}장 · 영상 ${burstCam.vidUploaded}편)`);
+      }
+    }
+  }
+
+  function isPhoneAutoSaveEnabled() {
+    try { return localStorage.getItem("hub_auto_save_phone") !== "0"; } catch { return true; }
+  }
+  function makeMediaFilename(prefix, ext) {
+    const d = new Date();
+    const p = n => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}_${String(d.getMilliseconds()).padStart(3,"0")}`;
+    const cleanExt = String(ext || "jpg").replace(/[^a-zA-Z0-9]/g, "").toLowerCase() || "jpg";
+    return `${prefix}_${stamp}.${cleanExt}`;
+  }
+  function saveCapturedToPhone(source, filename) {
+    if (!isPhoneAutoSaveEnabled() || !source) return;
+    try {
+      let blob;
+      if (typeof source === "string" && source.startsWith("data:")) {
+        const parts = source.split(",");
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        const bin = atob(parts[1] || "");
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        blob = new Blob([arr], { type: mime });
+      } else if (source instanceof Blob) {
+        blob = source;
+      } else {
+        return;
+      }
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = filename || makeMediaFilename("travel", "jpg");
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch {} }, 60000);
+    } catch (e) {
+      console.warn("Phone auto-save err:", e);
+    }
+  }
+
+  async function snapBurstPhoto() {
+    if (burstCam.media !== "photo") return;
+    const video = document.getElementById("burst-video");
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    const flash = document.getElementById("burst-flash");
+    if (flash) { flash.style.opacity = "0.75"; setTimeout(() => { if (flash) flash.style.opacity = "0"; }, 90); }
+    updateBurstStatusUI();
+
+    let dataUrl = "";
+    let saveSource = null;
+    if (burstCam.imageCapture && typeof burstCam.imageCapture.takePhoto === "function") {
+      try {
+        const blob = await (burstCam.photoOpts
+          ? burstCam.imageCapture.takePhoto(burstCam.photoOpts)
+          : burstCam.imageCapture.takePhoto());
+        if (blob && blob.size > 0) {
+          saveSource = blob;
+          dataUrl = await new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => resolve(String(r.result || ""));
+            r.onerror = reject;
+            r.readAsDataURL(blob);
+          });
+        }
+      } catch {}
+    }
+    if (!dataUrl) {
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const canvas = document.createElement("canvas");
+      canvas.width = vw; canvas.height = vh;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, vw, vh);
+      dataUrl = canvas.toDataURL("image/jpeg", 0.96);
+      saveSource = dataUrl;
+    }
+
+    saveCapturedToPhone(saveSource || dataUrl, makeMediaFilename(`travel_s${burstCam.spotIdx + 1}`, "jpg"));
+    const thumbs = document.getElementById("burst-thumbs");
+    if (thumbs) {
+      const img = document.createElement("img");
+      img.src = dataUrl;
+      img.style.cssText = "width:48px;height:48px;border-radius:6px;object-fit:cover;border:1.5px solid #4ade80;flex-shrink:0";
+      thumbs.insertBefore(img, thumbs.firstChild);
+    }
+    burstCam.queue.push({ kind: "photo", mode: burstCam.mode, spotIdx: burstCam.spotIdx, dataUrl });
+    processBurstQueue();
+  }
+
+  function updateBurstShutterBtn() {
+    const snapBtn = document.getElementById("burst-snap");
+    const mp = document.getElementById("burst-mode-photo");
+    const mv = document.getElementById("burst-mode-video");
+    if (mp && mv) {
+      mp.style.background = burstCam.media === "photo" ? "#16a34a" : "#1e293b";
+      mv.style.background = burstCam.media === "video" ? "#2563eb" : "#1e293b";
+    }
+    if (!snapBtn) return;
+    if (burstCam.media === "video") {
+      if (burstCam.recording) {
+        snapBtn.style.background = "#111827";
+        snapBtn.style.borderColor = "#ef4444";
+        snapBtn.textContent = "⏹️";
+      } else {
+        snapBtn.style.background = "#dc2626";
+        snapBtn.style.borderColor = "#fff";
+        snapBtn.textContent = "🎥";
+      }
+    } else {
+      snapBtn.style.background = "#16a34a";
+      snapBtn.style.borderColor = "#fff";
+      snapBtn.textContent = "📸";
+    }
+  }
+
+  function toggleBurstVideoRecord() {
+    if (burstCam.recording && burstCam.recorder) {
+      try { burstCam.recorder.stop(); } catch {}
+      return;
+    }
+    if (!burstCam.stream || typeof MediaRecorder === "undefined") {
+      closeBurstCamera();
+      document.getElementById(burstCam.mode === "guest" ? "tr-guest-vid-cam" : "tr-host-vid-cam")?.click();
+      return;
+    }
+    const mimes = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+    let chosen = "";
+    for (const m of mimes) { try { if (MediaRecorder.isTypeSupported(m)) { chosen = m; break; } } catch {} }
+    burstCam.recChunks = [];
+    let rec;
+    try { rec = chosen ? new MediaRecorder(burstCam.stream, { mimeType: chosen, videoBitsPerSecond: 10000000 }) : new MediaRecorder(burstCam.stream, { videoBitsPerSecond: 10000000 }); }
+    catch { rec = new MediaRecorder(burstCam.stream); }
+    burstCam.recorder = rec;
+    burstCam.recording = true;
+    burstCam.recStart = Date.now();
+    rec.ondataavailable = ev => { if (ev.data && ev.data.size > 0) burstCam.recChunks.push(ev.data); };
+    rec.onstop = () => {
+      burstCam.recording = false;
+      if (burstCam.recTimer) { clearInterval(burstCam.recTimer); burstCam.recTimer = null; }
+      updateBurstShutterBtn();
+      const actualType = rec.mimeType || chosen || "video/webm";
+      const ext = actualType.includes("mp4") ? "mp4" : "webm";
+      const blob = new Blob(burstCam.recChunks, { type: actualType });
+      burstCam.recChunks = [];
+      if (blob.size > 0) {
+        const file = new File([blob], makeMediaFilename(`travel_s${burstCam.spotIdx + 1}`, ext), { type: actualType });
+        saveCapturedToPhone(file, file.name);
+        const thumbs = document.getElementById("burst-thumbs");
+        if (thumbs) {
+          const b = document.createElement("div");
+          b.style.cssText = "height:48px;padding:0 10px;border-radius:6px;background:#1e3a8a;border:1.5px solid #60a5fa;color:#fff;font-size:11.5px;font-weight:800;display:flex;align-items:center;flex-shrink:0";
+          b.textContent = `🎬 ${(blob.size / (1024 * 1024)).toFixed(1)}MB`;
+          thumbs.insertBefore(b, thumbs.firstChild);
+        }
+        burstCam.queue.push({ kind: "video", mode: burstCam.mode, spotIdx: burstCam.spotIdx, file });
+        processBurstQueue();
+      }
+      updateBurstStatusUI();
+    };
+    rec.start(500);
+    burstCam.recTimer = setInterval(updateBurstStatusUI, 500);
+    updateBurstShutterBtn();
+    updateBurstStatusUI();
+  }
+
+  function closeBurstCamera() {
+    if (burstCam.recording && burstCam.recorder) { try { burstCam.recorder.stop(); } catch {} }
+    if (burstCam.recTimer) { clearInterval(burstCam.recTimer); burstCam.recTimer = null; }
+    burstCam.recording = false;
+    burstCam.open = false;
+    if (burstCam.stream) { try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {} burstCam.stream = null; }
+    document.getElementById("burst-cam-overlay")?.remove();
+  }
+
+  async function startBurstStream() {
+    if (burstCam.stream) { try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {} burstCam.stream = null; }
+    let stream;
+    if (burstCam.media === "video") {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: true }); }
+      catch {
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true }); }
+        catch {
+          try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+          catch { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing } }, audio: false }); }
+        }
+      }
+    } else {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false }); }
+      catch {
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+        catch { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing } }, audio: false }); }
+      }
+    }
+    burstCam.stream = stream;
+    burstCam.imageCapture = null;
+    burstCam.photoOpts = null;
+    const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+    if (track) {
+      try {
+        const caps = track.getCapabilities ? track.getCapabilities() : null;
+        if (caps && caps.width && caps.width.max && caps.height && caps.height.max) {
+          await track.applyConstraints({
+            width: { ideal: caps.width.max },
+            height: { ideal: caps.height.max },
+            advanced: [{ focusMode: "continuous" }]
+          }).catch(() => {});
+        }
+      } catch {}
+      if (typeof ImageCapture !== "undefined") {
+        try {
+          burstCam.imageCapture = new ImageCapture(track);
+          burstCam.imageCapture.getPhotoCapabilities().then((pc) => {
+            if (pc && pc.imageWidth && pc.imageWidth.max && pc.imageHeight && pc.imageHeight.max) {
+              burstCam.photoOpts = { imageWidth: pc.imageWidth.max, imageHeight: pc.imageHeight.max };
+            }
+          }).catch(() => {});
+        } catch {}
+      }
+    }
+    const video = document.getElementById("burst-video");
+    if (video) { video.srcObject = stream; try { await video.play(); } catch {} }
+  }
+
+  async function openBurstCamera(mode, mediaType = "photo") {
+    const m = mode === "guest" ? "guest" : "host";
+    const mt = mediaType === "video" ? "video" : "photo";
+    if (m === "guest" && (!isLiveViewer || !liveViewerUnlocked)) return;
+    if (m === "host" && !liveDraft) return;
+    const s = m === "guest" ? (liveViewerSpotIdx || 0) : (liveDraft.spotIdx || 0);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || (mt === "video" && typeof MediaRecorder === "undefined")) {
+      const fbId = mt === "video" ? (m === "guest" ? "tr-guest-vid-cam" : "tr-host-vid-cam") : (m === "guest" ? "tr-guest-cam" : "tr-host-cam");
+      document.getElementById(fbId)?.click();
+      return;
+    }
+    closeBurstCamera();
+    burstCam.open = true; burstCam.mode = m; burstCam.media = mt; burstCam.spotIdx = s;
+    burstCam.uploaded = 0; burstCam.vidUploaded = 0;
+
+    const ov = document.createElement("div");
+    ov.id = "burst-cam-overlay";
+    ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";
+    ov.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(0,0,0,0.78);color:#fff">
+        <div>
+          <div style="font-size:15px;font-weight:800">📷 장면 #${s + 1} 자동 촬영</div>
+          <div style="font-size:11.5px;color:#cbd5e1">찍는 즉시 업로드 · 폰 자동 저장</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button type="button" id="burst-autosave-btn" style="min-height:34px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:${isPhoneAutoSaveEnabled() ? "#0f766e" : "#1e293b"};color:#fff;font-size:11.5px;font-weight:800;cursor:pointer">💾 폰저장 ${isPhoneAutoSaveEnabled() ? "ON" : "OFF"}</button>
+          <button type="button" id="burst-mode-photo" style="min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #475569;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">사진</button>
+          <button type="button" id="burst-mode-video" style="min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #475569;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">동영상</button>
+          <button type="button" id="burst-close-top" style="min-height:34px;padding:0 12px;border-radius:8px;border:0;background:#16a34a;color:#fff;font-size:13px;font-weight:800;cursor:pointer">완료</button>
+        </div>
+      </div>
+      <div style="position:relative;flex:1;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center">
+        <video id="burst-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+        <div id="burst-flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.08s"></div>
+        <div id="burst-status-badge" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(0,0,0,0.62);color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap"></div>
+      </div>
+      <div style="background:rgba(0,0,0,0.88);padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px">
+        <div id="burst-thumbs" style="display:flex;gap:6px;overflow-x:auto;min-height:50px;align-items:center"></div>
+        <div style="display:flex;align-items:center;justify-content:space-around">
+          <button type="button" id="burst-flip" style="min-width:68px;min-height:44px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:13px;font-weight:700;cursor:pointer">🔄 전환</button>
+          <button type="button" id="burst-snap" style="width:74px;height:74px;border-radius:999px;border:4px solid #fff;background:#16a34a;box-shadow:0 0 0 3px rgba(255,255,255,0.28);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px">📸</button>
+          <button type="button" id="burst-close-btm" style="min-width:68px;min-height:44px;border-radius:10px;border:0;background:#16a34a;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer">닫기</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+    updateBurstShutterBtn();
+    updateBurstStatusUI();
+
+    ov.querySelector("#burst-close-top").addEventListener("click", closeBurstCamera);
+    ov.querySelector("#burst-close-btm").addEventListener("click", closeBurstCamera);
+    ov.querySelector("#burst-autosave-btn")?.addEventListener("click", () => {
+      const next = !isPhoneAutoSaveEnabled();
+      try { localStorage.setItem("hub_auto_save_phone", next ? "1" : "0"); } catch {}
+      const btn = document.getElementById("burst-autosave-btn");
+      if (btn) {
+        btn.style.background = next ? "#0f766e" : "#1e293b";
+        btn.textContent = `💾 폰저장 ${next ? "ON" : "OFF"}`;
+      }
+      toast(next ? "찍을 때 내 폰에도 자동 저장해요" : "내 폰 자동 저장을 껐어요");
+    });
+    ov.querySelector("#burst-snap").addEventListener("click", () => {
+      if (burstCam.media === "video") toggleBurstVideoRecord();
+      else snapBurstPhoto();
+    });
+    ov.querySelector("#burst-video").addEventListener("click", () => { if (burstCam.media === "photo") snapBurstPhoto(); });
+    ov.querySelector("#burst-mode-photo").addEventListener("click", async () => {
+      if (burstCam.recording || burstCam.media === "photo") return;
+      burstCam.media = "photo"; updateBurstShutterBtn(); updateBurstStatusUI();
+      try { await startBurstStream(); } catch {}
+    });
+    ov.querySelector("#burst-mode-video").addEventListener("click", async () => {
+      if (burstCam.recording || burstCam.media === "video") return;
+      burstCam.media = "video"; updateBurstShutterBtn(); updateBurstStatusUI();
+      try { await startBurstStream(); } catch {}
+    });
+    ov.querySelector("#burst-flip").addEventListener("click", async () => {
+      if (burstCam.recording) return;
+      burstCam.facing = burstCam.facing === "environment" ? "user" : "environment";
+      try { await startBurstStream(); } catch { toast("카메라 전환에 실패했어요"); }
+    });
+
+    try {
+      await startBurstStream();
+    } catch {
+      closeBurstCamera();
+      toast("카메라 권한이 없어 기본 카메라로 열어요");
+      const fbId = mt === "video" ? (m === "guest" ? "tr-guest-vid-cam" : "tr-host-vid-cam") : (m === "guest" ? "tr-guest-cam" : "tr-host-cam");
+      document.getElementById(fbId)?.click();
+    }
+  }
+
+  /* ---------- 스코어북 라이브에서 쌓인 사진·동영상 조용히 반영 ---------- */
+  function travelMediaCount(d) {
+    if (!d || !Array.isArray(d.spots)) return 0;
+    return d.spots.reduce((s, sp) => s + (Array.isArray(sp?.photos) ? sp.photos.length : 0) + (Array.isArray(sp?.videos) ? sp.videos.length : 0), 0) + (Array.isArray(d.spots) ? d.spots.length : 0);
+  }
+  function refreshTravelDraftFromStorage(showToast, blurActive) {
+    if (isLiveViewer || !liveDraft || !liveDraft.active) return;
+    const ae = document.activeElement;
+    const editing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+    if (editing && !blurActive) return;
+    if (editing && blurActive) { try { ae.blur(); } catch(_) {} }
+    const next = loadLiveDraft();
+    if (!next || next.id !== liveDraft.id) return;
+    const before = travelMediaCount(liveDraft);
+    const after = travelMediaCount(next);
+    const noteBefore = JSON.stringify((liveDraft.spots || []).map(s => String(s.note || "")));
+    const noteAfter = JSON.stringify((next.spots || []).map(s => String(s.note || "")));
+    if (before === after && noteBefore === noteAfter) {
+      liveDraft = next;
+      return;
+    }
+    liveDraft = next;
+    render();
+    if (showToast && after > before) toast("⛳ 스코어 라이브에서 올린 사진·동영상을 이 기록에도 담았어요.");
+  }
+  window.addEventListener("storage", (e) => {
+    if (e.key === "jjb_travel_draft") refreshTravelDraftFromStorage(true, false);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshTravelDraftFromStorage(false, true);
+  });
+  window.addEventListener("focus", () => refreshTravelDraftFromStorage(false, true));
+
+  (async function init() {
+    if (isLiveViewer) {
+      await loadLiveViewer(true);
+      if (!liveViewerTimer) liveViewerTimer = setInterval(() => loadLiveViewer(false), 1500);
+    } else {
+      currentUser = loadUserFromStorage();
+      liveDraft = loadLiveDraft();
+      render();
+      if (currentUser) {
+        try {
+          await loadFamilyAccounts();
+          if (currentUser.username !== "jongbaejung") {
+            const acc = familyAccounts.find(x => x.id === currentUser.id || x.username === currentUser.username);
+            if (!acc || acc.status !== "approved") {
+              currentUser = null;
+              try { localStorage.removeItem("jjb_travel_user"); } catch(_) {}
+            } else {
+              currentUser = { id: acc.id, username: acc.username, name: acc.name, role: acc.role || "member" };
+              try { localStorage.setItem("jjb_travel_user", JSON.stringify(currentUser)); } catch(_) {}
+            }
+          }
+          if (currentUser) {
+            await Promise.all([loadTrips(), loadFamilyTrips()]);
+          }
+        } catch(_) {}
+        render();
+      }
+    }
+  })();
+})();
+</script>
+</body>
+</html>
