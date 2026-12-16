@@ -83,6 +83,11 @@ class MainActivity : Activity(), SensorEventListener {
     private var hasAccel = false
     private var sensorOk = false
     private var quietMs = 0L
+    private var shakeCount = 0
+    private var shakeSign = 0
+    private var shakeAxis = -1
+    private var lastShakePeakMs = 0L
+    private var lastIdleMs = 0L
 
     private lateinit var playPane: LinearLayout
     private lateinit var setPane: LinearLayout
@@ -427,8 +432,8 @@ class MainActivity : Activity(), SensorEventListener {
     private fun updatePhaseUi(extra: String? = null) {
         when (phase) {
             Phase.IDLE -> {
-                val sub = extra ?: lastShotInfo
-                btnArm.text = if (sub.isNotBlank()) "⛳ 스윙 준비\n$sub" else "⛳ 스윙 준비"
+                val sub = extra ?: lastShotInfo.ifBlank { "손목 좌우 3번 흔들기" }
+                btnArm.text = "⛳ 스윙 준비\n$sub"
                 btnArm.setBackgroundColor(Color.parseColor("#ffcf3a"))
                 btnArm.setTextColor(Color.parseColor("#12301f"))
             }
@@ -508,9 +513,12 @@ class MainActivity : Activity(), SensorEventListener {
     private fun toIdle(msg: String? = null) {
         phase = Phase.IDLE
         wasTracking = false
+        lastIdleMs = System.currentTimeMillis()
+        shakeCount = 0
+        shakeSign = 0
+        shakeAxis = -1
         ui.removeCallbacks(armTimeout)
         ui.removeCallbacks(addrTimeout)
-        sm.unregisterListener(this)
         lastGyroNano = 0L
         det.reset()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -523,6 +531,7 @@ class MainActivity : Activity(), SensorEventListener {
         lastGyroNano = 0L
         det.reset()
         toIdle("센서 초기화됨")
+        gyro?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         buzz(25)
         tvSetNote.text = "센서를 초기화했어요"
     }
@@ -592,7 +601,6 @@ class MainActivity : Activity(), SensorEventListener {
             return
         }
         if (t != Sensor.TYPE_GYROSCOPE && t != Sensor.TYPE_GYROSCOPE_UNCALIBRATED) return
-        if (phase == Phase.IDLE) return
 
         val nowMs = e.timestamp / 1_000_000L
         val dt = if (lastGyroNano == 0L) 0.02
@@ -601,6 +609,12 @@ class MainActivity : Activity(), SensorEventListener {
         val wx = e.values[0].toDouble()
         val wy = e.values[1].toDouble()
         val wz = e.values[2].toDouble()
+
+        if (phase == Phase.IDLE) {
+            detectWristShake(nowMs, wx, wy, wz)
+            return
+        }
+
         val w = Math.sqrt(wx * wx + wy * wy + wz * wz)
         val accMag = Math.sqrt(ax * ax + ay * ay + az * az)
 
@@ -622,6 +636,38 @@ class MainActivity : Activity(), SensorEventListener {
                 }
             }
             Phase.IDLE -> { }
+        }
+    }
+
+    /** IDLE 상태에서 손목을 좌우로 3번(방향 전환 3피크) 확실하게 흔들면 자동 스윙 준비 */
+    private fun detectWristShake(nowMs: Long, wx: Double, wy: Double, wz: Double) {
+        val wallNow = System.currentTimeMillis()
+        if (wallNow - lastIdleMs < 1500L) return
+        if (wallNow - lastPhone >= PHONE_ALIVE_MS) return
+        val ax0 = Math.abs(wx)
+        val ax1 = Math.abs(wy)
+        val ax2 = Math.abs(wz)
+        val (axisIdx, v) = when {
+            ax0 >= ax1 && ax0 >= ax2 -> 0 to wx
+            ax1 >= ax0 && ax1 >= ax2 -> 1 to wy
+            else -> 2 to wz
+        }
+        if (Math.abs(v) < 2.8) {
+            if (shakeCount > 0 && nowMs - lastShakePeakMs > 650L) {
+                shakeCount = 0; shakeSign = 0; shakeAxis = -1
+            }
+            return
+        }
+        val sgn = if (v > 0) 1 else -1
+        val gap = nowMs - lastShakePeakMs
+        if (shakeCount == 0 || gap > 650L || axisIdx != shakeAxis) {
+            shakeAxis = axisIdx; shakeSign = sgn; shakeCount = 1; lastShakePeakMs = nowMs
+        } else if (sgn != shakeSign && gap >= 90L) {
+            shakeSign = sgn; shakeCount++; lastShakePeakMs = nowMs
+            if (shakeCount >= 3) {
+                shakeCount = 0; shakeSign = 0; shakeAxis = -1; lastIdleMs = wallNow
+                runOnUiThread { if (phase == Phase.IDLE) startAddressing() }
+            }
         }
     }
 
@@ -687,6 +733,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        gyro?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         ui.post(tick)
     }
 
@@ -694,7 +741,7 @@ class MainActivity : Activity(), SensorEventListener {
         super.onPause()
         ui.removeCallbacks(tick)
         if (phase != Phase.IDLE) toIdle()
-        else sm.unregisterListener(this)
+        sm.unregisterListener(this)
         lastGyroNano = 0L
         det.reset()
     }
