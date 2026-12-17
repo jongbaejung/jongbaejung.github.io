@@ -173,14 +173,13 @@ class MainActivity : Activity(), SensorEventListener {
         topBar.addView(btnSet, LinearLayout.LayoutParams(dp(64f), dp(30f)))
         playPane.addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // 간소화된 라이·바람 1줄 표시 (누르는 버튼 아님)
+        // 간소화된 라이·바람 표시 (누르는 버튼 아님)
         tvInfo = TextView(this)
         tvInfo.setTextColor(Color.parseColor("#bfe7cc"))
         tvInfo.textSize = 10.5f
         tvInfo.typeface = Typeface.DEFAULT_BOLD
         tvInfo.gravity = Gravity.CENTER
-        tvInfo.maxLines = 1
-        tvInfo.ellipsize = android.text.TextUtils.TruncateAt.END
+        tvInfo.maxLines = 2
         tvInfo.text = "라이 · 바람 대기중"
         val lpInfo = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lpInfo.topMargin = dp(3f)
@@ -196,14 +195,14 @@ class MainActivity : Activity(), SensorEventListener {
         lpArm.topMargin = dp(4f)
         playPane.addView(btnArm, lpArm)
 
-        // 클럽 선택
+        // 클럽 선택 (2줄 표시로 글자 잘림 방지)
         tvClub = TextView(this)
         tvClub.setTextColor(Color.parseColor("#e8f4ff"))
         tvClub.textSize = 11.5f
         tvClub.typeface = Typeface.DEFAULT_BOLD
         tvClub.gravity = Gravity.CENTER
-        tvClub.maxLines = 1
-        tvClub.ellipsize = android.text.TextUtils.TruncateAt.END
+        tvClub.maxLines = 2
+        tvClub.setLineSpacing(dp(1f).toFloat(), 1.0f)
         tvClub.text = clubName
         playPane.addView(cmdRow("◀", tvClub, "▶",
                 { sendCmd("club", -1) }, { sendCmd("club", 1) }), rowLp())
@@ -400,7 +399,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun paintShotInfo() {
         val cnShort = clubName.substringBefore("(").ifBlank { "클럽" }
-        tvClub.text = if (remStr.isNotBlank()) "$cnShort · 남 $remStr" else if (clubName.isBlank()) "클럽" else clubName
+        tvClub.text = if (remStr.isNotBlank()) "$cnShort\n남 $remStr" else if (clubName.isBlank()) "클럽" else clubName
         val infoParts = listOfNotNull(
             lieStr.takeIf { it.isNotBlank() },
             windStr.takeIf { it.isNotBlank() }?.let { "💨$it" }

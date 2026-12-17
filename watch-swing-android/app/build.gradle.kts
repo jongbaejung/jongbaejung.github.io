@@ -11,8 +11,8 @@ android {
         applicationId = "com.haesun.watchswing"
         minSdk = 30
         targetSdk = 33
-        versionCode = 9
-        versionName = "1.8"
+        versionCode = 10
+        versionName = "1.9"
     }
 
     signingConfigs {
