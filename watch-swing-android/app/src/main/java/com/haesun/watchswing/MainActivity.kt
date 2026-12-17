@@ -381,16 +381,15 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun refreshStatus() {
         val phone = System.currentTimeMillis() - lastPhone < PHONE_ALIVE_MS
-        val sb = StringBuilder()
+        val sb = StringBuilder("v1.6 · ")
         when {
-            phone -> sb.append("🟢 폰 연결됨")
-            rtState == "joined" -> sb.append("🟡 폰 대기중")
-            rtState == "connecting" || rtState == "open" -> sb.append("🟡 연결 중…")
-            rtState == "error" -> sb.append("🔴 서버 재접속 중")
-            else -> sb.append("🟡 서버 연결 중")
+            phone -> sb.append("🟢 연결")
+            rtState == "joined" -> sb.append("🟡 대기")
+            rtState == "connecting" || rtState == "open" -> sb.append("🟡 접속중")
+            rtState == "error" -> sb.append("🔴 재접속")
+            else -> sb.append("🟡 연결중")
         }
-        if (!sensorOk) sb.append(" · ⚠️ 자이로 없음")
-        sb.append(" · v1.5")
+        if (!sensorOk) sb.append(" · ⚠️ 자이로없음")
         tvStatus.text = sb.toString()
     }
 
@@ -508,7 +507,10 @@ class MainActivity : Activity(), SensorEventListener {
                 if (wantReady) lastReadyId = rid
                 runOnUiThread {
                     refreshStatus(); paintShotInfo()
-                    if (wantReady && phase == Phase.IDLE) startAddressing()
+                    if (wantReady) {
+                        if (phase == Phase.IDLE) startAddressing()
+                        else tvResult.text = "R 수신(${phase.name})"
+                    }
                 }
             },
             presence = {
