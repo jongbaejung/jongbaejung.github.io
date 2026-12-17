@@ -390,6 +390,7 @@ class MainActivity : Activity(), SensorEventListener {
             else -> sb.append("🟡 서버 연결 중")
         }
         if (!sensorOk) sb.append(" · ⚠️ 자이로 없음")
+        sb.append(" · v1.5")
         tvStatus.text = sb.toString()
     }
 
