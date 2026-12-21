@@ -517,6 +517,14 @@ textarea.inp{min-height:74px;resize:vertical}
     return j;
   }
 
+  function dataUrlToBlob(dataUrl, mime) {
+    const idx = dataUrl.indexOf(",");
+    const b64 = idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime || "image/jpeg" });
+  }
   async function uploadPhotoToCloud(dataUrl, tripId) {
     if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) return dataUrl;
     if (!navigator.onLine) return dataUrl;
@@ -525,12 +533,27 @@ textarea.inp{min-height:74px;resize:vertical}
     const mime = m[1];
     const ext = mime.includes("png") ? "png" : (mime.includes("webp") ? "webp" : "jpg");
     const tid = String(tripId || "draft").replace(/[^a-zA-Z0-9_-]/g, "");
+    const folder = `travel_${tid}`;
     let lastErr = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    // 1) 바이너리 Drive 직결 업로드 우선 (base64 doPost 대비 훨씬 빠르고 타임아웃 없음)
+    try {
+      const blob = dataUrlToBlob(dataUrl, mime);
+      const fname = `photo_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`;
+      const init = await gdrivePost({ action: "init_upload", folder, fileName: fname, mimeType: mime, origin: location.origin });
+      if (init && init.uploadUrl) {
+        const driveId = await driveSessionPut(init.uploadUrl, blob, mime);
+        const done = await gdrivePost({ action: "finish_upload", fileId: driveId });
+        if (done && done.url) return done.url;
+      }
+    } catch (e) {
+      lastErr = e;
+    }
+    // 2) 직결 실패 시 기존 upload 액션 2회 재시도
+    for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const res = await gdrivePost({
           action: "upload",
-          folder: `travel_${tid}`,
+          folder,
           fileName: `photo_${Date.now()}_${Math.random().toString(36).slice(2,6)}.${ext}`,
           mimeType: mime,
           base64: m[2]
@@ -539,7 +562,7 @@ textarea.inp{min-height:74px;resize:vertical}
         lastErr = new Error("드라이브 사진 URL 응답이 없어요.");
       } catch (e) {
         lastErr = e;
-        if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 800));
+        if (attempt < 2) await new Promise(r => setTimeout(r, attempt * 800));
       }
     }
     throw lastErr || new Error("사진 구글 드라이브 업로드에 실패했어요.");
@@ -699,10 +722,6 @@ textarea.inp{min-height:74px;resize:vertical}
   }
   function reopenNativeCameraOrPrompt(inputId, labelText) {
     showCamChainBar(inputId, labelText);
-    const el = document.getElementById(inputId);
-    if (el) {
-      try { el.click(); } catch(_) {}
-    }
   }
 
   function defaultDraft() {
@@ -739,7 +758,10 @@ textarea.inp{min-height:74px;resize:vertical}
     try {
       if (liveDraft) localStorage.setItem("jjb_travel_draft", JSON.stringify(liveDraft));
       else localStorage.removeItem("jjb_travel_draft");
-    } catch(_) {}
+    } catch(e) {
+      console.warn("saveLiveDraft err:", e);
+      toast("기기 임시 저장 공간이 부족해요. 불필요한 기록을 정리해 주세요.");
+    }
   }
 
   /* ---------- 스코어북 라운드 데이터 불러오기 (진행 중 라이브 + 저장된 라운드) ---------- */
@@ -2522,7 +2544,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
                 if (dh) pStore.hashes.push(dh);
                 addedP++;
               }
-            } catch(_) { failed++; }
+            } catch(pErr) { failed++; lastErr = pErr; }
             if ((idx + 1) % 10 === 0 && idx + 1 < imgFiles.length) { saveLiveDraft(); scheduleLivePush(); }
           }
           for (let vIdx = 0; vIdx < vidFiles.length; vIdx++) {
@@ -2598,7 +2620,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
                 if (dh) pStore.hashes.push(dh);
                 addedP++;
               }
-            } catch(_) { failed++; }
+            } catch(pErr) { failed++; lastErr = pErr; }
           }
           for (let vIdx = 0; vIdx < vidFiles.length; vIdx++) {
             const f = vidFiles[vIdx];
@@ -2612,7 +2634,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
                 setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, false);
               });
               if (up) { spot.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++; }
-            } catch(_) { failed++; }
+            } catch(pErr) { failed++; lastErr = pErr; }
           }
           const dupTotal = dupP + dupV;
           if (addedP || addedV) {
