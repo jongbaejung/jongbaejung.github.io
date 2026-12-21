@@ -163,6 +163,7 @@ textarea.inp{min-height:74px;resize:vertical}
   let liveGuestUploadMsg = "";
   let liveGuestUploadErr = "";
   let hostUploadMsg = "";
+  let hostUploadBusy = 0;
   let hostUploadErr = "";
   let galleryItems = [];
   let galleryIdx = 0;
@@ -2515,6 +2516,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const isVid = f => isVidCam || f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
       const imgFiles = fs.filter(f => !isVid(f));
       const vidFiles = fs.filter(f => isVid(f));
+      hostUploadBusy++;
       setStatusBox("tr-host-upload-status", `⏳ ${imgFiles.length && vidFiles.length ? "사진·동영상" : (vidFiles.length ? "동영상" : "사진")} 올리는 중...`, false, true);
       (async () => {
         try {
@@ -2540,7 +2542,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
               if (isCamShot) setTimeout(() => saveCapturedToPhone(d, makeMediaFilename(`travel_s${sIdxNow + 1}`, "jpg")), 250);
               const dh = dataUrlSigHash(d);
               if (dh && pStore.hashes.includes(dh)) { dupP++; continue; }
-              sp.photos.push(await uploadPhotoToCloud(d, liveDraft.id));
+              const uploadedUrl = await uploadPhotoToCloud(d, liveDraft.id);
+              const curSp = liveDraft?.spots?.[sIdxNow] || sp;
+              if (!Array.isArray(curSp.photos)) curSp.photos = [];
+              curSp.photos.push(uploadedUrl);
               if (sig) { pStore.sigs.push(sig); seenSigs.add("p:" + sig); }
               if (dh) pStore.hashes.push(dh);
               addedP++;
@@ -2558,7 +2563,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
                 setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, true);
               });
               if (up) {
-                sp.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++;
+                const curSpV = liveDraft?.spots?.[sIdxNow] || sp;
+                if (!Array.isArray(curSpV.videos)) curSpV.videos = [];
+                curSpV.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++;
                 if (isVidCam) setTimeout(() => saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "mp4")), 250);
               }
             } catch(upErr) { failed++; lastErr = upErr; }
@@ -2582,6 +2589,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           setStatusBox("tr-host-upload-status", err.message || "미디어 업로드 실패", true, true);
           toast(err.message || "사진·동영상을 올리지 못했어요.");
         } finally {
+          hostUploadBusy = Math.max(0, hostUploadBusy - 1);
           try { inpEl.value = ""; } catch(_) {}
         }
       })();
@@ -3095,7 +3103,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     return d.spots.reduce((s, sp) => s + (Array.isArray(sp?.photos) ? sp.photos.length : 0) + (Array.isArray(sp?.videos) ? sp.videos.length : 0), 0) + (Array.isArray(d.spots) ? d.spots.length : 0);
   }
   function refreshTravelDraftFromStorage(showToast, blurActive) {
-    if (isLiveViewer || !liveDraft || !liveDraft.active) return;
+    if (isLiveViewer || !liveDraft || !liveDraft.active || hostUploadBusy > 0) return;
     const ae = document.activeElement;
     const editing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
     if (editing && !blurActive) return;
@@ -3106,10 +3114,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const after = travelMediaCount(next);
     const noteBefore = JSON.stringify((liveDraft.spots || []).map(s => String(s.note || "")));
     const noteAfter = JSON.stringify((next.spots || []).map(s => String(s.note || "")));
-    if (before === after && noteBefore === noteAfter) {
-      liveDraft = next;
-      return;
-    }
+    if (before === after && noteBefore === noteAfter) return;
     liveDraft = next;
     render();
     if (showToast && after > before) toast("⛳ 스코어 라이브에서 올린 사진·동영상을 이 기록에도 담았어요.");
