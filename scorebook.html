@@ -3884,20 +3884,23 @@ function viewLiveInput() {
   const totalNeeded = players.length * hc;
   const all18Done = players.length > 0 && totalFilled === totalNeeded;
 
-  let tableHtml = "";
-  if (liveDraft.showTable) {
-    const H = [...Array(hc).keys()];
-    tableHtml = `<div class="sc-scroll"><table class="sc">
-      <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">OUT</th>${hc>9?`${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">IN</th>`:""}<th class="sub">합계</th></tr>
-      <tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(0,9))}</td>${hc>9?`${H.slice(9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(9))}</td>`:""}<td class="sub">${sum(par.slice(0,hc))}</td></tr>
+  // 항상 보이는 인터랙티브 스코어카드 (홀 번호·파·점수 칸 어디든 클릭 시 바로 해당 홀 입력/수정)
+  const H = [...Array(hc).keys()];
+  const actTh = i => `<th data-act="live-hole" data-h="${i}" style="cursor:pointer;${i===h?"background:#ffd666;color:#12301f;font-weight:900;box-shadow:inset 0 0 0 2px #12301f":""}">${i+1}</th>`;
+  const actPar = i => `<td data-act="live-hole" data-h="${i}" style="cursor:pointer;${i===h?"background:#fef3c7;color:#12301f;font-weight:900":""}">${par[i]}</td>`;
+  const tableHtml = `<div style="font-size:11.5px;color:#166534;font-weight:800;margin:2px 0 4px">👆 스코어카드에서 홀 번호나 점수 칸을 누르면 바로 입력·수정돼요</div>
+    <div class="sc-scroll"><table class="sc">
+      <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(actTh).join("")}<th class="sub">OUT</th>${hc>9?`${H.slice(9).map(actTh).join("")}<th class="sub">IN</th>`:""}<th class="sub">합계</th></tr>
+      <tr class="par"><td class="name">파</td>${H.slice(0,9).map(actPar).join("")}<td class="sub">${sum(par.slice(0,9))}</td>${hc>9?`${H.slice(9).map(actPar).join("")}<td class="sub">${sum(par.slice(9))}</td>`:""}<td class="sub">${sum(par.slice(0,hc))}</td></tr>
       ${players.map(n => {
         const sc = liveDraft.scores?.[n] || [];
         const info = livePlayerSummary(n);
         const cell = i => {
           const v = sc[i];
-          if (v === "" || v === undefined || v === null || isNaN(v)) return `<td>·</td>`;
+          const hiStyle = i===h ? "background:#fef9c3;box-shadow:inset 0 0 0 1.5px #eab308;font-weight:900;" : "";
+          if (v === "" || v === undefined || v === null || isNaN(v)) return `<td data-act="live-hole" data-h="${i}" style="cursor:pointer;${hiStyle}">·</td>`;
           const d = Number(v);
-          return `<td class="${cls(d)}">${d===0?"0":(d>0?`+${d}`:d)}</td>`;
+          return `<td data-act="live-hole" data-h="${i}" class="${cls(d)}" style="cursor:pointer;${hiStyle}">${d===0?"0":(d>0?`+${d}`:d)}</td>`;
         };
         const outVals = sc.slice(0,9).filter(v=>v!==""&&!isNaN(v)).map(Number);
         const inVals = hc>9 ? sc.slice(9,18).filter(v=>v!==""&&!isNaN(v)).map(Number) : [];
@@ -3907,7 +3910,6 @@ function viewLiveInput() {
         return `<tr><td class="name">${esc(n)}</td>${H.slice(0,9).map(cell).join("")}<td class="sub">${outStr}</td>${hc>9?`${H.slice(9).map(cell).join("")}<td class="sub">${inStr}</td>`:""}<td class="sub"><b>${totStr}</b></td></tr>`;
       }).join("")}
     </table></div>`;
-  }
 
   const curHolePhotos = (liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : []; const curHoleVideos = (liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
   const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
@@ -3958,6 +3960,8 @@ function viewLiveInput() {
       </div>
       <button class="btn primary" data-act="live-toggle-setup" style="min-height:44px;justify-content:center">✓ 설정 완료 · 점수 입력하기</button>
     </div>` : ""}
+
+    ${tableHtml}
 
     <div class="live-hero">
       <button class="live-nav-btn" data-act="live-hole" data-h="${h-1}" ${h<=0?"disabled":""}>◀ 이전</button>
@@ -4015,8 +4019,6 @@ function viewLiveInput() {
     ${playerCards} <div style="display:flex;justify-content:flex-start;align-items:center;gap:8px">
       <button class="btn small" data-act="live-toggle-table">${liveDraft.showTable?"▲ 전체 표 접기":`📋 전체 ${hc}홀 표 보기`}</button>
     </div>
-    ${tableHtml}
-
     <div id="live-sc-preview-wrap" style="margin-top:8px;padding-top:10px;border-top:1.5px dashed var(--line)">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap">
         <b style="font-size:15px;color:var(--ink)">📸 실시간 스코어카드</b>
