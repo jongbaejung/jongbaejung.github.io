@@ -453,6 +453,7 @@ textarea.inp{min-height:74px;resize:vertical}
   }
 
   async function fileToDataUrl(file, maxDim = 2560, quality = 0.92) {
+    if (!file || !file.size) throw new Error("촬영된 파일이 비어 있어요. 다시 찍어 주세요.");
     return new Promise((resolve, reject) => {
       const fr = new FileReader();
       fr.onload = () => {
@@ -2506,8 +2507,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if ((id === "tr-host-cam" || id === "tr-host-file" || id === "tr-host-all-file" || id === "tr-host-vid-cam" || id === "tr-host-vid-file") && e.target.files?.length && liveDraft) {
       const isCamShot = id === "tr-host-cam";
       const isVidCam = id === "tr-host-vid-cam";
-      const fs = [...e.target.files];
-      e.target.value = "";
+      const inpEl = e.target;
+      const fs = [...inpEl.files];
       const sIdxNow = liveDraft.spotIdx || 0;
       if (isCamShot) reopenNativeCameraOrPrompt("tr-host-cam", `장면 #${sIdxNow + 1} 다음 사진 찍기`);
       const sp = liveDraft.spots[sIdxNow];
@@ -2530,20 +2531,19 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             if (sig && (seenSigs.has("p:" + sig) || pStore.sigs.includes(sig))) { dupP++; continue; }
             try {
               setStatusBox("tr-host-upload-status", `⏳ 사진 올리는 중... (${idx + 1}/${imgFiles.length}장)`, false, true);
-              if (isCamShot) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "jpg"));
               if (!geoHint) {
                 const gps = await extractExifGps(f);
                 if (gps) { geoHint = await reverseGeocode(gps.lat, gps.lon); if (geoHint) sp._geoHint = geoHint; }
               }
               const d = await fileToDataUrl(f, 2560, 0.92);
+              if (!d) throw new Error("사진 파일을 읽지 못했어요.");
+              if (isCamShot) setTimeout(() => saveCapturedToPhone(d, makeMediaFilename(`travel_s${sIdxNow + 1}`, "jpg")), 250);
               const dh = dataUrlSigHash(d);
               if (dh && pStore.hashes.includes(dh)) { dupP++; continue; }
-              if (d) {
-                sp.photos.push(await uploadPhotoToCloud(d, liveDraft.id));
-                if (sig) { pStore.sigs.push(sig); seenSigs.add("p:" + sig); }
-                if (dh) pStore.hashes.push(dh);
-                addedP++;
-              }
+              sp.photos.push(await uploadPhotoToCloud(d, liveDraft.id));
+              if (sig) { pStore.sigs.push(sig); seenSigs.add("p:" + sig); }
+              if (dh) pStore.hashes.push(dh);
+              addedP++;
             } catch(pErr) { failed++; lastErr = pErr; }
             if ((idx + 1) % 10 === 0 && idx + 1 < imgFiles.length) { saveLiveDraft(); scheduleLivePush(); }
           }
@@ -2552,13 +2552,15 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             const sig = fileSigKey(f);
             if ((sig && (seenSigs.has("v:" + sig) || vSigs.includes(sig))) || existingVideoDup(sp.videos, f)) { dupV++; continue; }
             try {
-              if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "mp4"));
               const mb = (f.size / (1024 * 1024)).toFixed(1);
               setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편)`, false, true);
               const up = await uploadVideoToCloud(f, liveDraft.id, pct => {
                 setStatusBox("tr-host-upload-status", `⏳ 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, true);
               });
-              if (up) { sp.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++; }
+              if (up) {
+                sp.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++;
+                if (isVidCam) setTimeout(() => saveCapturedToPhone(f, makeMediaFilename(`travel_s${sIdxNow + 1}`, (f.name||"").split(".").pop() || "mp4")), 250);
+              }
             } catch(upErr) { failed++; lastErr = upErr; }
           }
           const dupTotal = dupP + dupV;
@@ -2579,6 +2581,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         } catch(err) {
           setStatusBox("tr-host-upload-status", err.message || "미디어 업로드 실패", true, true);
           toast(err.message || "사진·동영상을 올리지 못했어요.");
+        } finally {
+          try { inpEl.value = ""; } catch(_) {}
         }
       })();
       return;

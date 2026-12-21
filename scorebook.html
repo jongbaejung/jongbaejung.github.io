@@ -1462,6 +1462,7 @@ async function deleteVideoFromCloud(v) {
 }
 
 async function fileToDataUrl(file, maxDim = 2560, quality = 0.92) {
+  if (!file || !file.size) throw new Error("촬영된 파일이 비어 있어요. 다시 찍어 주세요.");
   let blob = file;
   if ((file.type === "image/heic" || file.type === "image/heif" || /\.hei[cf]$/i.test(file.name||"")) && typeof heic2any === "function") {
     try {
@@ -8217,8 +8218,8 @@ document.addEventListener("change", async e=>{
     if(!liveDraft || !liveDraft.active) return;
     const isCamShot = e.target.id === "lv-hole-cam";
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
-    const fs = [...e.target.files];
-    e.target.value = "";
+    const inpEl = e.target;
+    const fs = [...inpEl.files];
     if(isCamShot) reopenNativeCameraOrPrompt("lv-hole-cam", `${h+1}번 홀 다음 사진 찍기`);
     const isVid = f => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i.test(f.name || "");
     const imgFiles = fs.filter(f => isCamShot || !isVid(f));
@@ -8242,18 +8243,17 @@ document.addEventListener("change", async e=>{
           if(sig && (seenSigs.has("p:"+sig) || pStore.sigs.includes(sig))){ dupP++; continue; }
           try {
             setHostUploadStatus(`⏳ 사진 올리는 중... (${idx+1}/${imgFiles.length}장)`, false);
-            if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "jpg"));
             const d = await fileToDataUrl(f, 2560, 0.92);
+            if(!d) throw new Error("사진 파일을 읽지 못했어요.");
+            if(isCamShot) setTimeout(() => saveCapturedToPhone(d, makeMediaFilename(`golf_h${h+1}`, "jpg")), 250);
             const dh = dataUrlSigHash(d);
             if(dh && pStore.hashes.includes(dh)){ dupP++; continue; }
-            if(d){
-              const u = await uploadPhotoToCloud(d, rid);
-              liveDraft.holePhotos[h].push(u);
-              travelNewPhotos.push(u);
-              if(sig){ pStore.sigs.push(sig); seenSigs.add("p:"+sig); }
-              if(dh) pStore.hashes.push(dh);
-              addedP++;
-            }
+            const u = await uploadPhotoToCloud(d, rid);
+            liveDraft.holePhotos[h].push(u);
+            travelNewPhotos.push(u);
+            if(sig){ pStore.sigs.push(sig); seenSigs.add("p:"+sig); }
+            if(dh) pStore.hashes.push(dh);
+            addedP++;
           } catch(pErr) { failed++; lastErr = pErr; }
           if((idx+1) % 10 === 0 && idx+1 < imgFiles.length) saveLiveDraft();
         }
@@ -8281,6 +8281,8 @@ document.addEventListener("change", async e=>{
         console.warn("Hole media err:", err);
         setHostUploadStatus("미디어를 넣지 못했어요. 다시 시도해 주세요", true);
         toast("미디어를 넣지 못했어요. 다시 시도해 주세요");
+      } finally {
+        try { inpEl.value = ""; } catch(_) {}
       }
     })();
     return;
@@ -8434,8 +8436,8 @@ document.addEventListener("change", async e=>{
     if(!liveDraft || !liveDraft.active) return;
     const isCamShot = e.target.id === "lv-hole-vid-cam";
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
-    const fs = [...e.target.files];
-    e.target.value = "";
+    const inpEl = e.target;
+    const fs = [...inpEl.files];
     (async()=>{
       try {
         if(!liveDraft.holeVideos || typeof liveDraft.holeVideos !== "object") liveDraft.holeVideos = {};
@@ -8450,9 +8452,11 @@ document.addEventListener("change", async e=>{
           if((sig && vSigs.includes(sig)) || existingVideoDup(liveDraft.holeVideos[h], f)){ dup++; continue; }
           try {
             setHostUploadStatus(`⏳ ${h+1}번 홀 동영상 올리는 중... (${vi+1}/${fs.length}편)`, false);
-            if(isCamShot) saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "mp4"));
             const uploaded = await uploadVideoToCloud(f, rid, pct => setHostUploadStatus(`⏳ 동영상 올리는 중... (${vi+1}/${fs.length}편) ${pct}%`, false));
-            if(uploaded){ liveDraft.holeVideos[h].push(uploaded); travelNewVideos.push(uploaded); if(sig) vSigs.push(sig); added++; }
+            if(uploaded){
+              liveDraft.holeVideos[h].push(uploaded); travelNewVideos.push(uploaded); if(sig) vSigs.push(sig); added++;
+              if(isCamShot) setTimeout(() => saveCapturedToPhone(f, makeMediaFilename(`golf_h${h+1}`, (f.name||"").split(".").pop() || "mp4")), 250);
+            }
           } catch(upErr) { failed++; lastErr = upErr; }
         }
         saveLiveDraft();
@@ -8467,6 +8471,8 @@ document.addEventListener("change", async e=>{
         console.warn("Hole video err:", err);
         setHostUploadStatus(err.message || "동영상을 올리지 못했어요. 다시 시도해 주세요", true);
         toast(err.message || "동영상을 올리지 못했어요. 다시 시도해 주세요");
+      } finally {
+        try { inpEl.value = ""; } catch(_) {}
       }
     })();
     return;
