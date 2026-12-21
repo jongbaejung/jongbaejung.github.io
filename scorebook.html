@@ -4029,15 +4029,16 @@ function viewLiveInput() {
         <span style="font-size:12px;color:${liveDraft.liveShareEnabled?"#dc2626":"var(--muted)"};font-weight:${liveDraft.liveShareEnabled?"700":"500"}">${liveDraft.liveShareEnabled?"🔴 동반자 실시간 공유 중":"입력할 때마다 바로 반영돼요"}</span>
       </div>
       ${(() => {
+        const hasSummaryBar = players.some(n => (liveDraft.scores?.[n]||[]).some(v => v !== "" && v !== undefined && v !== null && !isNaN(v)));
         const blockH = 40 + 38 + players.length * 48;
-        const topY = 84;
+        const topY = 84 + (hasSummaryBar ? 58 : 0);
         const totalH = topY + blockH * (hc === 9 ? 1 : 2) + (hc === 9 ? 6 : 12) + 44;
         const fTop = (topY / totalH * 100).toFixed(2);
         const fH = (blockH / totalH * 100).toFixed(2);
         const bTop = ((topY + blockH + 6) / totalH * 100).toFixed(2);
         const leftPct = (120 / 760 * 100).toFixed(2);
         const rightPct = ((760 - (120 + 52 * 9)) / 760 * 100).toFixed(2);
-        const mkCell = i => `<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="box-sizing:border-box;background:${i===h?"rgba(250,204,21,.22)":"transparent"};border:${i===h?"2px solid #eab308":"0"};padding:0;margin:0;cursor:pointer;border-radius:3px;width:100%;height:100%"></button>`;
+        const mkCell = i => `<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="box-sizing:border-box;background:transparent;border:0;padding:0;margin:0;cursor:pointer;width:100%;height:100%"></button>`;
         return `<div style="display:flex;gap:6px;margin-bottom:6px">
           <label for="lv-sc-ocr-file" class="btn primary" style="flex:1;min-height:40px;justify-content:center;font-size:13.5px;font-weight:800;cursor:pointer;box-sizing:border-box">📷 스코어카드 사진·캡처로 입력</label>
           <input id="lv-sc-ocr-file" type="file" accept="image/*" hidden>
@@ -5445,6 +5446,7 @@ function liveDraftAsRound(){
   });
   return {
     holeCount: hc,
+    activeHole: Number(liveDraft.hole) || 0,
     date: liveDraft.date || nowKst().slice(0, 10),
     teeTime: liveDraft.teeTime || "",
     course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드",
@@ -5597,6 +5599,7 @@ function renderScorecardToCanvas(r){
       const parSumHalf = sum((r.par || []).slice(holeStart, holeStart + 9)) || 36;
 
       // 1) 어두운 헤더 행 (상세표와 동일)
+      const tableStartY = curY;
       ctx.fillStyle = "#3b4048";
       ctx.fillRect(startX, curY, tableW, hdrH);
       ctx.fillStyle = "#ffffff";
@@ -5614,7 +5617,7 @@ function renderScorecardToCanvas(r){
       ctx.fillText("타수", x + colTotW / 2, curY + 25);
       curY += hdrH;
 
-      // 2) Par 행
+      // 2) Par(코스명) 행 — 파3/파4/파5 은은한 음영
       ctx.fillStyle = "#f3f4f6";
       ctx.fillRect(startX, curY, tableW, parH);
       ctx.strokeStyle = "#e5e7eb";
@@ -5629,9 +5632,12 @@ function renderScorecardToCanvas(r){
 
       x = startX + colNameW;
       for (let i = holeStart; i < holeStart + 9; i++) {
-        ctx.fillStyle = "#111827";
-        ctx.font = "700 16px 'Pretendard', -apple-system, sans-serif";
-        ctx.fillText(String((r.par && r.par[i]) || 4), x + colHoleW / 2, curY + 25);
+        const pVal = Number((r.par && r.par[i]) || 4);
+        ctx.fillStyle = pVal === 3 ? "#dbeafe" : (pVal === 5 ? "#fef3c7" : "#f0fdf4");
+        ctx.fillRect(x + 1, curY + 1, colHoleW - 2, parH - 2);
+        ctx.fillStyle = pVal === 3 ? "#1d4ed8" : (pVal === 5 ? "#92400e" : "#166534");
+        ctx.font = "800 16px 'Pretendard', -apple-system, sans-serif";
+        ctx.fillText(String(pVal), x + colHoleW / 2, curY + 25);
         x += colHoleW;
       }
       ctx.fillStyle = "#111827";
@@ -5689,6 +5695,15 @@ function renderScorecardToCanvas(r){
 
         curY += plH;
       });
+      if (typeof r.activeHole === "number" && r.activeHole >= holeStart && r.activeHole < holeStart + 9) {
+        const ax = startX + colNameW + (r.activeHole - holeStart) * colHoleW;
+        const ah = curY - tableStartY;
+        ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
+        ctx.fillRect(ax, tableStartY, colHoleW, ah);
+        ctx.strokeStyle = "#eab308";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(ax + 1.5, tableStartY + 1.5, colHoleW - 3, ah - 3);
+      }
     };
 
     drawHalfTable(true);
@@ -8413,9 +8428,9 @@ document.addEventListener("change", async e=>{
             filled.push(`티업(${tVal})`);
           }
           if (out.course && String(out.course).trim()) {
-            const baseC = String(out.course).trim();
+            const baseC = String(out.course).trim().replace(/\s*\([^)]*\)\s*$/, "").trim();
             const subC = Array.isArray(out.courses) ? out.courses.map(x => String(x || "").trim()).filter(Boolean).join("·") : "";
-            liveDraft.course = (subC && !baseC.includes(subC) ? `${baseC} (${subC})` : baseC).slice(0, 40);
+            liveDraft.course = baseC.slice(0, 40);
             if (subC) liveDraft.courseNames = subC;
             filled.push(`구장(${liveDraft.course})`);
           }
@@ -8426,11 +8441,31 @@ document.addEventListener("change", async e=>{
             if (cleanPlayers.length) {
               liveDraft.players = Array.from(new Set(cleanPlayers)).slice(0, 8);
               if (!liveDraft.scores) liveDraft.scores = {};
+              const parForScores = (Array.isArray(out.par) && out.par.length >= 9)
+                ? out.par.slice(0, 18).map(v => ([3,4,5].includes(Number(v)) ? Number(v) : 4))
+                : (Array.isArray(liveDraft.par) ? liveDraft.par : DEFAULT_PAR);
+              let scoreFilledCount = 0;
+              out.players.forEach(item => {
+                if (!item || typeof item !== "object") return;
+                const nm = String(item.name || "").trim().slice(0, 12);
+                if (!nm || nm.startsWith("[obje") || !liveDraft.players.includes(nm)) return;
+                const arr = Array.isArray(item.holes) ? item.holes : (Array.isArray(item.scores) ? item.scores : []);
+                if (!Array.isArray(liveDraft.scores[nm])) liveDraft.scores[nm] = Array(18).fill("");
+                arr.slice(0, 18).forEach((raw, idx) => {
+                  if (raw === null || raw === undefined || raw === "") return;
+                  const num = Number(raw);
+                  if (Number.isNaN(num)) return;
+                  const ov = item.isGross ? (num - (parForScores[idx] || 4)) : num;
+                  liveDraft.scores[nm][idx] = ov;
+                  scoreFilledCount++;
+                });
+              });
               liveDraft.players.forEach(n => {
                 if (!Array.isArray(liveDraft.scores[n])) liveDraft.scores[n] = Array(18).fill("");
               });
               Object.keys(liveDraft.scores).forEach(k => { if (k.startsWith("[obje")) delete liveDraft.scores[k]; });
               filled.push(`동반자(${liveDraft.players.length}명)`);
+              if (scoreFilledCount > 0) filled.push("점수");
             }
           }
           if (Array.isArray(out.par) && out.par.length >= 9) {
@@ -8495,9 +8530,9 @@ document.addEventListener("change", async e=>{
             : (Array.isArray(liveDraft.par) ? liveDraft.par.slice(0,18) : DEFAULT_PAR.slice());
           while (parArr.length < 18) parArr.push(4);
           if (out.course && String(out.course).trim()) {
-            const baseC = String(out.course).trim();
+            const baseC = String(out.course).trim().replace(/\s*\([^)]*\)\s*$/, "").trim();
             const subC = Array.isArray(out.courses) ? out.courses.map(x => String(x || "").trim()).filter(Boolean).join("·") : "";
-            if (!String(liveDraft.course || "").trim()) liveDraft.course = (subC && !baseC.includes(subC) ? `${baseC} (${subC})` : baseC).slice(0, 40);
+            if (!String(liveDraft.course || "").trim()) liveDraft.course = baseC.slice(0, 40);
             if (subC && !String(liveDraft.courseNames || "").trim()) liveDraft.courseNames = subC;
           }
           liveDraft.players = (Array.isArray(liveDraft.players) ? liveDraft.players : []).filter(n => typeof n === "string" && n && !n.startsWith("[obje"));
