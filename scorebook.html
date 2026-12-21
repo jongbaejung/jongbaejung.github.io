@@ -5434,7 +5434,7 @@ function liveDraftAsRound(){
   const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
   const fullPar = Array.isArray(liveDraft.par) && liveDraft.par.length >= 9 ? liveDraft.par : DEFAULT_PAR;
   const par = fullPar.slice(0, hc);
-  const players = (liveDraft.players || []).map(n => {
+  const players = (liveDraft.players || []).filter(n => typeof n === "string" && n && !n.startsWith("[obje")).map(n => {
     const sc = (liveDraft.scores && liveDraft.scores[n]) || [];
     const holes = Array.from({ length: hc }, (_, i) => {
       const v = sc[i];
@@ -5447,7 +5447,9 @@ function liveDraftAsRound(){
     holeCount: hc,
     date: liveDraft.date || nowKst().slice(0, 10),
     teeTime: liveDraft.teeTime || "",
-    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드", livePin: String(liveDraft.livePin || "").trim(), holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {}, holeMemos: (liveDraft.holeMemos && typeof liveDraft.holeMemos === "object") ? liveDraft.holeMemos : {}, holePenalties: (liveDraft.holePenalties && typeof liveDraft.holePenalties === "object") ? liveDraft.holePenalties : {},
+    course: String(liveDraft.course || "").trim() || "플레이 중 스코어카드",
+    courseNames: String(liveDraft.courseNames || "").trim(),
+    livePin: String(liveDraft.livePin || "").trim(), holePhotos: (liveDraft.holePhotos && typeof liveDraft.holePhotos === "object") ? liveDraft.holePhotos : {}, holeVideos: (liveDraft.holeVideos && typeof liveDraft.holeVideos === "object") ? liveDraft.holeVideos : {}, holeMemos: (liveDraft.holeMemos && typeof liveDraft.holeMemos === "object") ? liveDraft.holeMemos : {}, holePenalties: (liveDraft.holePenalties && typeof liveDraft.holePenalties === "object") ? liveDraft.holePenalties : {},
     par,
     whiteMeters: Array.isArray(liveDraft.whiteMeters) && liveDraft.whiteMeters.length === 18 ? liveDraft.whiteMeters : Array(18).fill(""),
     ladyMeters: Array.isArray(liveDraft.ladyMeters) && liveDraft.ladyMeters.length === 18 ? liveDraft.ladyMeters : Array(18).fill(""),
@@ -5621,7 +5623,9 @@ function renderScorecardToCanvas(r){
 
       ctx.fillStyle = "#374151";
       ctx.font = "bold 16px 'Pretendard', -apple-system, sans-serif";
-      ctx.fillText("Par", startX + colNameW / 2, curY + 25);
+      const _cParts = String(r.courseNames || "").split(/[·\/,\|]+/).map(s => s.trim()).filter(Boolean);
+      const _halfLabel = _cParts[holeStart === 0 ? 0 : 1] || (holeStart === 0 ? "In" : "Out");
+      ctx.fillText(_halfLabel.slice(0, 8), startX + colNameW / 2, curY + 25);
 
       x = startX + colNameW;
       for (let i = holeStart; i < holeStart + 9; i++) {
@@ -8416,13 +8420,16 @@ document.addEventListener("change", async e=>{
             filled.push(`구장(${liveDraft.course})`);
           }
           if (Array.isArray(out.players) && out.players.length) {
-            const cleanPlayers = out.players.map(n => String(n || "").trim().slice(0, 12)).filter(Boolean);
+            const cleanPlayers = out.players
+              .map(item => String((item && typeof item === "object") ? (item.name || "") : (item || "")).trim().slice(0, 12))
+              .filter(n => n && !n.startsWith("[obje"));
             if (cleanPlayers.length) {
               liveDraft.players = Array.from(new Set(cleanPlayers)).slice(0, 8);
               if (!liveDraft.scores) liveDraft.scores = {};
               liveDraft.players.forEach(n => {
                 if (!Array.isArray(liveDraft.scores[n])) liveDraft.scores[n] = Array(18).fill("");
               });
+              Object.keys(liveDraft.scores).forEach(k => { if (k.startsWith("[obje")) delete liveDraft.scores[k]; });
               filled.push(`동반자(${liveDraft.players.length}명)`);
             }
           }
@@ -8493,16 +8500,19 @@ document.addEventListener("change", async e=>{
             if (!String(liveDraft.course || "").trim()) liveDraft.course = (subC && !baseC.includes(subC) ? `${baseC} (${subC})` : baseC).slice(0, 40);
             if (subC && !String(liveDraft.courseNames || "").trim()) liveDraft.courseNames = subC;
           }
+          liveDraft.players = (Array.isArray(liveDraft.players) ? liveDraft.players : []).filter(n => typeof n === "string" && n && !n.startsWith("[obje"));
+          if (liveDraft.scores) Object.keys(liveDraft.scores).forEach(k => { if (k.startsWith("[obje")) delete liveDraft.scores[k]; });
+          const curPlayers2 = liveDraft.players.slice();
           const empties = [];
           const diffs = [];
           out.players.forEach(p => {
-            const nm = String(p.name || "").trim();
-            if (!nm) return;
-            const matchNm = curPlayers.find(x => x === nm || x.includes(nm) || nm.includes(x)) || nm;
+            const nm = String((p && typeof p === "object") ? (p.name || "") : (p || "")).trim().slice(0, 12);
+            if (!nm || nm.startsWith("[obje")) return;
+            const matchNm = curPlayers2.find(x => x === nm || x.includes(nm) || nm.includes(x)) || nm;
             if (!liveDraft.players.includes(matchNm)) liveDraft.players.push(matchNm);
             if (!liveDraft.scores) liveDraft.scores = {};
             if (!Array.isArray(liveDraft.scores[matchNm])) liveDraft.scores[matchNm] = Array(18).fill("");
-            const arr = Array.isArray(p.holes) ? p.holes : (Array.isArray(p.scores) ? p.scores : []);
+            const arr = (p && typeof p === "object") ? (Array.isArray(p.holes) ? p.holes : (Array.isArray(p.scores) ? p.scores : [])) : [];
             for (let i = 0; i < hc; i++) {
               const raw = arr[i];
               if (raw === null || raw === undefined || raw === "") continue;
