@@ -8365,26 +8365,49 @@ document.addEventListener("change", async e=>{
           const b64 = String(dataUrl).split(",")[1] || "";
           const mime = file.type || "image/jpeg";
           const out = await geminiVisionJson(
-            "이 골프 예약 확인서, 카톡 캡처, 코스 안내판, 또는 스코어카드 사진에서 라운드 설정 정보를 추출해 JSON으로만 답해. 형식: {\"date\":\"YYYY-MM-DD 또는 빈문자열\",\"teeTime\":\"HH:MM 또는 빈문자열\",\"course\":\"골프장이름 또는 빈문자열\",\"players\":[\"이름1\",\"이름2\"],\"par\":[4,4,3,...],\"holeCount\":18}. 확인되지 않은 항목은 빈문자열 또는 빈배열로 둬. par는 확실히 보일 때만 3,4,5 배열(9개 또는 18개)로 넣어.",
+            "이 골프 스코어카드(스마트스코어 등)나 예약 확인서/카톡 캡처/안내판 사진에서 아래 정보를 빠짐없이 찾아 JSON으로만 답해.\n"
+            + "1) date: DATE 항목 날짜를 YYYY-MM-DD 형식으로 (예: 2026/12/15 -> 2026-12-15)\n"
+            + "2) teeTime: TEE OFF 시간을 24시간 HH:MM 형식으로 (예: PM 12:07 -> 12:07, PM 1:30 -> 13:30, AM 7:15 -> 07:15)\n"
+            + "3) course: 왼쪽 상단 로고나 제목의 골프장 이름 (예: UNIISLAND, 유니아일랜드, 파주CC 등)\n"
+            + "4) players: 점수표 왼쪽 열의 모든 동반자 이름을 위에서 아래 순서대로 중복 없이 (예: [\"정종배\",\"김현철\",\"이정선\",\"조선희\"])\n"
+            + "5) par: 전/후반(in/out 또는 out/in) 표의 PAR 행 숫자를 위 표에서 아래 표 순서대로 18개(9홀이면 9개) 배열로\n"
+            + "6) holeCount: 18 또는 9\n"
+            + "형식: {\"date\":\"2026-12-15\",\"teeTime\":\"12:07\",\"course\":\"UNIISLAND\",\"players\":[\"정종배\",\"김현철\",\"이정선\",\"조선희\"],\"par\":[5,4,4,...],\"holeCount\":18}. 없는 항목만 빈값.",
             { images: [{ mimeType: mime, data: b64 }] }
           );
           if (!out || typeof out !== "object") {
             toast("⚠️ 사진에서 정보를 읽지 못했어요. 글자가 잘 보이는 사진으로 다시 시도해 주세요.");
             return;
           }
+          const normDate = s => {
+            const m = String(s || "").trim().match(/(\d{4})[\/\.\-\s년]+(\d{1,2})[\/\.\-\s월]+(\d{1,2})/);
+            return m ? `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}` : "";
+          };
+          const normTime = s => {
+            const txt = String(s || "").trim().toUpperCase();
+            const m = txt.match(/(AM|PM|오전|오후)?\s*(\d{1,2})\s*[:시]\s*(\d{2})/i);
+            if (!m) return "";
+            let hh = Number(m[2]);
+            const mm = m[3];
+            const ap = (m[1] || "").toUpperCase();
+            if ((ap === "PM" || ap === "오후") && hh < 12) hh += 12;
+            if ((ap === "AM" || ap === "오전") && hh === 12) hh = 0;
+            return `${String(hh).padStart(2,"0")}:${mm}`;
+          };
           const filled = [];
-          if (out.date && /^\d{4}-\d{2}-\d{2}$/.test(String(out.date).trim())) {
-            liveDraft.date = String(out.date).trim();
-            filled.push("날짜");
+          const dVal = normDate(out.date);
+          if (dVal) {
+            liveDraft.date = dVal;
+            filled.push(`날짜(${dVal})`);
           }
-          if (out.teeTime && /^\d{1,2}:\d{2}$/.test(String(out.teeTime).trim())) {
-            const parts = String(out.teeTime).trim().split(":");
-            liveDraft.teeTime = `${parts[0].padStart(2,"0")}:${parts[1]}`;
-            filled.push("티업시간");
+          const tVal = normTime(out.teeTime);
+          if (tVal) {
+            liveDraft.teeTime = tVal;
+            filled.push(`티업(${tVal})`);
           }
           if (out.course && String(out.course).trim()) {
             liveDraft.course = String(out.course).trim().slice(0, 40);
-            filled.push("구장명");
+            filled.push(`구장(${liveDraft.course})`);
           }
           if (Array.isArray(out.players) && out.players.length) {
             const cleanPlayers = out.players.map(n => String(n || "").trim().slice(0, 12)).filter(Boolean);
@@ -8437,12 +8460,21 @@ document.addEventListener("change", async e=>{
           const mime = file.type || "image/jpeg";
           const curPlayers = Array.isArray(liveDraft.players) ? liveDraft.players : [];
           const out = await geminiVisionJson(
-            `이 골프 스코어카드 사진에서 골프장 이름, 홀별 Par(3/4/5), 선수별 홀별 타수를 JSON으로만 답해. 현재 선수 이름 참고: ${curPlayers.join(", ")}. 형식: {"course":"이름","par":[4,4,3,...],"players":[{"name":"이름","scores":[0,1,-1,null,...],"isGross":false}]}. 사진에 4,5,6 같은 총타수가 적혀 있으면 isGross:true로 두고 그대로 넣어. 오버타수(-1,0,+1)면 isGross:false로 넣어. 미입력 빈 칸은 null.`,
+            `이 골프 스코어카드(스마트스코어 등) 사진에서 날짜, 티업시간, 골프장 이름(로고 포함), 홀별 Par(3/4/5), 모든 선수별 홀별 타수를 JSON으로만 답해. 현재 선수 참고: ${curPlayers.join(", ")}. 형식: {"date":"2026-12-15","teeTime":"12:07","course":"이름","par":[5,4,4,...],"players":[{"name":"이름","scores":[0,1,-1,null,...],"isGross":false}]}. DATE는 YYYY-MM-DD, TEE OFF는 24시간 HH:MM으로 변환. 위 표(in/out)→아래 표 순서로 18홀 모두 넣어. 4,5,6 같은 총타수면 isGross:true, 0,1,2,-1 같은 오버타수면 isGross:false. 빈 칸은 null.`,
             { images: [{ mimeType: mime, data: b64 }] }
           );
           if (!out || !Array.isArray(out.players) || !out.players.length) {
             toast("⚠️ 사진에서 스코어를 읽지 못했어요. 글자가 선명한 사진으로 다시 시도해 주세요.");
             return;
+          }
+          const dm = String(out.date || "").trim().match(/(\d{4})[\/\.\-\s년]+(\d{1,2})[\/\.\-\s월]+(\d{1,2})/);
+          if (dm) liveDraft.date = `${dm[1]}-${dm[2].padStart(2,"0")}-${dm[3].padStart(2,"0")}`;
+          const tm = String(out.teeTime || "").trim().toUpperCase().match(/(AM|PM|오전|오후)?\s*(\d{1,2})\s*[:시]\s*(\d{2})/i);
+          if (tm) {
+            let hh = Number(tm[2]); const ap = (tm[1] || "").toUpperCase();
+            if ((ap === "PM" || ap === "오후") && hh < 12) hh += 12;
+            if ((ap === "AM" || ap === "오전") && hh === 12) hh = 0;
+            liveDraft.teeTime = `${String(hh).padStart(2,"0")}:${tm[3]}`;
           }
           const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
           const parArr = (Array.isArray(out.par) && out.par.length >= 9)
