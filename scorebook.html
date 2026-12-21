@@ -4016,7 +4016,7 @@ function viewLiveInput() {
         const bTop = ((topY + blockH + 6) / totalH * 100).toFixed(2);
         const leftPct = (120 / 760 * 100).toFixed(2);
         const rightPct = ((760 - (120 + 52 * 9)) / 760 * 100).toFixed(2);
-        const mkCell = i => `<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="background:${i===h?"rgba(250,204,21,.22)":"transparent"};border:${i===h?"2px solid #eab308":"0"};padding:0;margin:0;cursor:pointer;border-radius:3px;width:100%;height:100%"></button>`;
+        const mkCell = i => `<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="box-sizing:border-box;background:${i===h?"rgba(250,204,21,.22)":"transparent"};border:${i===h?"2px solid #eab308":"0"};padding:0;margin:0;cursor:pointer;border-radius:3px;width:100%;height:100%"></button>`;
         return `<div style="position:relative;border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
           <img id="live-sc-preview-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
           <div style="position:absolute;left:${leftPct}%;right:${rightPct}%;top:${fTop}%;height:${fH}%;display:grid;grid-template-columns:repeat(9,1fr);z-index:2">
@@ -4027,8 +4027,8 @@ function viewLiveInput() {
           </div>`:""}
         </div>`;
       })()}
-      ${window.__livePopOpen ? `<div data-act="live-hole-pop-close" style="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:12px">
-        <div onclick="event.stopPropagation()" style="width:100%;max-width:480px;max-height:90vh;overflow-y:auto;background:#102318;color:#f1f5f9;border:2px solid #eab308;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:10px">
+      ${window.__livePopOpen ? `<div style="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:12px">
+        <div style="width:100%;max-width:480px;max-height:90vh;overflow-y:auto;background:#102318;color:#f1f5f9;border:2px solid #eab308;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.15);padding-bottom:8px">
             <b style="font-size:18px;color:#ffd666">⛳ ${h+1}번 홀 점수 입력 · PAR ${curPar}</b>
             <button type="button" class="btn small" data-act="live-hole-pop-close" style="min-height:36px;padding:0 13px;font-weight:900;background:#fff;color:#12301f">✕ 닫기</button>
