@@ -3884,32 +3884,45 @@ function viewLiveInput() {
   const totalNeeded = players.length * hc;
   const all18Done = players.length > 0 && totalFilled === totalNeeded;
 
-  // 항상 보이는 인터랙티브 스코어카드 (홀 번호·파·점수 칸 어디든 클릭 시 바로 해당 홀 입력/수정)
-  const H = [...Array(hc).keys()];
-  const actTh = i => `<th data-act="live-hole" data-h="${i}" style="cursor:pointer;${i===h?"background:#ffd666;color:#12301f;font-weight:900;box-shadow:inset 0 0 0 2px #12301f":""}">${i+1}</th>`;
-  const actPar = i => `<td data-act="live-hole" data-h="${i}" style="cursor:pointer;${i===h?"background:#fef3c7;color:#12301f;font-weight:900":""}">${par[i]}</td>`;
-  const tableHtml = `<div style="font-size:11.5px;color:#166534;font-weight:800;margin:2px 0 4px">👆 스코어카드에서 홀 번호나 점수 칸을 누르면 바로 입력·수정돼요</div>
-    <div class="sc-scroll"><table class="sc">
-      <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(actTh).join("")}<th class="sub">OUT</th>${hc>9?`${H.slice(9).map(actTh).join("")}<th class="sub">IN</th>`:""}<th class="sub">합계</th></tr>
-      <tr class="par"><td class="name">파</td>${H.slice(0,9).map(actPar).join("")}<td class="sub">${sum(par.slice(0,9))}</td>${hc>9?`${H.slice(9).map(actPar).join("")}<td class="sub">${sum(par.slice(9))}</td>`:""}<td class="sub">${sum(par.slice(0,hc))}</td></tr>
-      ${players.map(n => {
-        const sc = liveDraft.scores?.[n] || [];
-        const info = livePlayerSummary(n);
-        const cell = i => {
-          const v = sc[i];
-          const hiStyle = i===h ? "background:#fef9c3;box-shadow:inset 0 0 0 1.5px #eab308;font-weight:900;" : "";
-          if (v === "" || v === undefined || v === null || isNaN(v)) return `<td data-act="live-hole" data-h="${i}" style="cursor:pointer;${hiStyle}">·</td>`;
-          const d = Number(v);
-          return `<td data-act="live-hole" data-h="${i}" class="${cls(d)}" style="cursor:pointer;${hiStyle}">${d===0?"0":(d>0?`+${d}`:d)}</td>`;
-        };
-        const outVals = sc.slice(0,9).filter(v=>v!==""&&!isNaN(v)).map(Number);
-        const inVals = hc>9 ? sc.slice(9,18).filter(v=>v!==""&&!isNaN(v)).map(Number) : [];
-        const outStr = outVals.length ? `${sum(outVals)>=0?"+":""}${sum(outVals)}` : "";
-        const inStr = inVals.length ? `${sum(inVals)>=0?"+":""}${sum(inVals)}` : "";
-        const totStr = info.played ? `${info.plusSum>=0?"+":""}${info.plusSum} (${info.grossSum})` : "";
-        return `<tr><td class="name">${esc(n)}</td>${H.slice(0,9).map(cell).join("")}<td class="sub">${outStr}</td>${hc>9?`${H.slice(9).map(cell).join("")}<td class="sub">${inStr}</td>`:""}<td class="sub"><b>${totStr}</b></td></tr>`;
-      }).join("")}
-    </table></div>`;
+  // 사진과 똑같은 전/후반 2줄 스코어카드 (가로 스크롤 없음 · 탭하면 그 홀 입력 팝업)
+  const makeHalfCard = (titleLabel, idxs, subLbl) => {
+    const ths = idxs.map(i => `<th data-act="live-hole-pop" data-h="${i}" style="cursor:pointer;padding:6px 2px;font-size:12px;${i===h?"background:#ffd666;color:#12301f;font-weight:900;border-radius:4px":""}">${i+1}</th>`).join("");
+    const pars = idxs.map(i => `<td data-act="live-hole-pop" data-h="${i}" style="cursor:pointer;padding:5px 2px;font-size:12px;font-weight:700;${i===h?"background:#fef3c7;color:#12301f":""}">${par[i]}</td>`).join("");
+    const rows = players.map(n => {
+      const sc = liveDraft.scores?.[n] || [];
+      const tds = idxs.map(i => {
+        const v = sc[i];
+        const hi = i===h ? "background:#fef9c3;box-shadow:inset 0 0 0 1.5px #eab308;" : "";
+        if (v === "" || v === undefined || v === null || isNaN(v)) return `<td data-act="live-hole-pop" data-h="${i}" style="cursor:pointer;padding:8px 2px;color:#cbd5e1;${hi}">·</td>`;
+        const d = Number(v);
+        const bg = d < 0 ? "#dbeafe" : (d >= 2 ? "#fee2e2" : (d === 1 ? "#fff7ed" : "#f8fafc"));
+        const fc = d < 0 ? "#1d4ed8" : (d >= 2 ? "#b91c1c" : (d === 1 ? "#c2410c" : "#111827"));
+        return `<td data-act="live-hole-pop" data-h="${i}" style="cursor:pointer;padding:8px 2px;font-weight:900;font-size:13px;background:${bg};color:${fc};${hi}">${d===0?"0":(d>0?`+${d}`:d)}</td>`;
+      }).join("");
+      const vals = idxs.map(i => sc[i]).filter(v => v !== "" && v !== undefined && v !== null && !isNaN(v)).map(Number);
+      const pSum = vals.length ? sum(vals) : null;
+      const gSum = vals.length ? sum(idxs.map((i, k) => (sc[i]!==""&&!isNaN(sc[i])) ? par[i]+Number(sc[i]) : 0)) : null;
+      return `<tr>
+        <td style="text-align:left;padding:8px 6px;font-weight:800;font-size:12.5px;white-space:nowrap;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;left:0">${esc(n)}</td>
+        ${tds}
+        <td style="padding:8px 3px;font-weight:900;font-size:12px;background:#f1f5f9;border-bottom:1px solid #e5e7eb">${pSum===null?"-":(pSum===0?"0":(pSum>0?`+${pSum}`:pSum))}</td>
+        <td style="padding:8px 3px;font-weight:900;font-size:12px;background:#ecfdf5;color:#14532d;border-bottom:1px solid #e5e7eb">${gSum===null?"-":gSum}</td>
+      </tr>`;
+    }).join("");
+    return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:12px;margin-bottom:${subLbl==="OUT"&&hc>9?"8px":"0"}">
+      <tr style="background:#263238;color:#fff"><th style="width:58px;text-align:left;padding:6px;font-size:11px">HOLE</th>${ths}<th style="width:30px;padding:6px 2px;font-size:11px">T</th><th style="width:34px;padding:6px 2px;font-size:11px">타수</th></tr>
+      <tr style="background:#f8fafc;color:#334155;border-bottom:1px solid #cbd5e1"><td style="text-align:left;padding:5px 6px;font-size:11px;font-weight:800">Par</td>${pars}<td style="padding:5px 2px;font-weight:800">${sum(idxs.map(i=>par[i]))}</td><td style="padding:5px 2px;font-weight:800">${sum(idxs.map(i=>par[i]))}</td></tr>
+      ${rows}
+    </table>`;
+  };
+  const tableHtml = `<div style="border-radius:12px;overflow:hidden;border:2px solid #14532d;box-shadow:0 3px 10px rgba(0,0,0,.08);background:#fff">
+    <div style="background:#14532d;color:#fff;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <div><div style="font-size:10.5px;opacity:.85">⛳ 정종배 스코어북 · 누르면 바로 입력</div><div style="font-size:16px;font-weight:900">플레이 중 스코어카드</div></div>
+      <div style="font-size:11.5px;font-weight:800;opacity:.95">${esc(liveDraft.date||"")}${liveDraft.teeTime?` · ${esc(liveDraft.teeTime)}`:""}</div>
+    </div>
+    ${makeHalfCard("전반", [0,1,2,3,4,5,6,7,8], "OUT")}
+    ${hc>9 ? makeHalfCard("후반", [9,10,11,12,13,14,15,16,17], "IN") : ""}
+  </div>`;
 
   const curHolePhotos = (liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : []; const curHoleVideos = (liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
   const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
@@ -3963,6 +3976,11 @@ function viewLiveInput() {
 
     ${tableHtml}
 
+    ${liveDraft.popOpen ? `<div style="border:2px solid #eab308;border-radius:14px;padding:10px;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.14);margin-top:8px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <b style="font-size:14.5px;color:#12301f">✏️ ${h+1}번 홀 입력 · 수정</b>
+        <button type="button" class="btn small" data-act="live-hole-pop-close" style="min-height:32px;padding:0 12px;font-weight:800;border-color:#94a3b8">✕ 닫기</button>
+      </div>
     <div class="live-hero">
       <button class="live-nav-btn" data-act="live-hole" data-h="${h-1}" ${h<=0?"disabled":""}>◀ 이전</button>
       <div class="live-hero-mid">
@@ -4016,17 +4034,14 @@ function viewLiveInput() {
       <button type="button" class="btn" data-act="live-all-bogey" style="flex:1;min-height:38px;border-radius:999px;justify-content:center;font-size:14px;font-weight:800;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;box-shadow:0 1px 4px rgba(37,99,235,0.12)">🟦 전원 보기 (+1)</button>
     </div>
 
-    ${playerCards} <div style="display:flex;justify-content:flex-start;align-items:center;gap:8px">
-      <button class="btn small" data-act="live-toggle-table">${liveDraft.showTable?"▲ 전체 표 접기":`📋 전체 ${hc}홀 표 보기`}</button>
-    </div>
+    ${playerCards}
+    </div>` : ""}
     <div id="live-sc-preview-wrap" style="margin-top:8px;padding-top:10px;border-top:1.5px dashed var(--line)">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap">
-        <b style="font-size:15px;color:var(--ink)">📸 실시간 스코어카드</b>
+        <b style="font-size:14px;color:var(--ink)">🔴 공유 설정</b>
         <span style="font-size:12px;color:${liveDraft.liveShareEnabled?"#dc2626":"var(--muted)"};font-weight:${liveDraft.liveShareEnabled?"700":"500"}">${liveDraft.liveShareEnabled?"🔴 동반자 실시간 공유 중":"입력할 때마다 바로 반영돼요"}</span>
       </div>
-      <div style="border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
-        <img id="live-sc-preview-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
-      </div>
+      <div style="display:none"><img id="live-sc-preview-img" alt="실시간 스코어카드"></div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
         <span style="font-size:12px;font-weight:700;color:#475569;white-space:nowrap">🔐 동반자 업로드 비번</span>
         <input id="lv-live-pin" type="text" placeholder="비밀번호 설정 (예: 1234)" value="${esc(liveDraft.livePin || "")}" style="flex:1;min-height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
@@ -7778,6 +7793,26 @@ document.addEventListener("click", async e=>{
     const removed = liveDraft.players.splice(idx, 1)[0];
     if(removed && liveDraft.scores) delete liveDraft.scores[removed];
     saveLiveDraft(); render(); return;
+  }
+  if(a==="live-hole-pop-close"){
+    liveDraft.popOpen = false;
+    saveLiveDraft();
+    render();
+    return;
+  }
+  if(a==="live-hole-pop"){
+    const nh = Number(b.dataset.h);
+    if (!Number.isNaN(nh)) {
+      liveDraft.hole = Math.max(0, Math.min((liveDraft.holeCount||18)-1, nh));
+      liveDraft.popOpen = true;
+      saveLiveDraft();
+      render();
+      setTimeout(() => {
+        const el = document.querySelector(".live-hero");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 40);
+    }
+    return;
   }
   if(a==="live-hole"){
     const nh = +t.dataset.h;
