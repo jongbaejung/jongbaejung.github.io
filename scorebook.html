@@ -1009,6 +1009,9 @@ async function geminiVisionJson(prompt, opts = {}) {
       const comma = target.preview.indexOf(",");
       mimeType = target.preview.slice(5, target.preview.indexOf(";")) || "image/jpeg";
       base64 = target.preview.slice(comma + 1);
+    } else if (typeof target.data === "string" && target.data) {
+      mimeType = target.mimeType || "image/jpeg";
+      base64 = target.data;
     } else if (target instanceof Blob) {
       mimeType = target.type || "image/jpeg";
       base64 = await new Promise((res, rej) => {
@@ -1055,7 +1058,7 @@ JSON 스키마:
       
       const body = {
         contents: [{ role: "user", parts }],
-        generationConfig: { responseMimeType: "application/json" },
+        generationConfig: { responseMimeType: "application/json", temperature: 0 },
         systemInstruction: { parts: [{ text: systemInstruction }] }
       };
 
@@ -8406,7 +8409,10 @@ document.addEventListener("change", async e=>{
             filled.push(`티업(${tVal})`);
           }
           if (out.course && String(out.course).trim()) {
-            liveDraft.course = String(out.course).trim().slice(0, 40);
+            const baseC = String(out.course).trim();
+            const subC = Array.isArray(out.courses) ? out.courses.map(x => String(x || "").trim()).filter(Boolean).join("·") : "";
+            liveDraft.course = (subC && !baseC.includes(subC) ? `${baseC} (${subC})` : baseC).slice(0, 40);
+            if (subC) liveDraft.courseNames = subC;
             filled.push(`구장(${liveDraft.course})`);
           }
           if (Array.isArray(out.players) && out.players.length) {
@@ -8481,6 +8487,12 @@ document.addEventListener("change", async e=>{
             ? out.par.slice(0,18).map(v => ([3,4,5].includes(Number(v)) ? Number(v) : 4))
             : (Array.isArray(liveDraft.par) ? liveDraft.par.slice(0,18) : DEFAULT_PAR.slice());
           while (parArr.length < 18) parArr.push(4);
+          if (out.course && String(out.course).trim()) {
+            const baseC = String(out.course).trim();
+            const subC = Array.isArray(out.courses) ? out.courses.map(x => String(x || "").trim()).filter(Boolean).join("·") : "";
+            if (!String(liveDraft.course || "").trim()) liveDraft.course = (subC && !baseC.includes(subC) ? `${baseC} (${subC})` : baseC).slice(0, 40);
+            if (subC && !String(liveDraft.courseNames || "").trim()) liveDraft.courseNames = subC;
+          }
           const empties = [];
           const diffs = [];
           out.players.forEach(p => {
@@ -8490,7 +8502,7 @@ document.addEventListener("change", async e=>{
             if (!liveDraft.players.includes(matchNm)) liveDraft.players.push(matchNm);
             if (!liveDraft.scores) liveDraft.scores = {};
             if (!Array.isArray(liveDraft.scores[matchNm])) liveDraft.scores[matchNm] = Array(18).fill("");
-            const arr = Array.isArray(p.scores) ? p.scores : [];
+            const arr = Array.isArray(p.holes) ? p.holes : (Array.isArray(p.scores) ? p.scores : []);
             for (let i = 0; i < hc; i++) {
               const raw = arr[i];
               if (raw === null || raw === undefined || raw === "") continue;
