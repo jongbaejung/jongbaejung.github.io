@@ -3980,8 +3980,8 @@ function viewLiveInput() {
     <!-- 상단 홀 좌우 넘기기 바 제거: 아래 스코어카드에서 홀을 직접 눌러 팝업 입력 -->
 
     <div style="display:flex;flex-direction:column;gap:4px">
-      <button class="btn${liveVoiceListening?" danger":" primary"}" data-act="live-voice" style="width:100%;min-height:40px;justify-content:center;font-size:14.5px;font-weight:800;${liveVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":""}">${liveVoiceListening?"🔴 듣는 중... (누르면 중지)":"🎙️ 말로 타수 입력 (예: 종배 파 · 전원 보기)"}</button>
-      ${liveVoiceStatus ? `<div id="lv-voice-status" style="padding:8px 10px;border-radius:8px;background:${liveVoiceStatus.startsWith("✅")?"#f0fdf4":(liveVoiceStatus.startsWith("⚠️")?"#fff7ed":"#eff6ff")};border:1px solid ${liveVoiceStatus.startsWith("✅")?"#bbf7d0":(liveVoiceStatus.startsWith("⚠️")?"#fed7aa":"#bfdbfe")};font-size:12.5px;color:${liveVoiceStatus.startsWith("✅")?"#166534":(liveVoiceStatus.startsWith("⚠️")?"#9a3412":"#1e40af")};line-height:1.4">${esc(liveVoiceStatus)}</div>` : ""}
+      <label for="lv-sc-ocr-file" class="btn primary" style="width:100%;min-height:42px;justify-content:center;font-size:14.5px;font-weight:800;cursor:pointer;box-sizing:border-box">📷 스코어카드 사진으로 입력</label>
+      <input id="lv-sc-ocr-file" type="file" accept="image/*" hidden>
     </div>
 
     <!-- moved -->
@@ -4043,6 +4043,36 @@ function viewLiveInput() {
           </div>`:""}
         </div>`;
       })()}
+      ${window.__liveOcrMerge ? (() => {
+        const m = window.__liveOcrMerge;
+        const fmt = v => (v===""||v===undefined||v===null||isNaN(v)) ? "빈칸" : (Number(v)===0?"E":(Number(v)>0?`+${v}`:`${v}`));
+        return `<div style="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:12px">
+          <div style="width:100%;max-width:480px;max-height:90vh;overflow-y:auto;background:#102318;color:#f1f5f9;border:2px solid #4ade80;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.15);padding-bottom:8px">
+              <b style="font-size:16.5px;color:#86efac">📷 스코어카드 사진 확인</b>
+              <button type="button" class="btn small" data-act="live-ocr-cancel" style="min-height:34px;padding:0 12px;font-weight:900;background:#fff;color:#12301f">✕ 닫기</button>
+            </div>
+            <div style="font-size:12.5px;color:#cbd5e1;line-height:1.45">
+              빈 칸 <b>${m.emptyCount}개</b> 추가 가능 · 기존 입력과 다른 홀 <b>${m.diffs.length}개</b>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button type="button" class="btn primary" data-act="live-ocr-apply-empty" style="min-height:42px;justify-content:center;font-weight:900;background:#16a34a;border-color:#16a34a">➕ 빈 칸(미입력)만 추가하기 (${m.emptyCount}개)</button>
+              <button type="button" class="btn" data-act="live-ocr-apply-all" style="min-height:40px;justify-content:center;font-weight:800;background:#fef3c7;color:#78350f;border-color:#f59e0b">📸 사진 값으로 전부 덮어쓰기</button>
+            </div>
+            ${m.diffs.length ? `<div style="border-top:1px solid rgba(255,255,255,.15);padding-top:8px;display:flex;flex-direction:column;gap:6px">
+              <div style="font-size:12.5px;font-weight:800;color:#ffd666">🔀 다른 홀 개별 선택 (선택 후 아래 [선택 반영] 누르기)</div>
+              ${m.diffs.map((d,idx)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,.07);border-radius:8px;padding:7px 9px;font-size:12.5px">
+                <span style="min-width:0;flex:1"><b>${d.h+1}H · ${esc(d.name)}</b><br><span style="color:#94a3b8">기존 ${fmt(d.oldVal)} vs 사진 ${fmt(d.newVal)}</span></span>
+                <div style="display:flex;gap:4px;flex-shrink:0">
+                  <button type="button" class="btn small" data-act="live-ocr-pick" data-i="${idx}" data-v="old" style="padding:4px 8px;font-weight:800;${d.pick==="old"?"background:#fff;color:#12301f":"background:rgba(255,255,255,.1);color:#e2e8f0"}">기존</button>
+                  <button type="button" class="btn small" data-act="live-ocr-pick" data-i="${idx}" data-v="new" style="padding:4px 8px;font-weight:800;${d.pick==="new"?"background:#ffd666;color:#12301f":"background:rgba(255,255,255,.1);color:#e2e8f0"}">사진</button>
+                </div>
+              </div>`).join("")}
+              <button type="button" class="btn primary" data-act="live-ocr-apply-pick" style="min-height:42px;justify-content:center;font-weight:900;background:#ffd666;color:#12301f;border-color:#ffd666">✓ 선택한 대로 반영 (빈 칸도 함께 추가)</button>
+            </div>` : ""}
+          </div>
+        </div>`;
+      })() : ""}
       ${window.__livePopOpen ? `<div style="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:12px">
         <div style="width:100%;max-width:480px;max-height:90vh;overflow-y:auto;background:#102318;color:#f1f5f9;border:2px solid #eab308;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.15);padding-bottom:8px">
@@ -7814,6 +7844,39 @@ document.addEventListener("click", async e=>{
     if(removed && liveDraft.scores) delete liveDraft.scores[removed];
     saveLiveDraft(); render(); return;
   }
+  if(a==="live-ocr-cancel"){
+    window.__liveOcrMerge = null; render(); return;
+  }
+  if(a==="live-ocr-pick"){
+    const idx = Number(t.dataset.i);
+    if (window.__liveOcrMerge && window.__liveOcrMerge.diffs[idx]) {
+      window.__liveOcrMerge.diffs[idx].pick = t.dataset.v === "new" ? "new" : "old";
+      render();
+    }
+    return;
+  }
+  if(a==="live-ocr-apply-empty" || a==="live-ocr-apply-all" || a==="live-ocr-apply-pick"){
+    const m = window.__liveOcrMerge;
+    if (m && liveDraft) {
+      if (m.par && m.par.length >= 9) liveDraft.par = m.par;
+      if (m.course && !String(liveDraft.course||"").trim()) liveDraft.course = m.course;
+      if (!liveDraft.scores) liveDraft.scores = {};
+      m.empties.forEach(e => {
+        if (!Array.isArray(liveDraft.scores[e.name])) liveDraft.scores[e.name] = Array(18).fill("");
+        liveDraft.scores[e.name][e.h] = e.newVal;
+      });
+      if (a==="live-ocr-apply-all") {
+        m.diffs.forEach(d => { liveDraft.scores[d.name][d.h] = d.newVal; });
+      } else if (a==="live-ocr-apply-pick") {
+        m.diffs.forEach(d => { if (d.pick==="new") liveDraft.scores[d.name][d.h] = d.newVal; });
+      }
+      saveLiveDraft();
+      toast(a==="live-ocr-apply-empty" ? `✅ 빈 칸 ${m.empties.length}개만 추가했어요!` : a==="live-ocr-apply-all" ? "✅ 사진 값으로 모두 반영했어요!" : "✅ 선택한 대로 반영했어요!");
+    }
+    window.__liveOcrMerge = null;
+    render();
+    return;
+  }
   if(a==="live-setup-par-cycle"){
     const hi = Number(t.dataset.h);
     if (!Number.isNaN(hi) && hi >= 0 && hi < 18) {
@@ -8281,6 +8344,71 @@ document.addEventListener("keydown", e=>{
   }
 });
 document.addEventListener("change", async e=>{
+  if(e.target.id==="lv-sc-ocr-file" && e.target.files?.length){
+    const file = e.target.files[0];
+    if (liveDraft) {
+      toast("📷 스코어카드 사진을 읽고 있어요… (10~20초)");
+      (async () => {
+        try {
+          const dataUrl = await new Promise((res, rej) => {
+            const rd = new FileReader();
+            rd.onload = () => res(rd.result);
+            rd.onerror = rej;
+            rd.readAsDataURL(file);
+          });
+          const b64 = String(dataUrl).split(",")[1] || "";
+          const mime = file.type || "image/jpeg";
+          const curPlayers = Array.isArray(liveDraft.players) ? liveDraft.players : [];
+          const out = await geminiVisionJson(
+            `이 골프 스코어카드 사진에서 골프장 이름, 홀별 Par(3/4/5), 선수별 홀별 타수를 JSON으로만 답해. 현재 선수 이름 참고: ${curPlayers.join(", ")}. 형식: {"course":"이름","par":[4,4,3,...],"players":[{"name":"이름","scores":[0,1,-1,null,...],"isGross":false}]}. 사진에 4,5,6 같은 총타수가 적혀 있으면 isGross:true로 두고 그대로 넣어. 오버타수(-1,0,+1)면 isGross:false로 넣어. 미입력 빈 칸은 null.`,
+            { images: [{ mimeType: mime, data: b64 }] }
+          );
+          if (!out || !Array.isArray(out.players) || !out.players.length) {
+            toast("⚠️ 사진에서 스코어를 읽지 못했어요. 글자가 선명한 사진으로 다시 시도해 주세요.");
+            return;
+          }
+          const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
+          const parArr = (Array.isArray(out.par) && out.par.length >= 9)
+            ? out.par.slice(0,18).map(v => ([3,4,5].includes(Number(v)) ? Number(v) : 4))
+            : (Array.isArray(liveDraft.par) ? liveDraft.par.slice(0,18) : DEFAULT_PAR.slice());
+          while (parArr.length < 18) parArr.push(4);
+          const empties = [];
+          const diffs = [];
+          out.players.forEach(p => {
+            const nm = String(p.name || "").trim();
+            if (!nm) return;
+            const matchNm = curPlayers.find(x => x === nm || x.includes(nm) || nm.includes(x)) || nm;
+            if (!liveDraft.players.includes(matchNm)) liveDraft.players.push(matchNm);
+            if (!liveDraft.scores) liveDraft.scores = {};
+            if (!Array.isArray(liveDraft.scores[matchNm])) liveDraft.scores[matchNm] = Array(18).fill("");
+            const arr = Array.isArray(p.scores) ? p.scores : [];
+            for (let i = 0; i < hc; i++) {
+              const raw = arr[i];
+              if (raw === null || raw === undefined || raw === "") continue;
+              const num = Number(raw);
+              if (Number.isNaN(num)) continue;
+              const ov = p.isGross ? (num - (parArr[i] || 4)) : num;
+              const oldV = liveDraft.scores[matchNm][i];
+              const hasOld = oldV !== "" && oldV !== undefined && oldV !== null && !isNaN(oldV);
+              if (!hasOld) empties.push({ name: matchNm, h: i, newVal: ov });
+              else if (Number(oldV) !== ov) diffs.push({ name: matchNm, h: i, oldVal: Number(oldV), newVal: ov, pick: "old" });
+            }
+          });
+          if (!empties.length && !diffs.length) {
+            toast("ℹ️ 새로 추가하거나 바뀐 홀이 없어요 (기존 입력과 동일).");
+            return;
+          }
+          window.__liveOcrMerge = { course: out.course ? String(out.course).slice(0,40) : "", par: parArr, empties, emptyCount: empties.length, diffs };
+          render();
+        } catch (_) {
+          toast("⚠️ 사진 인식에 실패했어요. 다시 시도해 주세요.");
+        } finally {
+          e.target.value = "";
+        }
+      })();
+    }
+    return;
+  }
   if(e.target.id==="lv-par-photo" && e.target.files?.length){
     const file = e.target.files[0];
     if (liveDraft) {
