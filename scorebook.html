@@ -4006,15 +4006,27 @@ function viewLiveInput() {
         <b style="font-size:15px;color:var(--ink)">📸 실시간 스코어카드</b>
         <span style="font-size:12px;color:${liveDraft.liveShareEnabled?"#dc2626":"var(--muted)"};font-weight:${liveDraft.liveShareEnabled?"700":"500"}">${liveDraft.liveShareEnabled?"🔴 동반자 실시간 공유 중":"입력할 때마다 바로 반영돼요"}</span>
       </div>
-      <div style="position:relative;border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
-        <img id="live-sc-preview-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
-        <div style="position:absolute;left:16.6%;right:14.4%;top:14.2%;height:40.2%;display:grid;grid-template-columns:repeat(9,1fr);z-index:2">
-          ${[0,1,2,3,4,5,6,7,8].map(i=>`<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="background:${i===h?"rgba(250,204,21,.22)":"transparent"};border:${i===h?"2px solid #eab308":"0"};padding:0;margin:0;cursor:pointer;border-radius:3px"></button>`).join("")}
-        </div>
-        ${hc>9?`<div style="position:absolute;left:16.6%;right:14.4%;top:56.8%;height:35.2%;display:grid;grid-template-columns:repeat(9,1fr);z-index:2">
-          ${[9,10,11,12,13,14,15,16,17].map(i=>`<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="background:${i===h?"rgba(250,204,21,.22)":"transparent"};border:${i===h?"2px solid #eab308":"0"};padding:0;margin:0;cursor:pointer;border-radius:3px"></button>`).join("")}
-        </div>`:""}
-      </div>
+      ${(() => {
+        const hasPlayedBar = players.some(n => (liveDraft.scores?.[n]||[]).some(v => v !== "" && v !== undefined && v !== null && !isNaN(v)));
+        const blockH = 40 + 38 + players.length * 48;
+        const topY = 84 + (hasPlayedBar ? 58 : 0);
+        const totalH = topY + blockH * (hc === 9 ? 1 : 2) + (hc === 9 ? 6 : 12) + 44;
+        const fTop = (topY / totalH * 100).toFixed(2);
+        const fH = (blockH / totalH * 100).toFixed(2);
+        const bTop = ((topY + blockH + 6) / totalH * 100).toFixed(2);
+        const leftPct = (120 / 760 * 100).toFixed(2);
+        const rightPct = ((760 - (120 + 52 * 9)) / 760 * 100).toFixed(2);
+        const mkCell = i => `<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="background:${i===h?"rgba(250,204,21,.22)":"transparent"};border:${i===h?"2px solid #eab308":"0"};padding:0;margin:0;cursor:pointer;border-radius:3px;width:100%;height:100%"></button>`;
+        return `<div style="position:relative;border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
+          <img id="live-sc-preview-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
+          <div style="position:absolute;left:${leftPct}%;right:${rightPct}%;top:${fTop}%;height:${fH}%;display:grid;grid-template-columns:repeat(9,1fr);z-index:2">
+            ${[0,1,2,3,4,5,6,7,8].map(mkCell).join("")}
+          </div>
+          ${hc>9?`<div style="position:absolute;left:${leftPct}%;right:${rightPct}%;top:${bTop}%;height:${fH}%;display:grid;grid-template-columns:repeat(9,1fr);z-index:2">
+            ${[9,10,11,12,13,14,15,16,17].map(mkCell).join("")}
+          </div>`:""}
+        </div>`;
+      })()}
       ${window.__livePopOpen ? `<div data-act="live-hole-pop-close" style="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:12px">
         <div onclick="event.stopPropagation()" style="width:100%;max-width:480px;max-height:90vh;overflow-y:auto;background:#102318;color:#f1f5f9;border:2px solid #eab308;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.15);padding-bottom:8px">
@@ -7793,7 +7805,7 @@ document.addEventListener("click", async e=>{
     return;
   }
   if(a==="live-hole-pop"){
-    const nh = Number(b.dataset.h);
+    const nh = Number(t.dataset.h);
     if (!Number.isNaN(nh)) {
       liveDraft.hole = Math.max(0, Math.min((liveDraft.holeCount||18)-1, nh));
       window.__livePopOpen = true;
