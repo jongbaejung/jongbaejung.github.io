@@ -3957,6 +3957,23 @@ function viewLiveInput() {
           <button class="btn small primary" data-act="live-add-player" style="min-height:42px;padding:0 16px">추가</button>
         </div>
       </div>
+      <div style="border:1.5px solid #86efac;border-radius:10px;padding:10px;background:#f0fdf4;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+          <b style="font-size:13.5px;color:#14532d">⛳ 홀별 파(3·4·5) 한 번에 설정</b>
+          <span style="font-size:12px;font-weight:900;color:#166534">총 파 ${sum(par.slice(0,hc))}${hc>9?` (전 ${sum(par.slice(0,9))} / 후 ${sum(par.slice(9,18))})`:""}</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <label for="lv-par-photo" class="btn small primary" style="flex:1;min-height:36px;justify-content:center;cursor:pointer;font-weight:800">📷 사진으로 파 자동 입력</label>
+          <input id="lv-par-photo" type="file" accept="image/*" hidden>
+        </div>
+        <div style="font-size:11px;color:#166534">아래 홀 번호를 눌러 3 → 4 → 5 순으로 바꿀 수 있어요</div>
+        <div style="display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px">
+          ${[0,1,2,3,4,5,6,7,8].map(i=>{const p=par[i]||4;const bg=p===3?"#dbeafe":p===5?"#fef3c7":"#dcfce7";const fg=p===3?"#1d4ed8":p===5?"#92400e":"#166534";return `<button type="button" data-act="live-setup-par-cycle" data-h="${i}" style="padding:5px 0;border-radius:6px;border:1px solid ${fg}44;background:${bg};color:${fg};font:800 11px/1.2 inherit;cursor:pointer"><div style="font-size:9.5px;opacity:.8">${i+1}H</div><div style="font-size:13px">${p}</div></button>`;}).join("")}
+        </div>
+        ${hc>9?`<div style="display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px">
+          ${[9,10,11,12,13,14,15,16,17].map(i=>{const p=par[i]||4;const bg=p===3?"#dbeafe":p===5?"#fef3c7":"#dcfce7";const fg=p===3?"#1d4ed8":p===5?"#92400e":"#166534";return `<button type="button" data-act="live-setup-par-cycle" data-h="${i}" style="padding:5px 0;border-radius:6px;border:1px solid ${fg}44;background:${bg};color:${fg};font:800 11px/1.2 inherit;cursor:pointer"><div style="font-size:9.5px;opacity:.8">${i+1}H</div><div style="font-size:13px">${p}</div></button>`;}).join("")}
+        </div>`:""}
+      </div>
       <button class="btn primary" data-act="live-toggle-setup" style="min-height:44px;justify-content:center">✓ 설정 완료 · 점수 입력하기</button>
     </div>` : ""}
 
@@ -4007,9 +4024,8 @@ function viewLiveInput() {
         <span style="font-size:12px;color:${liveDraft.liveShareEnabled?"#dc2626":"var(--muted)"};font-weight:${liveDraft.liveShareEnabled?"700":"500"}">${liveDraft.liveShareEnabled?"🔴 동반자 실시간 공유 중":"입력할 때마다 바로 반영돼요"}</span>
       </div>
       ${(() => {
-        const hasPlayedBar = players.some(n => (liveDraft.scores?.[n]||[]).some(v => v !== "" && v !== undefined && v !== null && !isNaN(v)));
         const blockH = 40 + 38 + players.length * 48;
-        const topY = 84 + (hasPlayedBar ? 58 : 0);
+        const topY = 84;
         const totalH = topY + blockH * (hc === 9 ? 1 : 2) + (hc === 9 ? 6 : 12) + 44;
         const fTop = (topY / totalH * 100).toFixed(2);
         const fH = (blockH / totalH * 100).toFixed(2);
@@ -7798,6 +7814,17 @@ document.addEventListener("click", async e=>{
     if(removed && liveDraft.scores) delete liveDraft.scores[removed];
     saveLiveDraft(); render(); return;
   }
+  if(a==="live-setup-par-cycle"){
+    const hi = Number(t.dataset.h);
+    if (!Number.isNaN(hi) && hi >= 0 && hi < 18) {
+      if (!Array.isArray(liveDraft.par)) liveDraft.par = DEFAULT_PAR.slice();
+      const cur = Number(liveDraft.par[hi]) || 4;
+      setLivePar(hi, cur === 3 ? 4 : (cur === 4 ? 5 : 3));
+      saveLiveDraft();
+      render();
+    }
+    return;
+  }
   if(a==="live-hole-pop-close"){
     window.__livePopOpen = false;
     if (liveDraft) liveDraft.popOpen = false;
@@ -8254,6 +8281,48 @@ document.addEventListener("keydown", e=>{
   }
 });
 document.addEventListener("change", async e=>{
+  if(e.target.id==="lv-par-photo" && e.target.files?.length){
+    const file = e.target.files[0];
+    if (liveDraft) {
+      toast("📷 사진에서 홀별 파(3·4·5)를 읽고 있어요…");
+      (async () => {
+        try {
+          const dataUrl = await new Promise((res, rej) => {
+            const rd = new FileReader();
+            rd.onload = () => res(rd.result);
+            rd.onerror = rej;
+            rd.readAsDataURL(file);
+          });
+          const b64 = String(dataUrl).split(",")[1] || "";
+          const mime = file.type || "image/jpeg";
+          const out = await geminiVisionJson(
+            "이 골프장 코스 안내판이나 스코어카드 사진에서 각 홀의 Par(3, 4, 5) 숫자와 골프장 이름을 추출해 JSON으로만 답해. 형식: {\"course\":\"골프장이름 또는 빈문자열\",\"par\":[4,4,3,...]} (9홀이면 9개, 18홀이면 18개).",
+            { images: [{ mimeType: mime, data: b64 }] }
+          );
+          if (out && Array.isArray(out.par) && out.par.length >= 9) {
+            const clean = out.par.slice(0, 18).map(v => {
+              const n = Number(v);
+              return (n === 3 || n === 4 || n === 5) ? n : 4;
+            });
+            while (clean.length < 18) clean.push(4);
+            liveDraft.par = clean;
+            if (out.par.length === 9) liveDraft.holeCount = 9;
+            if (out.course && !String(liveDraft.course || "").trim()) liveDraft.course = String(out.course).slice(0, 40);
+            saveLiveDraft();
+            render();
+            toast(`✅ 사진에서 총 파 ${clean.slice(0, liveDraft.holeCount||18).reduce((a,b)=>a+b,0)}를 자동 입력했어요!`);
+          } else {
+            toast("⚠️ 사진에서 파 숫자를 찾지 못했어요. 직접 눌러 설정해 주세요.");
+          }
+        } catch (_) {
+          toast("⚠️ 사진 인식에 실패했어요. 글자가 잘 보이게 다시 올려 주세요.");
+        } finally {
+          e.target.value = "";
+        }
+      })();
+    }
+    return;
+  }
   if((e.target.id==="lv-hole-cam" || e.target.id==="lv-hole-file" || e.target.id==="lv-hole-all-file") && e.target.files?.length){
     if(!liveDraft || !liveDraft.active) return;
     const isCamShot = e.target.id === "lv-hole-cam";
