@@ -3945,10 +3945,15 @@ function viewLiveInput() {
     </div>
 
     ${liveDraft.showSetup ? `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px">
-      <div style="background:#dcfce7;border:1.5px solid #22c55e;border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:5px">
-        <label for="lv-setup-ocr-file" class="btn primary" style="width:100%;min-height:42px;justify-content:center;font-weight:900;font-size:14px;cursor:pointer;box-sizing:border-box">📷 사진으로 전체 설정 자동 입력</label>
-        <input id="lv-setup-ocr-file" type="file" accept="image/*" hidden>
-        <div style="font-size:11.5px;color:#166534;text-align:center">예약 문자·카톡 캡처·안내판 사진으로 <b>날짜 · 티업 · 구장 · 동반자 · 파(3·4·5)</b>를 한 번에 채워요</div>
+      <div style="background:#dcfce7;border:1.5px solid #22c55e;border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;gap:6px">
+          <label for="lv-setup-ocr-cam" class="btn primary" style="flex:1;min-height:40px;justify-content:center;font-weight:900;font-size:13.5px;cursor:pointer;box-sizing:border-box">📸 카메라 촬영</label>
+          <input id="lv-setup-ocr-cam" type="file" accept="image/*" capture="environment" hidden>
+          <label for="lv-setup-ocr-file" class="btn primary" style="flex:1;min-height:40px;justify-content:center;font-weight:900;font-size:13.5px;cursor:pointer;box-sizing:border-box;background:#15803d;border-color:#15803d">🖼️ 앨범·캡처</label>
+          <input id="lv-setup-ocr-file" type="file" accept="image/*" hidden>
+        </div>
+        <div style="font-size:11.5px;color:#166534;text-align:center">구장·코스(in/out)·날짜·티업·동반자·파·점수를 한 번에 채워요</div>
+        <button type="button" class="btn small" data-act="live-toggle-setup" style="min-height:34px;justify-content:center;font-weight:800;background:#fff;color:#334155;border-color:#cbd5e1">✕ 취소 · 닫기</button>
       </div>
       <div class="row">
         <div class="field" style="flex-basis:145px"><label class="label" for="lv-date">날짜</label><input id="lv-date" type="date" value="${esc(liveDraft.date||"")}"></div>
@@ -4039,10 +4044,14 @@ function viewLiveInput() {
         const leftPct = (120 / 760 * 100).toFixed(2);
         const rightPct = ((760 - (120 + 52 * 9)) / 760 * 100).toFixed(2);
         const mkCell = i => `<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="box-sizing:border-box;background:transparent;border:0;padding:0;margin:0;cursor:pointer;width:100%;height:100%"></button>`;
-        return `<div style="display:flex;gap:6px;margin-bottom:6px">
-          <label for="lv-sc-ocr-file" class="btn primary" style="flex:1;min-height:40px;justify-content:center;font-size:13.5px;font-weight:800;cursor:pointer;box-sizing:border-box">📷 스코어카드 사진·캡처로 입력</label>
+        return `<div style="display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap">
+          <label for="lv-sc-ocr-cam" class="btn primary" style="flex:1;min-height:40px;justify-content:center;font-size:13px;font-weight:800;cursor:pointer;box-sizing:border-box;padding:0 6px">📸 카메라</label>
+          <input id="lv-sc-ocr-cam" type="file" accept="image/*" capture="environment" hidden>
+          <label for="lv-sc-ocr-file" class="btn primary" style="flex:1.15;min-height:40px;justify-content:center;font-size:13px;font-weight:800;cursor:pointer;box-sizing:border-box;padding:0 6px;background:#15803d;border-color:#15803d">🖼️ 캡처·앨범</label>
           <input id="lv-sc-ocr-file" type="file" accept="image/*" hidden>
+          <button type="button" class="btn small" data-act="live-undo" style="min-height:40px;padding:0 10px;font-size:13px;font-weight:900;background:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#fef3c7":"#f1f5f9"};color:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#92400e":"#94a3b8"};border-color:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#f59e0b":"#cbd5e1"}" ${(window.__liveUndoStack&&window.__liveUndoStack.length)?"":"disabled"}>↩️ 되돌리기</button>
         </div>
+        ${window.__liveOcrBusy ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:8px;background:#eff6ff;border:1px solid #93c5fd;font-size:12.5px;color:#1e40af;font-weight:700"><span>⏳ 사진 읽는 중…</span><button type="button" class="btn small" data-act="live-ocr-abort" style="padding:3px 10px;min-height:28px;font-weight:800;background:#fff;color:#dc2626;border-color:#fca5a5">✕ 취소</button></div>` : ""}
         <div style="position:relative;border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
           <img id="live-sc-preview-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
           <div style="position:absolute;left:${leftPct}%;right:${rightPct}%;top:${fTop}%;height:${fH}%;display:grid;grid-template-columns:repeat(9,1fr);z-index:2">
@@ -7872,6 +7881,25 @@ document.addEventListener("click", async e=>{
     if(removed && liveDraft.scores) delete liveDraft.scores[removed];
     saveLiveDraft(); render(); return;
   }
+  if(a==="live-ocr-abort"){
+    window.__liveOcrGen = (window.__liveOcrGen || 0) + 1;
+    window.__liveOcrBusy = false;
+    toast("사진 인식을 취소했어요.");
+    render();
+    return;
+  }
+  if(a==="live-undo"){
+    if (window.__liveUndoStack && window.__liveUndoStack.length && liveDraft) {
+      const prev = window.__liveUndoStack.pop();
+      Object.assign(liveDraft, JSON.parse(prev));
+      saveLiveDraft();
+      render();
+      toast("↩️ 수정 전 상태로 되돌렸어요!");
+    } else {
+      toast("되돌릴 이전 기록이 없어요.");
+    }
+    return;
+  }
   if(a==="live-ocr-cancel"){
     window.__liveOcrMerge = null; render(); return;
   }
@@ -7886,6 +7914,9 @@ document.addEventListener("click", async e=>{
   if(a==="live-ocr-apply-empty" || a==="live-ocr-apply-all" || a==="live-ocr-apply-pick"){
     const m = window.__liveOcrMerge;
     if (m && liveDraft) {
+      window.__liveUndoStack = window.__liveUndoStack || [];
+      window.__liveUndoStack.push(JSON.stringify({ course: liveDraft.course, courseNames: liveDraft.courseNames, date: liveDraft.date, teeTime: liveDraft.teeTime, par: liveDraft.par, players: liveDraft.players, scores: liveDraft.scores }));
+      if (window.__liveUndoStack.length > 20) window.__liveUndoStack.shift();
       if (m.par && m.par.length >= 9) liveDraft.par = m.par;
       if (m.course && !String(liveDraft.course||"").trim()) liveDraft.course = m.course;
       if (!liveDraft.scores) liveDraft.scores = {};
@@ -7908,6 +7939,9 @@ document.addEventListener("click", async e=>{
   if(a==="live-setup-par-cycle"){
     const hi = Number(t.dataset.h);
     if (!Number.isNaN(hi) && hi >= 0 && hi < 18) {
+      window.__liveUndoStack = window.__liveUndoStack || [];
+      window.__liveUndoStack.push(JSON.stringify({ course: liveDraft.course, courseNames: liveDraft.courseNames, date: liveDraft.date, teeTime: liveDraft.teeTime, par: liveDraft.par, players: liveDraft.players, scores: liveDraft.scores }));
+      if (window.__liveUndoStack.length > 20) window.__liveUndoStack.shift();
       if (!Array.isArray(liveDraft.par)) liveDraft.par = DEFAULT_PAR.slice();
       const cur = Number(liveDraft.par[hi]) || 4;
       setLivePar(hi, cur === 3 ? 4 : (cur === 4 ? 5 : 3));
@@ -8372,10 +8406,12 @@ document.addEventListener("keydown", e=>{
   }
 });
 document.addEventListener("change", async e=>{
-  if(e.target.id==="lv-setup-ocr-file" && e.target.files?.length){
+  if((e.target.id==="lv-setup-ocr-file" || e.target.id==="lv-setup-ocr-cam") && e.target.files?.length){
     const file = e.target.files[0];
     if (liveDraft) {
-      toast("📷 사진에서 구장·날짜·티업·동반자·파 정보를 읽고 있어요…");
+      const myGen = (window.__liveOcrGen = (window.__liveOcrGen || 0) + 1);
+      window.__liveOcrBusy = true; render();
+      toast("📷 사진에서 구장·날짜·티업·동반자·파·점수를 읽고 있어요…");
       (async () => {
         try {
           const dataUrl = await new Promise((res, rej) => {
@@ -8397,10 +8433,14 @@ document.addEventListener("change", async e=>{
             + "형식: {\"date\":\"2026-12-15\",\"teeTime\":\"12:07\",\"course\":\"UNIISLAND\",\"players\":[\"정종배\",\"김현철\",\"이정선\",\"조선희\"],\"par\":[5,4,4,...],\"holeCount\":18}. 없는 항목만 빈값.",
             { images: [{ mimeType: mime, data: b64 }] }
           );
+          if (myGen !== window.__liveOcrGen) return;
           if (!out || typeof out !== "object") {
             toast("⚠️ 사진에서 정보를 읽지 못했어요. 글자가 잘 보이는 사진으로 다시 시도해 주세요.");
             return;
           }
+          window.__liveUndoStack = window.__liveUndoStack || [];
+          window.__liveUndoStack.push(JSON.stringify({ course: liveDraft.course, courseNames: liveDraft.courseNames, date: liveDraft.date, teeTime: liveDraft.teeTime, par: liveDraft.par, players: liveDraft.players, scores: liveDraft.scores }));
+          if (window.__liveUndoStack.length > 20) window.__liveUndoStack.shift();
           const normDate = s => {
             const m = String(s || "").trim().match(/(\d{4})[\/\.\-\s년]+(\d{1,2})[\/\.\-\s월]+(\d{1,2})/);
             return m ? `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}` : "";
@@ -8486,15 +8526,18 @@ document.addEventListener("change", async e=>{
         } catch (_) {
           toast("⚠️ 사진 인식에 실패했어요. 다시 시도해 주세요.");
         } finally {
+          if (myGen === window.__liveOcrGen) { window.__liveOcrBusy = false; render(); }
           e.target.value = "";
         }
       })();
     }
     return;
   }
-  if(e.target.id==="lv-sc-ocr-file" && e.target.files?.length){
+  if((e.target.id==="lv-sc-ocr-file" || e.target.id==="lv-sc-ocr-cam") && e.target.files?.length){
     const file = e.target.files[0];
     if (liveDraft) {
+      const myGen = (window.__liveOcrGen = (window.__liveOcrGen || 0) + 1);
+      window.__liveOcrBusy = true; render();
       toast("📷 스코어카드 사진을 읽고 있어요… (10~20초)");
       (async () => {
         try {
@@ -8511,6 +8554,7 @@ document.addEventListener("change", async e=>{
             `이 골프 스코어카드(스마트스코어 등) 사진에서 날짜, 티업시간, 골프장 이름(로고 포함), 홀별 Par(3/4/5), 모든 선수별 홀별 타수를 JSON으로만 답해. 현재 선수 참고: ${curPlayers.join(", ")}. 형식: {"date":"2026-12-15","teeTime":"12:07","course":"이름","par":[5,4,4,...],"players":[{"name":"이름","scores":[0,1,-1,null,...],"isGross":false}]}. DATE는 YYYY-MM-DD, TEE OFF는 24시간 HH:MM으로 변환. 위 표(in/out)→아래 표 순서로 18홀 모두 넣어. 4,5,6 같은 총타수면 isGross:true, 0,1,2,-1 같은 오버타수면 isGross:false. 빈 칸은 null.`,
             { images: [{ mimeType: mime, data: b64 }] }
           );
+          if (myGen !== window.__liveOcrGen) return;
           if (!out || !Array.isArray(out.players) || !out.players.length) {
             toast("⚠️ 사진에서 스코어를 읽지 못했어요. 글자가 선명한 사진으로 다시 시도해 주세요.");
             return;
