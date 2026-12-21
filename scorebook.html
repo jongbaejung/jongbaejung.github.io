@@ -3942,6 +3942,11 @@ function viewLiveInput() {
     </div>
 
     ${liveDraft.showSetup ? `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px">
+      <div style="background:#dcfce7;border:1.5px solid #22c55e;border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:5px">
+        <label for="lv-setup-ocr-file" class="btn primary" style="width:100%;min-height:42px;justify-content:center;font-weight:900;font-size:14px;cursor:pointer;box-sizing:border-box">📷 사진으로 전체 설정 자동 입력</label>
+        <input id="lv-setup-ocr-file" type="file" accept="image/*" hidden>
+        <div style="font-size:11.5px;color:#166534;text-align:center">예약 문자·카톡 캡처·안내판 사진으로 <b>날짜 · 티업 · 구장 · 동반자 · 파(3·4·5)</b>를 한 번에 채워요</div>
+      </div>
       <div class="row">
         <div class="field" style="flex-basis:145px"><label class="label" for="lv-date">날짜</label><input id="lv-date" type="date" value="${esc(liveDraft.date||"")}"></div>
         <div class="field" style="flex-basis:115px"><label class="label" for="lv-tee">티업 시간</label><input id="lv-tee" type="time" step="60" value="${esc(liveDraft.teeTime||"")}"></div>
@@ -8344,6 +8349,77 @@ document.addEventListener("keydown", e=>{
   }
 });
 document.addEventListener("change", async e=>{
+  if(e.target.id==="lv-setup-ocr-file" && e.target.files?.length){
+    const file = e.target.files[0];
+    if (liveDraft) {
+      toast("📷 사진에서 구장·날짜·티업·동반자·파 정보를 읽고 있어요…");
+      (async () => {
+        try {
+          const dataUrl = await new Promise((res, rej) => {
+            const rd = new FileReader();
+            rd.onload = () => res(rd.result);
+            rd.onerror = rej;
+            rd.readAsDataURL(file);
+          });
+          const b64 = String(dataUrl).split(",")[1] || "";
+          const mime = file.type || "image/jpeg";
+          const out = await geminiVisionJson(
+            "이 골프 예약 확인서, 카톡 캡처, 코스 안내판, 또는 스코어카드 사진에서 라운드 설정 정보를 추출해 JSON으로만 답해. 형식: {\"date\":\"YYYY-MM-DD 또는 빈문자열\",\"teeTime\":\"HH:MM 또는 빈문자열\",\"course\":\"골프장이름 또는 빈문자열\",\"players\":[\"이름1\",\"이름2\"],\"par\":[4,4,3,...],\"holeCount\":18}. 확인되지 않은 항목은 빈문자열 또는 빈배열로 둬. par는 확실히 보일 때만 3,4,5 배열(9개 또는 18개)로 넣어.",
+            { images: [{ mimeType: mime, data: b64 }] }
+          );
+          if (!out || typeof out !== "object") {
+            toast("⚠️ 사진에서 정보를 읽지 못했어요. 글자가 잘 보이는 사진으로 다시 시도해 주세요.");
+            return;
+          }
+          const filled = [];
+          if (out.date && /^\d{4}-\d{2}-\d{2}$/.test(String(out.date).trim())) {
+            liveDraft.date = String(out.date).trim();
+            filled.push("날짜");
+          }
+          if (out.teeTime && /^\d{1,2}:\d{2}$/.test(String(out.teeTime).trim())) {
+            const parts = String(out.teeTime).trim().split(":");
+            liveDraft.teeTime = `${parts[0].padStart(2,"0")}:${parts[1]}`;
+            filled.push("티업시간");
+          }
+          if (out.course && String(out.course).trim()) {
+            liveDraft.course = String(out.course).trim().slice(0, 40);
+            filled.push("구장명");
+          }
+          if (Array.isArray(out.players) && out.players.length) {
+            const cleanPlayers = out.players.map(n => String(n || "").trim().slice(0, 12)).filter(Boolean);
+            if (cleanPlayers.length) {
+              liveDraft.players = Array.from(new Set(cleanPlayers)).slice(0, 8);
+              if (!liveDraft.scores) liveDraft.scores = {};
+              liveDraft.players.forEach(n => {
+                if (!Array.isArray(liveDraft.scores[n])) liveDraft.scores[n] = Array(18).fill("");
+              });
+              filled.push(`동반자(${liveDraft.players.length}명)`);
+            }
+          }
+          if (Array.isArray(out.par) && out.par.length >= 9) {
+            const cleanPar = out.par.slice(0, 18).map(v => ([3,4,5].includes(Number(v)) ? Number(v) : 4));
+            while (cleanPar.length < 18) cleanPar.push(4);
+            liveDraft.par = cleanPar;
+            if (out.par.length === 9) liveDraft.holeCount = 9;
+            else if (Number(out.holeCount) === 18) liveDraft.holeCount = 18;
+            filled.push("파(3·4·5)");
+          }
+          if (!filled.length) {
+            toast("⚠️ 사진에서 인식된 설정 정보가 없어요. 직접 입력해 주세요.");
+            return;
+          }
+          saveLiveDraft();
+          render();
+          toast(`✅ 사진에서 ${filled.join(" · ")} 정보를 자동 입력했어요!`);
+        } catch (_) {
+          toast("⚠️ 사진 인식에 실패했어요. 다시 시도해 주세요.");
+        } finally {
+          e.target.value = "";
+        }
+      })();
+    }
+    return;
+  }
   if(e.target.id==="lv-sc-ocr-file" && e.target.files?.length){
     const file = e.target.files[0];
     if (liveDraft) {
