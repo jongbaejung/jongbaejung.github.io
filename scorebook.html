@@ -5070,7 +5070,7 @@ function roundDetail(r,hasHoles){
       <div style="font-weight:700;margin-bottom:12px;color:#1e5429;font-size:16px;display:flex;align-items:center;gap:6px;">
         <span>✏️</span> 라운드 정보 수정 (골프장·이름·그린피·메모·사진)
       </div>
-      <button class="btn" style="width:100%;margin:0 0 12px;padding:12px 14px;font-weight:800;font-size:14.5px;background:#f0f5f1;border:1.5px solid #7cc47f;color:#1e5429;border-radius:10px;justify-content:center" data-act="score-edit" data-id="${r.id}">⛳ 홀별 파(3·4·5) · 스코어 수정하기</button>
+      <button class="btn" style="width:100%;margin:0 0 12px;padding:12px 14px;font-weight:800;font-size:14.5px;background:#f0f5f1;border:1.5px solid #7cc47f;color:#1e5429;border-radius:10px;justify-content:center" data-act="score-edit" data-id="${r.id}">📸 스코어카드 · 사진으로 수정하기 (라이브 화면)</button>
       <div class="row" style="align-items:flex-end">
         <div class="field" style="flex:1 1 200px"><label class="label" for="ed-course-${r.id}">골프장 이름</label><input id="ed-course-${r.id}" maxlength="40" value="${esc(r.course||"")}"></div>
         <div class="field" style="flex:1 1 140px"><label class="label" for="ed-cn-${r.id}">코스명 (전반/후반)</label><input id="ed-cn-${r.id}" placeholder="예: 남/서" maxlength="30" value="${esc((Array.isArray(r.courses)?r.courses:[]).join("/"))}"></div>
@@ -5156,7 +5156,7 @@ function roundDetail(r,hasHoles){
 /* 저장한 스코어 수정 */
 function scoreEditBtn(r){
   if (r && r._shared) return "";
-  return r.demo ? "" : `<div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" style="background:#f0f5f1;border:1px solid #b2d6b7;color:#1e5429;font-weight:600;padding:8px 14px" data-act="score-edit" data-id="${r.id}">⛳ 홀별 스코어 / 파 수정하기</button><button class="btn small" style="background:#fff5f5;border:1px solid #fca5a5;color:#b91c1c;font-weight:700;padding:8px 14px" data-act="share-saved-round" data-id="${r.id}">🔗 동반자 보기 링크 공유</button></div>`;
+  return r.demo ? "" : `<div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" style="background:#f0f5f1;border:1px solid #b2d6b7;color:#1e5429;font-weight:700;padding:8px 14px" data-act="score-edit" data-id="${r.id}">📸 스코어카드 · 사진으로 수정</button><button class="btn small" style="background:#fff5f5;border:1px solid #fca5a5;color:#b91c1c;font-weight:700;padding:8px 14px" data-act="share-saved-round" data-id="${r.id}">🔗 동반자 보기 링크 공유</button></div>`;
 }
 function scoreEditor(r){
   const d=editDraft; if(!d) return "";
@@ -7623,6 +7623,7 @@ document.addEventListener("click", async e=>{
       date: r.date || nowKst().slice(0,10),
       teeTime: r.teeTime || "",
       course: r.course || "",
+      courseNames: r.courseNames || "",
       greenFee: r.greenFee || null,
       par,
       whiteMeters: Array.isArray(r.whiteMeters) && r.whiteMeters.length === 18 ? r.whiteMeters.slice() : Array(18).fill(""),
