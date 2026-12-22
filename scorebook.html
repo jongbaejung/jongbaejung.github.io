@@ -8519,9 +8519,10 @@ document.addEventListener("change", async e=>{
                 const arr = Array.isArray(item.holes) ? item.holes : (Array.isArray(item.scores) ? item.scores : []);
                 if (!Array.isArray(liveDraft.scores[nm])) liveDraft.scores[nm] = Array(18).fill("");
                 arr.slice(0, 18).forEach((raw, idx) => {
-                  if (raw === null || raw === undefined || raw === "") return;
+                  if (raw === null || raw === undefined || raw === "" || raw === "-" || raw === "미입력") return;
                   const num = Number(raw);
                   if (Number.isNaN(num)) return;
+                  if (item.isGross && num <= 0) return;
                   const ov = item.isGross ? (num - (parForScores[idx] || 4)) : num;
                   liveDraft.scores[nm][idx] = ov;
                   scoreFilledCount++;
@@ -8578,7 +8579,7 @@ document.addEventListener("change", async e=>{
           const mime = file.type || "image/jpeg";
           const curPlayers = Array.isArray(liveDraft.players) ? liveDraft.players : [];
           const out = await geminiVisionJson(
-            `이 골프 스코어카드(스마트스코어 등) 사진에서 날짜, 티업시간, 골프장 이름(로고 포함), 홀별 Par(3/4/5), 모든 선수별 홀별 타수를 JSON으로만 답해. 현재 선수 참고: ${curPlayers.join(", ")}. 형식: {"date":"2026-12-15","teeTime":"12:07","course":"이름","par":[5,4,4,...],"players":[{"name":"이름","scores":[0,1,-1,null,...],"isGross":false}]}. DATE는 YYYY-MM-DD, TEE OFF는 24시간 HH:MM으로 변환. 위 표(in/out)→아래 표 순서로 18홀 모두 넣어. 4,5,6 같은 총타수면 isGross:true, 0,1,2,-1 같은 오버타수면 isGross:false. 빈 칸은 null.`,
+            `이 골프 스코어카드(스마트스코어 등) 사진에서 날짜, 티업시간, 골프장 이름(로고 포함), 홀별 Par(3/4/5), 모든 선수별 홀별 타수를 JSON으로만 답해. 현재 선수 참고: ${curPlayers.join(", ")}. 형식: {"date":"2026-12-15","teeTime":"12:07","course":"이름","par":[5,4,4,...],"players":[{"name":"이름","scores":[0,1,-1,null,...],"note":"비어있거나 안 친 홀은 0이 아닌 null로 반환","isGross":false}]}. DATE는 YYYY-MM-DD, TEE OFF는 24시간 HH:MM으로 변환. 위 표(in/out)→아래 표 순서로 18홀 모두 넣어. 4,5,6 같은 총타수면 isGross:true, 0,1,2,-1 같은 오버타수면 isGross:false. 빈 칸은 null.`,
             { images: [{ mimeType: mime, data: b64 }] }
           );
           if (myGen !== window.__liveOcrGen) return;
@@ -8621,9 +8622,10 @@ document.addEventListener("change", async e=>{
             const arr = (p && typeof p === "object") ? (Array.isArray(p.holes) ? p.holes : (Array.isArray(p.scores) ? p.scores : [])) : [];
             for (let i = 0; i < hc; i++) {
               const raw = arr[i];
-              if (raw === null || raw === undefined || raw === "") continue;
+              if (raw === null || raw === undefined || raw === "" || raw === "-" || raw === "미입력") continue;
               const num = Number(raw);
               if (Number.isNaN(num)) continue;
+              if (p.isGross && num <= 0) continue;
               const ov = p.isGross ? (num - (parArr[i] || 4)) : num;
               const oldV = liveDraft.scores[matchNm][i];
               const hasOld = oldV !== "" && oldV !== undefined && oldV !== null && !isNaN(oldV);
