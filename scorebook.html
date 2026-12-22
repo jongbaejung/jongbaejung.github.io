@@ -4034,13 +4034,13 @@ function viewLiveInput() {
         <span style="font-size:12px;color:${liveDraft.liveShareEnabled?"#dc2626":"var(--muted)"};font-weight:${liveDraft.liveShareEnabled?"700":"500"}">${liveDraft.liveShareEnabled?"🔴 동반자 실시간 공유 중":"입력할 때마다 바로 반영돼요"}</span>
       </div>
       ${(() => {
-        const hasSummaryBar = players.some(n => (liveDraft.scores?.[n]||[]).some(v => v !== "" && v !== undefined && v !== null && !isNaN(v)));
-        const blockH = 40 + 38 + players.length * 48;
-        const topY = 84 + (hasSummaryBar ? 58 : 0);
-        const totalH = topY + blockH * (hc === 9 ? 1 : 2) + (hc === 9 ? 6 : 12) + 44;
+        const blockH = 44 + 40 + players.length * 48;
+        const topY = 160;
+        const gapH = 16;
+        const totalH = topY + blockH * (hc === 9 ? 1 : 2) + (hc === 9 ? 0 : gapH) + 40;
         const fTop = (topY / totalH * 100).toFixed(2);
         const fH = (blockH / totalH * 100).toFixed(2);
-        const bTop = ((topY + blockH + 6) / totalH * 100).toFixed(2);
+        const bTop = ((topY + blockH + gapH) / totalH * 100).toFixed(2);
         const leftPct = (120 / 760 * 100).toFixed(2);
         const rightPct = ((760 - (120 + 52 * 9)) / 760 * 100).toFixed(2);
         const mkCell = i => `<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="box-sizing:border-box;background:transparent;border:0;padding:0;margin:0;cursor:pointer;width:100%;height:100%"></button>`;
@@ -5487,225 +5487,253 @@ function renderScorecardToCanvas(r){
   const canvas = document.createElement("canvas");
   const scale = 2; // 레티나 고해상도
   const W = 760;
-  
+
   const hc = roundHoleCount(r);
   const pt = parTotal(r);
-  const totals = r.players.map(p => ({ n: p.name, t: playerTotal(p) }));
-  const validTotals = totals.filter(x => x.t > 0);
-  const best = validTotals.length ? Math.min(...validTotals.map(x => x.t)) : 999;
   const hasHoles = !!r._forceHoles || (r.par && r.players.some(p => Array.isArray(p.holes) && p.holes.length === hc && p.holes.some(v => v > 0)));
   const hp = hasHoles ? r.players.filter(p => Array.isArray(p.holes) && p.holes.length === hc) : r.players;
-  const sortedPlayers = r.players.map(p => {
-    const t = playerTotal(p);
-    const playedPar = (r.par && Array.isArray(p.holes) && p.holes.some(v => v > 0))
-      ? p.holes.reduce((acc, v, idx) => acc + (v > 0 ? ((r.par[idx]) || 4) : 0), 0)
-      : pt;
-    return { n: p.name, t, playedPar };
-  }).filter(x => x.t > 0).sort((a,b) => (a.t - a.playedPar) - (b.t - b.playedPar));
-  
-  // 동적 높이 계산
-  let H = 84; // 헤더 + 상단 여백
-  if (sortedPlayers.length) H += 58; // 맨 위 토탈 점수 파스텔 요약 바
+
+  // 레이아웃 수치 (라이브 터치 오버레이와 100% 일치)
+  const headerH = 148;
+  const topGap = 12;
+  const hdrH = 44;
+  const parH = 40;
+  const plH = 48;
+  const blockH = hdrH + parH + hp.length * plH;
+  const tableGap = 16;
+
+  let H = headerH + topGap;
   if (hasHoles) {
-    H += (40 + 38 + hp.length * 48) * (hc === 9 ? 1 : 2) + (hc === 9 ? 6 : 12); // 9홀 1단 / 18홀 2단
+    H += blockH * (hc === 9 ? 1 : 2) + (hc === 9 ? 0 : tableGap);
   } else {
-    H += 34 + hp.length * 36;
+    H += 44 + hp.length * 48;
   }
-  if (r.memo && r.memo.trim()) H += 66; // 메모 박스
-  H += 44; // 푸터
-  
+  if (r.memo && r.memo.trim()) H += 66;
+  H += 40; // 푸터
+
   canvas.width = W * scale;
   canvas.height = H * scale;
   const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
-  
-  // 배경
+
+  // 전체 흰색 배경
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
-  
-  // 외곽선
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(0, 0, W, H);
-  
-  // 헤더 바 (골프 그린)
-  ctx.fillStyle = "#1b4332";
-  ctx.fillRect(0, 0, W, 72);
-  
-  // 골드 장식 라인
-  ctx.fillStyle = "#d4af37";
-  ctx.fillRect(0, 70, W, 2);
-  
-  // 브랜드 타이틀
-  ctx.fillStyle = "#a7f3d0";
-  ctx.font = "bold 14.5px 'Pretendard', -apple-system, sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("⛳ 정종배 스코어북", 20, 27);
-  
-  // 골프장 이름
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 23px 'Pretendard', -apple-system, sans-serif";
-  const courseStr = (r.course || "골프장 미입력") + (Array.isArray(r.courses) && r.courses.length ? ` · ${r.courses.join("/")}` : "");
-  ctx.fillText(courseStr.slice(0, 30), 20, 56);
-  
-  // 날짜 & 티업 시간
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = "600 14.5px 'Pretendard', -apple-system, sans-serif";
-  ctx.textAlign = "right";
-  const dateStr = (r.date || "") + (r.teeTime ? ` · ${r.teeTime} 티업` : "");
-  ctx.fillText(dateStr, W - 20, 54);
-  ctx.textAlign = "left";
-  
-  let curY = 84;
+
+  // 컬러 팔레트 (스마트스코어 블루 & 화이트)
+  const BLUE_DARK = "#0966a0";   // 헤더 행 / DATE / TEE OFF
+  const BLUE_PAR  = "#4f8ec7";   // PAR 행 / 표 외곽선
+  const LINE_CLR  = "#9db8ce";   // 행 구분선
+  const TEXT_DARK = "#111827";
+
   const startX = 16;
   const tableW = W - 32; // 728
 
-  // 맨 위 토탈 점수 1줄 파스텔 요약 바 (균등 분할)
-  if (sortedPlayers.length) {
-    const pastelThemes = [
-      { bg: "#fef9c3", bd: "#fde047", fg: "#854d0e" }, // 1위 파스텔 레몬
-      { bg: "#dcfce7", bd: "#86efac", fg: "#166534" }, // 2위 파스텔 민트
-      { bg: "#e0f2fe", bd: "#7dd3fc", fg: "#075985" }, // 3위 파스텔 스카이
-      { bg: "#f3e8ff", bd: "#d8b4fe", fg: "#6b21a8" }, // 4위 파스텔 라벤더
-      { bg: "#ffe4e6", bd: "#fda4af", fg: "#9f1239" }, // 5위 파스텔 로즈
-    ];
-    const gap = 8;
-    const cnt = sortedPlayers.length;
-    const chipW = (tableW - gap * (cnt - 1)) / cnt;
-    const chipH = 46;
-    sortedPlayers.forEach((p, idx) => {
-      const th = pastelThemes[idx % pastelThemes.length];
-      const cx = startX + idx * (chipW + gap);
-      const rRad = 10;
-      ctx.beginPath();
-      ctx.roundRect(cx, curY, chipW, chipH, rRad);
-      ctx.fillStyle = th.bg;
-      ctx.fill();
-      ctx.strokeStyle = th.bd;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+  // ── 상단 헤더 (좌: 엠블럼 + 구장명 / 우: DATE · TEE OFF · 대표 스코어) ──
+  // 좌측 미니멀 골드 엠블럼 (polygon)
+  const logoCx = 186;
+  ctx.save();
+  ctx.fillStyle = "#eab308";
+  ctx.beginPath();
+  ctx.moveTo(logoCx - 6, 18);
+  ctx.lineTo(logoCx + 18, 22);
+  ctx.lineTo(logoCx + 28, 42);
+  ctx.lineTo(logoCx + 20, 62);
+  ctx.lineTo(logoCx - 16, 66);
+  ctx.lineTo(logoCx - 26, 46);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#facc15";
+  ctx.beginPath();
+  ctx.moveTo(logoCx - 6, 18);
+  ctx.lineTo(logoCx + 18, 22);
+  ctx.lineTo(logoCx + 8, 44);
+  ctx.lineTo(logoCx - 26, 46);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 
-      const m = idx === 0 ? "🏆" : `${idx + 1}위`;
-      const rel = relStr(p.t - (p.playedPar || pt));
-      const label = `${m} ${p.n} ${p.t}(${rel})`;
-      ctx.fillStyle = th.fg;
-      ctx.font = `800 ${cnt <= 4 ? 16.5 : 14.5}px 'Pretendard', -apple-system, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText(label, cx + chipW / 2, curY + 29, chipW - 12);
-    });
-    curY += 58;
-  }
-  
+  const rawCourse = String(r.course || "골프장 미입력").trim().replace(/\s*\([^)]*\)\s*$/, "").trim();
+  ctx.fillStyle = "#1e293b";
+  ctx.font = `700 ${rawCourse.length > 12 ? 20 : 24}px 'Pretendard', -apple-system, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.fillText(rawCourse.slice(0, 18), logoCx, 102, 320);
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 11px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText("GOLF SCORECARD", logoCx, 122);
+
+  // 우측 정보 영역
+  const rxL = 398;
+  const rxR = W - 20;
+  const fmtDateSlash = d => String(d || "").trim().replace(/-/g, "/");
+  const fmtTeeAmPm = t => {
+    const m = String(t || "").trim().match(/(\d{1,2}):(\d{2})/);
+    if (!m) return String(t || "").trim();
+    let hh = Number(m[1]);
+    const ap = hh >= 12 ? "PM" : "AM";
+    if (hh > 12) hh -= 12;
+    if (hh === 0) hh = 12;
+    return `${ap} ${hh}:${m[2]}`;
+  };
+
+  // DATE 행
+  ctx.textAlign = "left";
+  ctx.fillStyle = BLUE_DARK;
+  ctx.font = "600 18px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText("DATE", rxL, 36);
+  ctx.textAlign = "right";
+  ctx.fillStyle = TEXT_DARK;
+  ctx.font = "700 20px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText(fmtDateSlash(r.date) || "-", rxR, 36);
+
+  ctx.strokeStyle = BLUE_DARK;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(rxL, 48); ctx.lineTo(rxR, 48); ctx.stroke();
+
+  // TEE OFF 행
+  ctx.textAlign = "left";
+  ctx.fillStyle = BLUE_DARK;
+  ctx.font = "600 18px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText("TEE OFF", rxL, 80);
+  ctx.textAlign = "right";
+  ctx.fillStyle = TEXT_DARK;
+  ctx.font = "700 20px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText(fmtTeeAmPm(r.teeTime) || "-", rxR, 80);
+
+  ctx.beginPath(); ctx.moveTo(rxL, 92); ctx.lineTo(rxR, 92); ctx.stroke();
+
+  // 대표 플레이어 (정종배 우선, 없으면 첫 번째 선수) + 총타수
+  const mainPlayer = r.players.find(p => p.name === "정종배") || r.players[0];
+  const mainTot = mainPlayer ? playerTotal(mainPlayer) : 0;
+  ctx.textAlign = "left";
+  ctx.fillStyle = TEXT_DARK;
+  ctx.font = "800 28px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText(mainPlayer ? String(mainPlayer.name).slice(0, 6) : "", rxL, 130);
+  ctx.textAlign = "right";
+  ctx.font = "800 32px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText(mainTot > 0 ? String(mainTot) : "-", rxR, 131);
+
+  let curY = headerH + topGap;
+
   if (hasHoles) {
     const colNameW = 104;
     const colHoleW = 52; // 52 * 9 = 468
-    const colTW = 70;
-    const colTotW = 86; // 104 + 468 + 70 + 86 = 728
-    const hdrH = 40;
-    const parH = 38;
-    const plH = 48;
+    const colTotW = 156; // 104 + 468 + 156 = 728
+    const _cParts = String(r.courseNames || "").split(/[·\/,\|]+/).map(s => s.trim()).filter(Boolean);
 
     const drawHalfTable = (isFront) => {
       const holeStart = isFront ? 0 : 9;
-      const parSumHalf = sum((r.par || []).slice(holeStart, holeStart + 9)) || 36;
-
-      // 1) 어두운 헤더 행 (상세표와 동일)
+      const parArr = r.par || [];
+      const parSumFront = sum(parArr.slice(0, 9)) || 36;
+      const parSumHalf = sum(parArr.slice(holeStart, holeStart + 9)) || 36;
+      const parSumAll = parSumFront + (sum(parArr.slice(9, 18)) || 36);
+      const halfTitle = _cParts[isFront ? 0 : 1] || (isFront ? "in" : "out");
       const tableStartY = curY;
-      ctx.fillStyle = "#3b4048";
+
+      // 1) 진한 블루 헤더 행
+      ctx.fillStyle = BLUE_DARK;
       ctx.fillRect(startX, curY, tableW, hdrH);
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 15px 'Pretendard', -apple-system, sans-serif";
+      ctx.font = "700 20px 'Pretendard', -apple-system, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("HOLE", startX + colNameW / 2, curY + 25);
+      ctx.fillText(halfTitle.slice(0, 6), startX + colNameW / 2, curY + 29);
 
       let x = startX + colNameW;
-      for (let i = holeStart; i < holeStart + 9; i++) {
-        ctx.fillText(String(i + 1), x + colHoleW / 2, curY + 25);
+      for (let i = 0; i < 9; i++) {
+        ctx.fillText(String(i + 1), x + colHoleW / 2, curY + 29);
         x += colHoleW;
       }
-      ctx.fillText("T", x + colTW / 2, curY + 25);
-      x += colTW;
-      ctx.fillText("타수", x + colTotW / 2, curY + 25);
+      ctx.font = "700 18px 'Pretendard', -apple-system, sans-serif";
+      ctx.fillText("TOTAL", x + colTotW / 2, curY + 29);
       curY += hdrH;
 
-      // 2) Par(코스명) 행 — 파3/파4/파5 은은한 음영
-      ctx.fillStyle = "#f3f4f6";
+      // 2) 하늘 블루 PAR 행
+      ctx.fillStyle = BLUE_PAR;
       ctx.fillRect(startX, curY, tableW, parH);
-      ctx.strokeStyle = "#e5e7eb";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(startX, curY, tableW, parH);
-
-      ctx.fillStyle = "#374151";
-      ctx.font = "bold 16px 'Pretendard', -apple-system, sans-serif";
-      const _cParts = String(r.courseNames || "").split(/[·\/,\|]+/).map(s => s.trim()).filter(Boolean);
-      const _halfLabel = _cParts[holeStart === 0 ? 0 : 1] || (holeStart === 0 ? "In" : "Out");
-      ctx.fillText(_halfLabel.slice(0, 8), startX + colNameW / 2, curY + 25);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "600 19px 'Pretendard', -apple-system, sans-serif";
+      ctx.fillText("PAR", startX + colNameW / 2, curY + 27);
 
       x = startX + colNameW;
       for (let i = holeStart; i < holeStart + 9; i++) {
-        const pVal = Number((r.par && r.par[i]) || 4);
-        ctx.fillStyle = pVal === 3 ? "#dbeafe" : (pVal === 5 ? "#fef3c7" : "#f0fdf4");
-        ctx.fillRect(x + 1, curY + 1, colHoleW - 2, parH - 2);
-        ctx.fillStyle = pVal === 3 ? "#1d4ed8" : (pVal === 5 ? "#92400e" : "#166534");
-        ctx.font = "800 16px 'Pretendard', -apple-system, sans-serif";
-        ctx.fillText(String(pVal), x + colHoleW / 2, curY + 25);
+        const pVal = Number(parArr[i] || 4);
+        ctx.fillText(String(pVal), x + colHoleW / 2, curY + 27);
         x += colHoleW;
       }
-      ctx.fillStyle = "#111827";
-      ctx.font = "bold 16px 'Pretendard', -apple-system, sans-serif";
-      ctx.fillText(String(parSumHalf), x + colTW / 2, curY + 25);
-      x += colTW;
-      ctx.fillText(String(parSumHalf), x + colTotW / 2, curY + 25);
+      if (isFront) {
+        ctx.fillText(String(parSumHalf), x + colTotW / 2, curY + 27);
+      } else {
+        ctx.fillText(String(parSumHalf), x + colTotW * 0.28, curY + 27);
+        ctx.fillText(String(parSumAll), x + colTotW * 0.72, curY + 27);
+      }
       curY += parH;
 
-      // 3) 플레이어 행
-      hp.forEach((pl) => {
+      // 3) 플레이어 행 (깨끗한 흰색 배경 + 얇은 블루/그레이 가로선)
+      hp.forEach((pl, pi) => {
         const pHoles = Array.isArray(pl.holes) ? pl.holes : [];
-        const halfSum = sum(pHoles.slice(holeStart, holeStart + 9));
-        let halfPlayedPar = 0, halfPlayedCount = 0;
-        for (let i = holeStart; i < holeStart + 9; i++) {
-          if (pHoles[i] > 0) {
-            halfPlayedPar += ((r.par && r.par[i]) || 4);
-            halfPlayedCount++;
-          }
+        let halfSum = 0, halfPlayed = 0, frontSum = 0, frontPlayed = 0;
+        for (let i = 0; i < 9; i++) {
+          const v = Number(pHoles[i]);
+          if (v > 0) { frontSum += v; frontPlayed++; }
         }
-        const halfDiff = halfPlayedCount ? (halfSum - halfPlayedPar) : 0;
+        for (let i = holeStart; i < holeStart + 9; i++) {
+          const v = Number(pHoles[i]);
+          if (v > 0) { halfSum += v; halfPlayed++; }
+        }
+        const totalAll = frontSum + (isFront ? 0 : halfSum);
+        const totalPlayedAll = frontPlayed + (isFront ? 0 : halfPlayed);
 
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(startX, curY, tableW, plH);
-        ctx.strokeStyle = "#e5e7eb";
+
+        // 행 하단 구분선
+        ctx.strokeStyle = LINE_CLR;
         ctx.lineWidth = 1;
-        ctx.strokeRect(startX, curY, tableW, plH);
+        ctx.beginPath();
+        ctx.moveTo(startX, curY + plH);
+        ctx.lineTo(startX + tableW, curY + plH);
+        ctx.stroke();
 
         // 이름
-        ctx.fillStyle = "#111827";
-        ctx.font = "bold 17px 'Pretendard', -apple-system, sans-serif";
+        ctx.fillStyle = TEXT_DARK;
+        ctx.font = "700 20px 'Pretendard', -apple-system, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(pl.name.slice(0, 5), startX + colNameW / 2, curY + 30);
+        ctx.fillText(String(pl.name || "").slice(0, 5), startX + colNameW / 2, curY + 31);
 
-        // 9개 홀 셀
+        // 9개 홀 (오버/언더 숫자, 미입력은 빈칸)
         x = startX + colNameW;
         for (let i = holeStart; i < holeStart + 9; i++) {
-          const v = pHoles[i];
-          const pVal = (r.par && r.par[i]) || 4;
-          const diff = v ? (v - pVal) : 0;
-          drawScoreCell(ctx, x + colHoleW / 2, curY + plH / 2, v ? diff : "-", diff);
+          const v = Number(pHoles[i]);
+          if (v > 0) {
+            const pVal = Number(parArr[i] || 4);
+            const diff = v - pVal;
+            ctx.fillStyle = diff < 0 ? BLUE_DARK : TEXT_DARK;
+            ctx.font = "600 21px 'Pretendard', -apple-system, sans-serif";
+            ctx.fillText(String(diff), x + colHoleW / 2, curY + 31);
+          }
           x += colHoleW;
         }
 
-        // T (반라운드 오버 합계)
-        ctx.fillStyle = (halfPlayedCount && halfDiff < 0) ? "#dc2626" : "#111827";
-        ctx.font = "800 20px 'Pretendard', -apple-system, sans-serif";
-        ctx.fillText(halfPlayedCount ? String(halfDiff) : "-", x + colTW / 2, curY + 31);
-        x += colTW;
-
-        // 반라운드 타수
-        ctx.fillStyle = "#111827";
-        ctx.font = "800 20px 'Pretendard', -apple-system, sans-serif";
-        ctx.fillText(halfSum ? String(halfSum) : "-", x + colTotW / 2, curY + 31);
+        // TOTAL 칸: 전반은 반라운드 합계, 후반은 [후반 합계 | 18홀 총타수]
+        ctx.fillStyle = TEXT_DARK;
+        ctx.font = "700 21px 'Pretendard', -apple-system, sans-serif";
+        if (isFront) {
+          ctx.fillText(halfPlayed ? String(halfSum) : "", x + colTotW / 2, curY + 31);
+        } else {
+          ctx.fillText(halfPlayed ? String(halfSum) : "", x + colTotW * 0.28, curY + 31);
+          ctx.fillText(totalPlayedAll ? String(totalAll) : "", x + colTotW * 0.72, curY + 31);
+        }
 
         curY += plH;
       });
+
+      // 표 외곽 블루 테두리
+      ctx.strokeStyle = BLUE_PAR;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(startX, tableStartY, tableW, curY - tableStartY);
+
+      // 라이브 편집 중일 때만 현재 선택 홀 노란 테두리 표시 (전송/저장 이미지에는 없음)
       if (typeof r.activeHole === "number" && r.activeHole >= holeStart && r.activeHole < holeStart + 9) {
         const ax = startX + colNameW + (r.activeHole - holeStart) * colHoleW;
         const ah = curY - tableStartY;
@@ -5719,48 +5747,42 @@ function renderScorecardToCanvas(r){
 
     drawHalfTable(true);
     if (hc > 9) {
-      curY += 12;
+      curY += tableGap;
       drawHalfTable(false);
     }
   } else {
-    // 총타수만 있는 경우
-    const rowH = 34;
-    ctx.fillStyle = "#f1f5f9";
+    // 총타수만 있는 경우에도 동일 블루 & 화이트 스타일
+    const rowH = 44;
+    ctx.fillStyle = BLUE_DARK;
     ctx.fillRect(startX, curY, tableW, rowH);
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.strokeRect(startX, curY, tableW, rowH);
-    
-    ctx.fillStyle = "#475569";
-    ctx.font = "bold 13px 'Pretendard', -apple-system, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 17px 'Pretendard', -apple-system, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("순위 / 플레이어", startX + 20, curY + 22);
+    ctx.fillText("순위 / 플레이어", startX + 20, curY + 28);
     ctx.textAlign = "right";
-    ctx.fillText("총타수 (기준 파 대비)", startX + tableW - 20, curY + 22);
+    ctx.fillText("TOTAL (기준 파 대비)", startX + tableW - 20, curY + 28);
     curY += rowH;
-    
+
     const sortedTotals = r.players.map(p => ({ n: p.name, t: playerTotal(p) })).sort((a,b) => (a.t||999)-(b.t||999));
     sortedTotals.forEach((pl, idx) => {
-      const isWinner = idx === 0 && pl.t > 0;
-      ctx.fillStyle = isWinner ? "#fefce8" : (idx % 2 === 0 ? "#ffffff" : "#fbfcfb");
-      ctx.fillRect(startX, curY, tableW, 36);
-      ctx.strokeStyle = isWinner ? "#fef08a" : "#e2e8f0";
-      ctx.strokeRect(startX, curY, tableW, 36);
-      
-      ctx.fillStyle = isWinner ? "#854d0e" : "#0f172a";
-      ctx.font = isWinner ? "bold 13.5px 'Pretendard', -apple-system, sans-serif" : "600 13px 'Pretendard', -apple-system, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(startX, curY, tableW, 48);
+      ctx.strokeStyle = LINE_CLR;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(startX, curY, tableW, 48);
+
+      ctx.fillStyle = TEXT_DARK;
+      ctx.font = "700 19px 'Pretendard', -apple-system, sans-serif";
       ctx.textAlign = "left";
-      const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
-      ctx.fillText(`${medal}  ${pl.n}`, startX + 20, curY + 23);
-      
+      ctx.fillText(`${idx + 1}위  ${pl.n}`, startX + 20, curY + 31);
+
       ctx.textAlign = "right";
       const rel = pl.t ? relStr(pl.t - pt) : "";
-      ctx.fillText(`${pl.t ? pl.t : "-"}  (${rel})`, startX + tableW - 20, curY + 23);
-      curY += 36;
+      ctx.fillText(`${pl.t ? pl.t : "-"}  (${rel})`, startX + tableW - 20, curY + 31);
+      curY += 48;
     });
   }
-  
-  // (토탈 점수 요약 바는 맨 위에 표시됨)
-  
+
   // 그날의 기록 메모 박스
   if (r.memo && r.memo.trim()) {
     curY += 12;
