@@ -1225,13 +1225,33 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     return `
       ${renderScorePicker()}
       <div class="card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <b style="font-size:16px">📝 여행·상황 상세 설정</b>
-          <div style="display:flex;gap:6px">
-            <button class="btn small blue" data-act="share-live">🔗 동반자 보기 링크 복사</button>
-            <button class="btn small danger" data-act="cancel-live">🗑️ 취소</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <b style="font-size:16px">📝 여행·상황 기본 설정</b>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="btn small" data-act="tr-undo" style="${(window.__trUndoStack&&window.__trUndoStack.length)?"background:#fef3c7;color:#92400e;border-color:#f59e0b;font-weight:800":"color:#94a3b8"}" ${(window.__trUndoStack&&window.__trUndoStack.length)?"":"disabled"}>↩️ 되돌리기</button>
+            <button class="btn small blue" data-act="share-live">🔗 링크 복사</button>
+            <button class="btn small danger" data-act="cancel-live">✕ 취소</button>
           </div>
         </div>
+        <div style="background:#f0fdf4;border:1.5px solid #22c55e;border-radius:11px;padding:10px;margin-bottom:12px;display:flex;flex-direction:column;gap:7px">
+          <div style="font-size:12.5px;font-weight:900;color:#14532d">✨ 문자 · 일정표 · 예약 사진으로 자동 세팅</div>
+          <div style="display:flex;gap:6px">
+            <label for="tr-auto-cam" class="btn primary small" style="flex:1;min-height:38px;justify-content:center;cursor:pointer;font-weight:800">📸 카메라</label>
+            <input id="tr-auto-cam" type="file" accept="image/*" capture="environment" hidden>
+            <label for="tr-auto-file" class="btn primary small" style="flex:1.15;min-height:38px;justify-content:center;cursor:pointer;font-weight:800;background:#15803d;border-color:#15803d">🖼️ 캡처·일정표</label>
+            <input id="tr-auto-file" type="file" accept="image/*" hidden>
+            <button type="button" class="btn small" data-act="tr-toggle-paste" style="min-height:38px;font-weight:800;background:#fff;color:#166534;border-color:#86efac">📋 문자 입력</button>
+          </div>
+          ${window.__trPasteOpen ? `<div style="display:flex;flex-direction:column;gap:6px;padding-top:4px">
+            <textarea id="tr-auto-text" class="inp" rows="3" placeholder="예약 문자, 항공권 안내, 카톡 일정표 내용을 여기에 붙여넣으세요..." style="font-size:13px;line-height:1.4"></textarea>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn primary small" data-act="tr-parse-text" style="flex:1;min-height:36px;font-weight:800">✨ 내용 분석해서 자동 채우기</button>
+              <button type="button" class="btn small" data-act="tr-toggle-paste" style="min-height:36px">닫기</button>
+            </div>
+          </div>` : ""}
+          ${window.__trAutoBusy ? `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 9px;border-radius:8px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;color:#1e40af;font-weight:700"><span>⏳ 일정·예약 내용 분석 중…</span><button type="button" class="btn small" data-act="tr-auto-abort" style="padding:2px 9px;min-height:26px;color:#dc2626;border-color:#fca5a5;background:#fff;font-weight:800">✕ 취소</button></div>` : ""}
+        </div>
+        <div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:4px">📌 기본 정보</div>
         <label class="lbl">제목</label>
         <input id="tr-title" class="inp" value="${esc(liveDraft.title)}" placeholder="예: 태국 방콕·차층사오 골프 여행">
         <label class="lbl">유형</label>
@@ -1255,8 +1275,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           <div><label class="lbl">장소</label><input id="tr-place" class="inp" value="${esc(liveDraft.place)}" placeholder="예: 태국 방콕 / 강릉"></div>
           <div><label class="lbl">함께한 사람</label><input id="tr-comp" class="inp" value="${esc(liveDraft.companions)}" placeholder="예: 조선희, 유장재, 이은영"></div>
         </div>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;font-size:12px;font-weight:800;color:#475569;margin-bottom:2px">🔐 공유 · 업로드 보안</div>
         <div class="row2">
-          <div><label class="lbl">🔐 동반자 업로드 비밀번호</label><input id="tr-pin" class="inp" value="${esc(liveDraft.livePin)}" placeholder="예: 7777 (설정 시 동반자도 업로드)"></div>
+          <div><label class="lbl">동반자 업로드 비밀번호</label><input id="tr-pin" class="inp" value="${esc(liveDraft.livePin)}" placeholder="예: 7777 (설정 시 동반자도 업로드)"></div>
           <div><label class="lbl">전체 메모</label><input id="tr-memo" class="inp" value="${esc(liveDraft.memo)}" placeholder="기억할 포인트 한 줄"></div>
         </div>
         ${currentUser?.role !== "personal" ? (() => {
@@ -1684,6 +1705,54 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (!key || typeof key !== "string") throw new Error("AI 키 없음");
     cachedGeminiKey = key;
     return key;
+  }
+
+  async function runTravelAutoSetup({ text = "", b64 = "", mime = "image/jpeg" }) {
+    const myGen = (window.__trAutoGen = (window.__trAutoGen || 0) + 1);
+    window.__trAutoBusy = true; render();
+    try {
+      const key = await getGeminiKey();
+      const parts = [{
+        text: "당신은 한국어 여행/일정/예약 안내판·문자·카톡·항공권·호텔 캡처에서 기본 여행 설정을 뽑는 비서입니다. 반드시 JSON으로만 답하세요.\n"
+          + "스키마: {\"title\":\"여행 제목(예: 태국 방콕 골프 여행)\",\"category\":\"가능한 목록 중 정확히 하나: " + CATS.join(" / ") + "\",\"startDate\":\"YYYY-MM-DD 또는 빈문자열\",\"endDate\":\"YYYY-MM-DD 또는 빈문자열\",\"place\":\"장소/도시\",\"companions\":\"함께하는 사람 쉼표구분\",\"memo\":\"항공편/예약번호/체크인 등 핵심 한 줄\"}\n"
+          + (text ? ("\n분석할 텍스트:\n" + text) : "\n첨부 이미지를 꼼꼼히 읽고 채우세요. 확인 안 되는 항목만 빈문자열.")
+      }];
+      if (b64) parts.push({ inlineData: { mimeType: mime, data: b64 } });
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${key}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0 } })
+      });
+      if (!res.ok) throw new Error("AI 응답 오류");
+      const data = await res.json();
+      const rawTxt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      const out = JSON.parse(rawTxt);
+      if (myGen !== window.__trAutoGen || !liveDraft) return;
+      window.__trUndoStack = window.__trUndoStack || [];
+      window.__trUndoStack.push(JSON.stringify({ title: liveDraft.title, category: liveDraft.category, startDate: liveDraft.startDate, endDate: liveDraft.endDate, place: liveDraft.place, companions: liveDraft.companions, memo: liveDraft.memo }));
+      if (window.__trUndoStack.length > 20) window.__trUndoStack.shift();
+      const normD = s => {
+        const m = String(s || "").trim().match(/(\d{4})[\/\.\-\s년]+(\d{1,2})[\/\.\-\s월]+(\d{1,2})/);
+        return m ? `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}` : "";
+      };
+      const filled = [];
+      if (out.title && String(out.title).trim()) { liveDraft.title = String(out.title).trim().slice(0, 60); filled.push("제목"); }
+      if (out.category && CATS.includes(String(out.category).trim())) { liveDraft.category = String(out.category).trim(); filled.push("유형"); }
+      const sd = normD(out.startDate), ed = normD(out.endDate);
+      if (sd) { liveDraft.startDate = sd; filled.push("시작일"); }
+      if (ed) { liveDraft.endDate = ed; filled.push("종료일"); }
+      else if (sd && !liveDraft.endDate) liveDraft.endDate = sd;
+      if (out.place && String(out.place).trim()) { liveDraft.place = String(out.place).trim().slice(0, 60); filled.push("장소"); }
+      if (out.companions && String(out.companions).trim()) { liveDraft.companions = String(out.companions).trim().slice(0, 80); filled.push("동행"); }
+      if (out.memo && String(out.memo).trim()) { liveDraft.memo = String(out.memo).trim().slice(0, 120); filled.push("메모"); }
+      saveLiveDraft();
+      window.__trPasteOpen = false;
+      toast(filled.length ? `✅ ${filled.join(" · ")} 항목을 자동으로 채웠어요!` : "ℹ️ 인식된 항목이 없어요. 직접 입력해 주세요.");
+    } catch (_) {
+      if (myGen === window.__trAutoGen) toast("⚠️ 분석에 실패했어요. 다시 시도해 주세요.");
+    } finally {
+      if (myGen === window.__trAutoGen) { window.__trAutoBusy = false; render(); }
+    }
   }
 
   async function extractExifGps(file) {
@@ -2288,6 +2357,26 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!confirm("작성 중인 라이브 기록을 취소할까요?")) return;
       liveDraft = null; saveLiveDraft(); render(); toast("취소했어요."); return;
     }
+    if (a === "tr-undo") {
+      if (window.__trUndoStack && window.__trUndoStack.length && liveDraft) {
+        Object.assign(liveDraft, JSON.parse(window.__trUndoStack.pop()));
+        saveLiveDraft(); render(); toast("↩️ 이전 설정으로 되돌렸어요!");
+      }
+      return;
+    }
+    if (a === "tr-toggle-paste") {
+      window.__trPasteOpen = !window.__trPasteOpen; render(); return;
+    }
+    if (a === "tr-auto-abort") {
+      window.__trAutoGen = (window.__trAutoGen || 0) + 1;
+      window.__trAutoBusy = false; render(); toast("자동 분석을 취소했어요."); return;
+    }
+    if (a === "tr-parse-text") {
+      const txt = (document.getElementById("tr-auto-text")?.value || "").trim();
+      if (!txt) { toast("분석할 문자나 일정표를 먼저 붙여넣어 주세요."); return; }
+      await runTravelAutoSetup({ text: txt });
+      return;
+    }
     if (a === "set-cat" && liveDraft) { liveDraft.category = t.dataset.cat; saveLiveDraft(); scheduleLivePush(); render(); return; }
     if (a === "open-burst-cam") { openBurstCamera(t.dataset.mode || "host", t.dataset.media || "photo"); return; }
     if (a === "spot-prev" && liveDraft) { liveDraft.spotIdx = Math.max(0, (liveDraft.spotIdx||0) - 1); saveLiveDraft(); render(); return; }
@@ -2486,6 +2575,15 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   });
 
   document.addEventListener("change", async (e) => {
+    if ((e.target.id === "tr-auto-file" || e.target.id === "tr-auto-cam") && e.target.files?.length) {
+      const file = e.target.files[0];
+      try {
+        const dataUrl = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = rej; rd.readAsDataURL(file); });
+        const b64 = String(dataUrl).split(",")[1] || "";
+        await runTravelAutoSetup({ b64, mime: file.type || "image/jpeg" });
+      } finally { e.target.value = ""; }
+      return;
+    }
     const id = e.target.id;
     if (e.target.dataset?.act === "toggle-saved-share") {
       const tid = e.target.dataset.id;
