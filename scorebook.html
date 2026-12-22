@@ -410,8 +410,8 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
   </div>
 </header>
 <div class="tabbar"><div class="wrap" role="tablist">
-  <button class="tab" role="tab" data-tab="input" aria-selected="true">✏️ 입력</button>
-  <button class="tab" role="tab" data-tab="live" aria-selected="false">🔴 라이브</button>
+  <button class="tab" role="tab" data-tab="input" aria-selected="false">✏️ 입력</button>
+  <button class="tab" role="tab" data-tab="live" aria-selected="true">🔴 라이브</button>
   <button class="tab" role="tab" data-tab="rounds" aria-selected="false">📋 기록</button>
   <button class="tab" role="tab" data-tab="fee" aria-selected="false">💳 그린피</button>
   <button class="tab" role="tab" data-tab="players" aria-selected="false">📊 통계</button>
@@ -645,7 +645,7 @@ function viewToggle(){
   </div>`;
 }
 const bookCol = by => db.collection("books/" + by + "/rounds");
-let tab = "input";
+let tab = "live";
 const LKEY = "golf-scorebook-rounds";
 /* ---------- Supabase 클라우드 데이터베이스 & 간편 로그인 ---------- */
 const SUPABASE_URL = "https://vozgiidslylrrhopemvv.supabase.co";
