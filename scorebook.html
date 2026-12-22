@@ -4106,11 +4106,13 @@ function viewLiveInput() {
           <div style="display:flex;gap:8px">
             <button type="button" class="btn" data-act="live-all-par" style="flex:1;min-height:40px;border-radius:999px;justify-content:center;font-size:14px;font-weight:800;background:#dcfce7;border:1.5px solid #4ade80;color:#166534">⭕ 전원 파 (0)</button>
             <button type="button" class="btn" data-act="live-all-bogey" style="flex:1;min-height:40px;border-radius:999px;justify-content:center;font-size:14px;font-weight:800;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8">🟦 전원 보기 (+1)</button>
+            <button type="button" class="btn" data-act="live-hole-clear" style="min-height:40px;padding:0 11px;border-radius:999px;justify-content:center;font-size:13px;font-weight:800;background:#f1f5f9;border:1.5px solid #cbd5e1;color:#475569;white-space:nowrap">⬜ 미입력</button>
           </div>
           ${playerCards}
           <button type="button" class="btn primary" data-act="live-hole-pop-close" style="min-height:46px;justify-content:center;font-weight:900;font-size:15.5px;background:#ffd666;color:#12301f;border-color:#ffd666">✓ 완료 · 스코어카드 보기</button>
         </div>
       </div>` : ""}
+      <button type="button" class="btn small" data-act="live-reset-scores" style="width:100%;min-height:38px;margin-bottom:8px;justify-content:center;font-size:13px;font-weight:800;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca">🧹 전체 스코어 초기화 (모든 홀 미입력으로)</button>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
         <span style="font-size:12px;font-weight:700;color:#475569;white-space:nowrap">🔐 동반자 업로드 비번</span>
         <input id="lv-live-pin" type="text" placeholder="비밀번호 설정 (예: 1234)" value="${esc(liveDraft.livePin || "")}" style="flex:1;min-height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
@@ -7999,7 +8001,31 @@ document.addEventListener("click", async e=>{
   }
   if(a==="viewer-del-hole-photo"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 사진을 삭제할까요?")) return; const k = String(t.dataset.k), pid = t.dataset.pid; if(liveGuestMedia?.holePhotos && Array.isArray(liveGuestMedia.holePhotos[k])){ liveGuestMedia.holePhotos[k] = liveGuestMedia.holePhotos[k].filter(x => x !== pid); if(!liveGuestMedia.holePhotos[k].length) delete liveGuestMedia.holePhotos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holePhotos && Array.isArray(liveViewerRound.holePhotos[k])){ liveViewerRound.holePhotos[k] = liveViewerRound.holePhotos[k].filter(x => x !== pid); if(!liveViewerRound.holePhotos[k].length) delete liveViewerRound.holePhotos[k]; } render(); toast("사진을 삭제했어요"); return; } if(a==="viewer-del-hole-vid"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 동영상을 삭제할까요?")) return; const k = String(t.dataset.k), vurl = t.dataset.vurl; let removedObj = null; if(liveGuestMedia?.holeVideos && Array.isArray(liveGuestMedia.holeVideos[k])){ removedObj = liveGuestMedia.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveGuestMedia.holeVideos[k] = liveGuestMedia.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveGuestMedia.holeVideos[k].length) delete liveGuestMedia.holeVideos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holeVideos && Array.isArray(liveViewerRound.holeVideos[k])){ if(!removedObj) removedObj = liveViewerRound.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveViewerRound.holeVideos[k] = liveViewerRound.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveViewerRound.holeVideos[k].length) delete liveViewerRound.holeVideos[k]; } if(removedObj && removedObj.path) deleteVideoFromCloud(removedObj); render(); toast("동영상을 삭제했어요"); return; } if(a==="live-del-hole-vid"){ const h = String(t.dataset.h); const idx = Number(t.dataset.i); if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){ const removed = liveDraft.holeVideos[h].splice(idx, 1)[0]; if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h]; if(removed && removed.path) deleteVideoFromCloud(removed); saveLiveDraft(); render(); } return; } if(a==="live-voice"){ toggleLiveVoiceInput(); return; }
   if(a==="live-memo-voice"){ toggleLiveMemoVoiceInput(); return; }
-  if(a==="open-burst-cam"){ openBurstCamera(t.dataset.mode || "host", t.dataset.media || "photo"); return; } if(a==="live-all-par"){
+  if(a==="open-burst-cam"){ openBurstCamera(t.dataset.mode || "host", t.dataset.media || "photo"); return; } if(a==="live-hole-clear"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    window.__liveUndoStack = window.__liveUndoStack || [];
+    window.__liveUndoStack.push(JSON.stringify({ course: liveDraft.course, courseNames: liveDraft.courseNames, date: liveDraft.date, teeTime: liveDraft.teeTime, par: liveDraft.par, players: liveDraft.players, scores: liveDraft.scores }));
+    if (window.__liveUndoStack.length > 20) window.__liveUndoStack.shift();
+    (liveDraft.players||[]).forEach(n => {
+      if(!liveDraft.scores) liveDraft.scores = {};
+      if(!Array.isArray(liveDraft.scores[n])) liveDraft.scores[n] = Array(18).fill("");
+      liveDraft.scores[n][h] = "";
+    });
+    saveLiveDraft(); render(); toast(`${h+1}번 홀을 미입력으로 초기화했어요`); return;
+  }
+  if(a==="live-reset-scores"){
+    if(!liveDraft) return;
+    if(!confirm("입력된 모든 홀 타수를 '미입력'으로 초기화할까요?\n(골프장·날짜·동반자·파 설정은 유지되며, 되돌리기로 복구할 수 있어요)")) return;
+    window.__liveUndoStack = window.__liveUndoStack || [];
+    window.__liveUndoStack.push(JSON.stringify({ course: liveDraft.course, courseNames: liveDraft.courseNames, date: liveDraft.date, teeTime: liveDraft.teeTime, par: liveDraft.par, players: liveDraft.players, scores: liveDraft.scores }));
+    if (window.__liveUndoStack.length > 20) window.__liveUndoStack.shift();
+    (liveDraft.players||[]).forEach(n => {
+      if(!liveDraft.scores) liveDraft.scores = {};
+      liveDraft.scores[n] = Array(18).fill("");
+    });
+    saveLiveDraft(); render(); toast("🧹 전체 스코어를 미입력으로 초기화했어요 (↩️ 되돌리기 가능)"); return;
+  }
+  if(a==="live-all-par"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     (liveDraft.players||[]).forEach(n => {
       if(!liveDraft.scores) liveDraft.scores = {};
