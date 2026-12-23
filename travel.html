@@ -3494,8 +3494,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     } catch (_) {}
   }
   arm();
-  window.addEventListener("pointerdown", () => { if (!armed) arm(); }, { passive: true, capture: true });
-  window.addEventListener("touchstart", () => { if (!armed) arm(); }, { passive: true, capture: true });
+  window.addEventListener("pointerdown", () => { if (!armed && !document.getElementById("jjb-exit-guard-ov")) arm(); }, { passive: true, capture: true });
+  window.addEventListener("touchstart", () => { if (!armed && !document.getElementById("jjb-exit-guard-ov")) arm(); }, { passive: true, capture: true });
   document.addEventListener("click", (e) => {
     const a = e.target && e.target.closest && e.target.closest("a[href]");
     if (a && !a.target && !/^javascript:/i.test(a.getAttribute("href") || "")) {
@@ -3503,6 +3503,25 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       setTimeout(() => { leaving = false; }, 1500);
     }
   }, true);
+  function exitNow() {
+    leaving = true;
+    const before = location.href;
+    const hasPrev = (document.referrer && document.referrer !== before) || history.length > 2;
+    if (history.state && history.state.__jjbGuard) {
+      history.go(-2);
+    } else {
+      history.back();
+    }
+    setTimeout(() => {
+      if (!document.hidden && location.href === before) {
+        if (!hasPrev && !/\/index\.html(\?|$)|\/$/i.test(location.pathname)) {
+          location.replace("./index.html");
+        } else {
+          try { window.close(); } catch (_) {}
+        }
+      }
+    }, 350);
+  }
   function showExitModal() {
     if (document.getElementById("jjb-exit-guard-ov")) return;
     const ov = document.createElement("div");
@@ -3523,17 +3542,15 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       arm();
     };
     ov.querySelector("#jjb-eg-exit").onclick = () => {
-      leaving = true;
       ov.remove();
-      history.go(-2);
+      exitNow();
     };
   }
   window.addEventListener("popstate", (ev) => {
     if (leaving) return;
-    if (document.getElementById("tr-gallery-ov") || document.getElementById("sb-lightbox") || document.querySelector(".tr-gal-ov,.sb-lb,.lb-ov,[data-lightbox='1']")) return;
+    if (document.getElementById("sb-lightbox") || document.querySelector(".sb-lb,.lb-ov,[data-lightbox='1']")) return;
     if (ev.state && ev.state.__jjbGuard) return;
     armed = false;
-    arm();
     showExitModal();
   });
 })();

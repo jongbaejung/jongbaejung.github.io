@@ -3948,9 +3948,12 @@ function viewLiveInput() {
       <button type="button" data-act="live-cancel" style="min-height:38px;border-radius:10px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:12px;font-weight:900;cursor:pointer;padding:4px 2px">${liveDraft.editingId ? "↩️ 취소" : "🗑️ 삭제"}</button>
     </div>
 
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:7px 10px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd">
-      <span style="font-size:12px;font-weight:800;color:#074f7e">👥 동반자 함께 입력 · 연결번호 / 홀 마감</span>
-      <a href="./newgen-score.html?v=1223row7" style="text-decoration:none;background:#0966a0;color:#fff;font-size:11.5px;font-weight:900;padding:6px 10px;border-radius:8px;white-space:nowrap">🔗 방 만들기·입장</a>
+    <div id="sb-coop-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:7px 10px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd">
+      <span id="sb-coop-status" style="font-size:12px;font-weight:800;color:#074f7e">👥 동반자 함께 입력 · 연결번호 / 홀 마감</span>
+      <div style="display:flex;gap:4px;align-items:center">
+        <button type="button" data-act="sb-coop-open" style="border:0;background:#0966a0;color:#fff;font-size:11.5px;font-weight:900;padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap">🔗 방 만들기·입장</button>
+        <button type="button" data-act="sb-coop-sync" id="sb-coop-sync-btn" style="display:none;border:1px solid #93c5fd;background:#fff;color:#074f7e;font-size:11.5px;font-weight:900;padding:5px 8px;border-radius:8px;cursor:pointer">🔄</button>
+      </div>
     </div>
 
     <div class="live-topbar">
@@ -10046,6 +10049,229 @@ async function openBurstCamera(mode, mediaType = "photo") {
 </script>
 <script>
 (function(){
+  if (window.__sbCoopInit) return;
+  window.__sbCoopInit = true;
+  const SB_URL = "https://vozgiidslylrrhopemvv.supabase.co";
+  const SB_KEY = "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY";
+  const KEY = "jjb_sb_coop_v1";
+  let coop = null;
+  try { coop = JSON.parse(localStorage.getItem(KEY) || "null"); } catch(_) {}
+  function saveCoop(){ try { if (coop) localStorage.setItem(KEY, JSON.stringify(coop)); else localStorage.removeItem(KEY); } catch(_) {} }
+  function randCode(){
+    const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let s = "SB";
+    for (let i=0;i<4;i++) s += c[Math.floor(Math.random()*c.length)];
+    return s;
+  }
+  async function sha256(str){
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sblive:" + String(str||"")));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,"0")).join("");
+  }
+  async function fetchRoom(code){
+    try {
+      const r = await fetch(`${SB_URL}/storage/v1/object/public/round-media/sb_live/${encodeURIComponent(code)}.json?t=${Date.now()}`, { cache: "no-store" });
+      if (r && r.ok) return await r.json();
+    } catch(_) {}
+    return null;
+  }
+  async function pushRoom(){
+    if (!coop || !coop.code || typeof liveDraft === "undefined" || !liveDraft || !liveDraft.active) return false;
+    try {
+      const payload = {
+        code: coop.code,
+        mainHash: coop.mainHash,
+        guestHash: coop.guestHash,
+        updatedAt: Date.now(),
+        draft: {
+          course: liveDraft.course || "",
+          date: liveDraft.date || "",
+          teeTime: liveDraft.teeTime || "",
+          holeCount: liveDraft.holeCount || 18,
+          par: liveDraft.par || [],
+          lockedHoles: liveDraft.lockedHoles || Array(18).fill(false),
+          players: liveDraft.players || [],
+          scores: liveDraft.scores || {}
+        }
+      };
+      const r = await fetch(`${SB_URL}/storage/v1/object/round-media/sb_live/${encodeURIComponent(coop.code)}.json`, {
+        method: "POST",
+        headers: { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+        body: JSON.stringify(payload)
+      });
+      return !!(r && r.ok);
+    } catch(_) { return false; }
+  }
+  async function pullRoom(silent){
+    if (!coop || !coop.code) return;
+    const room = await fetchRoom(coop.code);
+    if (!room || !room.draft) return;
+    if (typeof liveDraft !== "undefined" && liveDraft){
+      liveDraft.active = true;
+      if (room.draft.course) liveDraft.course = room.draft.course;
+      if (room.draft.date) liveDraft.date = room.draft.date;
+      if (Array.isArray(room.draft.par) && room.draft.par.length === 18) liveDraft.par = room.draft.par.slice();
+      if (Array.isArray(room.draft.lockedHoles) && room.draft.lockedHoles.length === 18) liveDraft.lockedHoles = room.draft.lockedHoles.slice();
+      if (Array.isArray(room.draft.players) && room.draft.players.length) liveDraft.players = room.draft.players.slice();
+      if (room.draft.scores && typeof room.draft.scores === "object") liveDraft.scores = JSON.parse(JSON.stringify(room.draft.scores));
+      if (typeof saveLiveDraft === "function") saveLiveDraft();
+      if (typeof render === "function") render();
+      updateBar();
+      if (!silent && typeof toast === "function") toast("🔄 최신 스코어를 불러왔어요");
+    }
+  }
+  function inviteUrl(){
+    return `${location.origin}${location.pathname}?sbroom=${encodeURIComponent(coop ? coop.code : "")}`;
+  }
+  function updateBar(){
+    const st = document.getElementById("sb-coop-status");
+    const sb = document.getElementById("sb-coop-sync-btn");
+    if (!st) return;
+    if (coop && coop.code){
+      const rl = coop.role === "main" ? "👑 메인" : (coop.role === "guest" ? "👥 동반자" : "👀 보기전용");
+      st.innerHTML = `<span style="background:#facc15;color:#0f172a;padding:1px 6px;border-radius:6px;margin-right:4px">${rl}</span><b>${coop.code}</b> 연결됨`;
+      if (sb) sb.style.display = "inline-block";
+    } else {
+      st.textContent = "👥 동반자 함께 입력 · 연결번호 / 홀 마감";
+      if (sb) sb.style.display = "none";
+    }
+  }
+  function openModal(){
+    let ov = document.getElementById("sb-coop-ov");
+    if (!ov){
+      ov = document.createElement("div");
+      ov.id = "sb-coop-ov";
+      ov.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
+      ov.innerHTML = `<div style="width:100%;max-width:410px;background:#fff;color:#0f172a;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);max-height:90vh;overflow:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <b style="font-size:15.5px;color:#0c2d48">👥 스코어북 함께 입력 (연결번호 · 홀 마감)</b>
+          <button type="button" id="sbc-close" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:5px 10px;font-weight:800;cursor:pointer">닫기</button>
+        </div>
+        <div id="sbc-active" style="display:none;background:#eff6ff;border:1.5px solid #93c5fd;border-radius:11px;padding:10px;margin-bottom:10px;font-size:12.5px">
+          <div id="sbc-active-txt" style="font-weight:900;color:#074f7e;margin-bottom:7px"></div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" id="sbc-share" style="flex:1.15;min-height:36px;border:1px solid #e5ce00;background:#fee500;color:#191919;border-radius:8px;font-weight:900;cursor:pointer">💬 카톡/공유</button>
+            <button type="button" id="sbc-copy" style="flex:1;min-height:36px;border:0;background:#0966a0;color:#fff;border-radius:8px;font-weight:800;cursor:pointer">📋 링크 복사</button>
+            <button type="button" id="sbc-leave" style="min-height:36px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:8px;padding:0 9px;font-weight:800;cursor:pointer">나가기</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;margin-bottom:10px">
+          <button type="button" id="sbc-tab-c" style="flex:1;min-height:36px;border:0;background:#0966a0;color:#fff;border-radius:8px;font-weight:800;cursor:pointer">👑 방 만들기 (메인)</button>
+          <button type="button" id="sbc-tab-j" style="flex:1;min-height:36px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;border-radius:8px;font-weight:800;cursor:pointer">🔐 연결번호 입장</button>
+        </div>
+        <div id="sbc-pane-c">
+          <div style="font-size:12px;color:#475569;margin-bottom:8px;line-height:1.4">방장이 <b>메인 비번</b>으로 홀 마감(잠금)을 관리하고,<br>동반자에게는 <b>연결번호 + 동반자 비번</b>만 알려 주세요.</div>
+          <div style="margin-bottom:7px"><label style="font-size:11.5px;font-weight:800;color:#475569">연결번호 (자동 생성 · 수정 가능)</label><input id="sbc-c-code" maxlength="10" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:.05em"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
+            <div><label style="font-size:11.5px;font-weight:800;color:#475569">👑 메인 비번</label><input id="sbc-c-main" placeholder="예: 9999" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px"></div>
+            <div><label style="font-size:11.5px;font-weight:800;color:#475569">👥 동반자 비번</label><input id="sbc-c-guest" placeholder="예: 1234" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px"></div>
+          </div>
+          <button type="button" id="sbc-do-create" style="width:100%;min-height:42px;border:0;background:#0966a0;color:#fff;border-radius:10px;font-size:14px;font-weight:900;cursor:pointer">✓ 스코어북 방 만들고 공유 시작</button>
+        </div>
+        <div id="sbc-pane-j" style="display:none">
+          <div style="margin-bottom:7px"><label style="font-size:11.5px;font-weight:800;color:#475569">연결번호 (방 코드)</label><input id="sbc-j-code" maxlength="10" placeholder="예: SB1234" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:.05em"></div>
+          <div style="margin-bottom:10px"><label style="font-size:11.5px;font-weight:800;color:#475569">비밀번호 (비워 두면 보기 전용)</label><input id="sbc-j-pw" type="password" placeholder="메인 또는 동반자 비번" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px"></div>
+          <button type="button" id="sbc-do-join" style="width:100%;min-height:42px;border:0;background:#0f766e;color:#fff;border-radius:10px;font-size:14px;font-weight:900;cursor:pointer">✓ 방 입장하기</button>
+        </div>
+      </div>`;
+      document.body.appendChild(ov);
+      ov.onclick = (e) => { if (e.target === ov) ov.style.display = "none"; };
+      ov.querySelector("#sbc-close").onclick = () => { ov.style.display = "none"; };
+      const tc = ov.querySelector("#sbc-tab-c"), tj = ov.querySelector("#sbc-tab-j");
+      const pc = ov.querySelector("#sbc-pane-c"), pj = ov.querySelector("#sbc-pane-j");
+      tc.onclick = () => { pc.style.display="block"; pj.style.display="none"; tc.style.background="#0966a0"; tc.style.color="#fff"; tj.style.background="#f8fafc"; tj.style.color="#0f172a"; };
+      tj.onclick = () => { pj.style.display="block"; pc.style.display="none"; tj.style.background="#0f766e"; tj.style.color="#fff"; tc.style.background="#f8fafc"; tc.style.color="#0f172a"; };
+      ov.querySelector("#sbc-do-create").onclick = async () => {
+        const code = (ov.querySelector("#sbc-c-code").value || randCode()).trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+        const mp = ov.querySelector("#sbc-c-main").value.trim();
+        const gp = ov.querySelector("#sbc-c-guest").value.trim();
+        if (!mp || !gp){ alert("메인 비번과 동반자 비번을 모두 입력해 주세요."); return; }
+        if (mp === gp){ alert("메인 비번과 동반자 비번은 다르게 설정해 주세요."); return; }
+        const [mh, gh] = await Promise.all([sha256(mp), sha256(gp)]);
+        coop = { code, role: "main", mainHash: mh, guestHash: gh, guestPwHint: gp };
+        saveCoop();
+        await pushRoom();
+        updateBar(); refreshActive();
+        if (typeof toast === "function") toast(`✅ 방 ${code} 생성 완료!`);
+      };
+      ov.querySelector("#sbc-do-join").onclick = async () => {
+        const code = (ov.querySelector("#sbc-j-code").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+        const pw = ov.querySelector("#sbc-j-pw").value.trim();
+        if (!code){ alert("연결번호를 입력해 주세요."); return; }
+        const room = await fetchRoom(code);
+        if (!room || !room.draft){ alert("방을 찾지 못했어요. 연결번호를 확인해 주세요."); return; }
+        let role = "view";
+        if (pw){
+          const h = await sha256(pw);
+          if (h === room.mainHash) role = "main";
+          else if (h === room.guestHash) role = "guest";
+          else { alert("비밀번호가 맞지 않아요."); return; }
+        }
+        coop = { code, role, mainHash: room.mainHash, guestHash: room.guestHash };
+        saveCoop();
+        await pullRoom(true);
+        ov.style.display = "none";
+        if (typeof toast === "function") toast(`✅ ${code} 입장 완료 (${role==="main"?"메인":role==="guest"?"동반자":"보기전용"})`);
+      };
+      ov.querySelector("#sbc-share").onclick = async () => {
+        const url = inviteUrl();
+        const text = `⛳ 정종배 스코어북 함께 입력 초대\n연결번호: ${coop.code}${coop.guestPwHint ? `\n동반자 비번: ${coop.guestPwHint}` : ""}\n${url}`;
+        if (navigator.share){ try { await navigator.share({ title: "스코어북 함께 입력", text }); return; } catch(e){ if (e && e.name === "AbortError") return; } }
+        try { await navigator.clipboard.writeText(text); } catch(_) {}
+        if (typeof toast === "function") toast("📋 초대 문구 복사 완료!");
+      };
+      ov.querySelector("#sbc-copy").onclick = async () => {
+        const url = inviteUrl();
+        try { await navigator.clipboard.writeText(url); } catch(_) {}
+        if (typeof toast === "function") toast("📋 링크 복사 완료!");
+      };
+      ov.querySelector("#sbc-leave").onclick = () => {
+        coop = null; saveCoop(); updateBar(); refreshActive();
+        if (typeof toast === "function") toast("방에서 나갔어요");
+      };
+    }
+    function refreshActive(){
+      const act = ov.querySelector("#sbc-active");
+      const txt = ov.querySelector("#sbc-active-txt");
+      if (coop && coop.code){
+        act.style.display = "block";
+        txt.textContent = `연결번호: ${coop.code} (${coop.role==="main"?"👑 메인":coop.role==="guest"?"👥 동반자":"👀 보기전용"})${coop.guestPwHint ? ` · 동반자비번: ${coop.guestPwHint}` : ""}`;
+      } else {
+        act.style.display = "none";
+      }
+      const ci = ov.querySelector("#sbc-c-code");
+      if (ci && !ci.value) ci.value = randCode();
+    }
+    refreshActive();
+    ov.style.display = "flex";
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target && e.target.closest && e.target.closest("[data-act='sb-coop-open'],[data-act='sb-coop-sync']");
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.dataset.act === "sb-coop-open") openModal();
+    else if (b.dataset.act === "sb-coop-sync") pullRoom(false);
+  }, true);
+  // Sync bar after any render & handle ?sbroom= URL param
+  setInterval(() => {
+    updateBar();
+    if (!coop || !coop.code || document.hidden) return;
+    if (coop.role === "main") pushRoom();
+    else pullRoom(true);
+  }, 5000);
+  const qp = new URLSearchParams(location.search).get("sbroom");
+  if (qp) {
+    setTimeout(() => {
+      openModal();
+      const tj = document.getElementById("sbc-tab-j");
+      const jc = document.getElementById("sbc-j-code");
+      if (tj) tj.click();
+      if (jc) jc.value = qp.toUpperCase();
+    }, 600);
+  }
+})();
+</script>
+<script>
+(function(){
   if (window.__jjbExitGuard) return;
   window.__jjbExitGuard = true;
   let armed = false, leaving = false;
@@ -10059,8 +10285,8 @@ async function openBurstCamera(mode, mediaType = "photo") {
     } catch (_) {}
   }
   arm();
-  window.addEventListener("pointerdown", () => { if (!armed) arm(); }, { passive: true, capture: true });
-  window.addEventListener("touchstart", () => { if (!armed) arm(); }, { passive: true, capture: true });
+  window.addEventListener("pointerdown", () => { if (!armed && !document.getElementById("jjb-exit-guard-ov")) arm(); }, { passive: true, capture: true });
+  window.addEventListener("touchstart", () => { if (!armed && !document.getElementById("jjb-exit-guard-ov")) arm(); }, { passive: true, capture: true });
   document.addEventListener("click", (e) => {
     const a = e.target && e.target.closest && e.target.closest("a[href]");
     if (a && !a.target && !/^javascript:/i.test(a.getAttribute("href") || "")) {
@@ -10068,6 +10294,25 @@ async function openBurstCamera(mode, mediaType = "photo") {
       setTimeout(() => { leaving = false; }, 1500);
     }
   }, true);
+  function exitNow() {
+    leaving = true;
+    const before = location.href;
+    const hasPrev = (document.referrer && document.referrer !== before) || history.length > 2;
+    if (history.state && history.state.__jjbGuard) {
+      history.go(-2);
+    } else {
+      history.back();
+    }
+    setTimeout(() => {
+      if (!document.hidden && location.href === before) {
+        if (!hasPrev && !/\/index\.html(\?|$)|\/$/i.test(location.pathname)) {
+          location.replace("./index.html");
+        } else {
+          try { window.close(); } catch (_) {}
+        }
+      }
+    }, 350);
+  }
   function showExitModal() {
     if (document.getElementById("jjb-exit-guard-ov")) return;
     const ov = document.createElement("div");
@@ -10088,9 +10333,8 @@ async function openBurstCamera(mode, mediaType = "photo") {
       arm();
     };
     ov.querySelector("#jjb-eg-exit").onclick = () => {
-      leaving = true;
       ov.remove();
-      history.go(-2);
+      exitNow();
     };
   }
   window.addEventListener("popstate", (ev) => {
@@ -10098,7 +10342,6 @@ async function openBurstCamera(mode, mediaType = "photo") {
     if (document.getElementById("sb-lightbox") || document.querySelector(".sb-lb,.lb-ov,[data-lightbox='1']")) return;
     if (ev.state && ev.state.__jjbGuard) return;
     armed = false;
-    arm();
     showExitModal();
   });
 })();
