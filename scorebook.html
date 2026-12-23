@@ -4016,37 +4016,7 @@ function viewLiveInput() {
 
     <!-- moved -->
 
-    <div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#f8fafc;display:flex;flex-direction:column;gap:6px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <b style="font-size:13.5px;color:var(--ink)">📷 ${h+1}번 홀 사진·동영상 (${curHolePhotos.length}장 · ${curHoleVideos.length}편)</b>
-        <span style="font-size:11px;color:var(--muted)">최고화질 · 자동 업로드 & 폰 저장</span>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
-        <label for="lv-hole-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
-        <label for="lv-hole-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
-        <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
-      </div>
-      <div style="display:flex;gap:8px">
-        <label for="lv-hole-file" class="btn small" style="flex:1;min-height:34px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
-        <label for="lv-hole-all-file" class="btn small" style="min-height:34px;justify-content:center;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
-      </div>
-      <div id="lv-host-upload-status" style="display:${(liveHostUploadMsg||liveHostUploadErr)?"block":"none"};margin-top:6px;padding:7px 10px;border-radius:8px;border:1px solid ${liveHostUploadErr?"#fecaca":"#bfdbfe"};background:${liveHostUploadErr?"#fef2f2":"#eff6ff"};color:${liveHostUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveHostUploadErr || liveHostUploadMsg)}</div>
-      ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="live-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
-        ${curHolePhotos.map((pid, idx) => `<div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
-          <img src="${photoUrl(pid)}" alt="${h+1}번 홀 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer" data-act="view-photo" data-pid="${esc(pid)}">
-          <button class="btn small danger" data-act="live-del-hole-photo" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="사진 삭제">✕</button>
-        </div>`).join("")}
-      </div>` : ""}
-    </div>
-
-    <div style="border:1px solid #fde047;border-radius:10px;padding:10px 12px;background:#fefce8;display:flex;flex-direction:column;gap:6px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <b style="font-size:13.5px;color:#854d0e">📝 ${h+1}번 홀 메모</b>
-        <button type="button" class="btn small" data-act="live-memo-voice" style="min-height:32px;padding:4px 10px;font-size:12.5px;font-weight:800;border-radius:999px;${liveMemoVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":"background:#fef08a;color:#713f12;border:1px solid #eab308"}">${liveMemoVoiceListening?"🔴 듣는 중... (중지)":"🎙️ 말로 메모 입력"}</button>
-      </div>
-      ${liveMemoVoiceStatus ? `<div id="lv-memo-voice-status" style="padding:6px 8px;border-radius:6px;background:${liveMemoVoiceStatus.startsWith("✅")?"#f0fdf4":(liveMemoVoiceStatus.startsWith("⚠️")?"#fff7ed":"#eff6ff")};border:1px solid ${liveMemoVoiceStatus.startsWith("✅")?"#bbf7d0":(liveMemoVoiceStatus.startsWith("⚠️")?"#fed7aa":"#bfdbfe")};font-size:12px;color:${liveMemoVoiceStatus.startsWith("✅")?"#166534":(liveMemoVoiceStatus.startsWith("⚠️")?"#9a3412":"#1e40af")};line-height:1.35">${esc(liveMemoVoiceStatus)}</div>` : ""}
-      <textarea id="lv-hole-memo" rows="2" placeholder="특이사항, 바람, OB, 퍼팅 등 이 홀 기록을 남겨 보세요" style="width:100%;box-sizing:border-box;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.45;background:#fff;color:#0f172a;resize:vertical;font-family:inherit">${esc(curHoleMemo)}</textarea>
-    </div>
+    <!-- 사진·동영상·메모 섹션은 스코어카드 바로 아래로 이동됨 -->
 
     <div id="live-sc-preview-wrap" style="margin-top:4px;padding-top:4px">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap">
@@ -4139,6 +4109,38 @@ function viewLiveInput() {
         </div>
       </div>`;
       })() : ""}
+      <div style="border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;background:#f8fafc;display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <b style="font-size:13.5px;color:#0f172a">📷 ${h+1}번 홀 사진·동영상 (${curHolePhotos.length}장 · ${curHoleVideos.length}편)</b>
+          <span style="font-size:11px;color:#475569;font-weight:700">최고화질 · 자동 업로드 & 폰 저장</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+          <label for="lv-hole-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
+          <label for="lv-hole-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
+          <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <label for="lv-hole-file" class="btn small" style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:36px;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
+          <label for="lv-hole-all-file" class="btn small" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:36px;padding:0 12px;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
+        </div>
+        <div id="lv-host-upload-status" style="display:${(liveHostUploadMsg||liveHostUploadErr)?"block":"none"};margin-top:6px;padding:7px 10px;border-radius:8px;border:1px solid ${liveHostUploadErr?"#fecaca":"#bfdbfe"};background:${liveHostUploadErr?"#fef2f2":"#eff6ff"};color:${liveHostUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveHostUploadErr || liveHostUploadMsg)}</div>
+        ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="live-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
+          ${curHolePhotos.map((pid, idx) => `<div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
+            <img src="${photoUrl(pid)}" alt="${h+1}번 홀 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer" data-act="view-photo" data-pid="${esc(pid)}">
+            <button class="btn small danger" data-act="live-del-hole-photo" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="사진 삭제">✕</button>
+          </div>`).join("")}
+        </div>` : ""}
+      </div>
+
+      <div style="border:1px solid #fde047;border-radius:10px;padding:10px 12px;background:#fefce8;display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <b style="font-size:13.5px;color:#854d0e">📝 ${h+1}번 홀 메모</b>
+          <button type="button" class="btn small" data-act="live-memo-voice" style="min-height:32px;padding:4px 10px;font-size:12.5px;font-weight:800;border-radius:999px;${liveMemoVoiceListening?"background:#dc2626;color:#fff;border-color:#b91c1c":"background:#fef08a;color:#713f12;border:1px solid #eab308"}">${liveMemoVoiceListening?"🔴 듣는 중... (중지)":"🎙️ 말로 메모 입력"}</button>
+        </div>
+        ${liveMemoVoiceStatus ? `<div id="lv-memo-voice-status" style="padding:6px 8px;border-radius:6px;background:${liveMemoVoiceStatus.startsWith("✅")?"#f0fdf4":(liveMemoVoiceStatus.startsWith("⚠️")?"#fff7ed":"#eff6ff")};border:1px solid ${liveMemoVoiceStatus.startsWith("✅")?"#bbf7d0":(liveMemoVoiceStatus.startsWith("⚠️")?"#fed7aa":"#bfdbfe")};font-size:12px;color:${liveMemoVoiceStatus.startsWith("✅")?"#166534":(liveMemoVoiceStatus.startsWith("⚠️")?"#9a3412":"#1e40af")};line-height:1.35">${esc(liveMemoVoiceStatus)}</div>` : ""}
+        <textarea id="lv-hole-memo" rows="2" placeholder="특이사항, 바람, OB, 퍼팅 등 이 홀 기록을 남겨 보세요" style="width:100%;box-sizing:border-box;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.45;background:#fff;color:#0f172a;resize:vertical;font-family:inherit">${esc(curHoleMemo)}</textarea>
+      </div>
+
       <button type="button" class="btn small" data-act="live-reset-scores" style="width:100%;min-height:38px;margin-bottom:8px;justify-content:center;font-size:13px;font-weight:800;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca">🧹 전체 스코어 초기화 (모든 홀 미입력으로)</button>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
         <span style="font-size:12px;font-weight:700;color:#475569;white-space:nowrap">🔐 동반자 업로드 비번</span>
@@ -4161,13 +4163,6 @@ function viewLiveInput() {
           `).join("")}
         </div>
       ` : ""}
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn" data-act="live-share-kakao" style="flex:1.15;min-height:44px;justify-content:center;background:#fee500;border:1.5px solid #e5ce00;color:#191919;font-weight:900">💬 카톡/공유</button>
-        <button class="btn primary" data-act="live-share-copy" style="flex:1;min-height:44px;justify-content:center;font-weight:800">📋 링크 복사</button>
-      </div>
-      ${liveDraft.liveShareEnabled && currentUser && liveDraft.liveShareId ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:11.5px;color:#475569;word-break:break-all">
-        <b>공유 링크:</b> ${esc(`${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(liveDraft.liveShareId)}`)}
-      </div>` : ""}
     </div>
   </div>`;
 }
@@ -10086,7 +10081,10 @@ async function openBurstCamera(mode, mediaType = "photo") {
           par: liveDraft.par || [],
           lockedHoles: liveDraft.lockedHoles || Array(18).fill(false),
           players: liveDraft.players || [],
-          scores: liveDraft.scores || {}
+          scores: liveDraft.scores || {},
+          holePhotos: liveDraft.holePhotos || {},
+          holeVideos: liveDraft.holeVideos || {},
+          holeMemos: liveDraft.holeMemos || {}
         }
       };
       const r = await fetch(`${SB_URL}/storage/v1/object/round-media/sb_live/${encodeURIComponent(coop.code)}.json`, {
@@ -10109,6 +10107,23 @@ async function openBurstCamera(mode, mediaType = "photo") {
       if (Array.isArray(room.draft.lockedHoles) && room.draft.lockedHoles.length === 18) liveDraft.lockedHoles = room.draft.lockedHoles.slice();
       if (Array.isArray(room.draft.players) && room.draft.players.length) liveDraft.players = room.draft.players.slice();
       if (room.draft.scores && typeof room.draft.scores === "object") liveDraft.scores = JSON.parse(JSON.stringify(room.draft.scores));
+      if (room.draft.holePhotos && typeof room.draft.holePhotos === "object"){
+        liveDraft.holePhotos = liveDraft.holePhotos || {};
+        Object.keys(room.draft.holePhotos).forEach(k => {
+          const merged = new Set([...(Array.isArray(liveDraft.holePhotos[k]) ? liveDraft.holePhotos[k] : []), ...(Array.isArray(room.draft.holePhotos[k]) ? room.draft.holePhotos[k] : [])]);
+          liveDraft.holePhotos[k] = Array.from(merged);
+        });
+      }
+      if (room.draft.holeVideos && typeof room.draft.holeVideos === "object"){
+        liveDraft.holeVideos = liveDraft.holeVideos || {};
+        Object.keys(room.draft.holeVideos).forEach(k => {
+          const merged = new Set([...(Array.isArray(liveDraft.holeVideos[k]) ? liveDraft.holeVideos[k] : []), ...(Array.isArray(room.draft.holeVideos[k]) ? room.draft.holeVideos[k] : [])]);
+          liveDraft.holeVideos[k] = Array.from(merged);
+        });
+      }
+      if (room.draft.holeMemos && typeof room.draft.holeMemos === "object"){
+        liveDraft.holeMemos = Object.assign({}, liveDraft.holeMemos || {}, room.draft.holeMemos);
+      }
       if (typeof saveLiveDraft === "function") saveLiveDraft();
       if (typeof render === "function") render();
       updateBar();
@@ -10247,11 +10262,26 @@ async function openBurstCamera(mode, mediaType = "photo") {
     else if (b.dataset.act === "sb-coop-sync") pullRoom(false);
   }, true);
   // Sync bar after any render & handle ?sbroom= URL param
-  setInterval(() => {
+  // Push immediately when a guest uploads/edits something, and pull on interval
+  let lastLocalPhotoCount = 0;
+  function countMedia(){
+    if (typeof liveDraft === "undefined" || !liveDraft) return 0;
+    let c = 0;
+    Object.values(liveDraft.holePhotos || {}).forEach(a => c += Array.isArray(a) ? a.length : 0);
+    Object.values(liveDraft.holeVideos || {}).forEach(a => c += Array.isArray(a) ? a.length : 0);
+    return c;
+  }
+  setInterval(async () => {
     updateBar();
     if (!coop || !coop.code || document.hidden) return;
-    if (coop.role === "main") pushRoom();
-    else pullRoom(true);
+    const mc = countMedia();
+    if (coop.role === "main" || (coop.role === "guest" && mc > lastLocalPhotoCount)){
+      lastLocalPhotoCount = mc;
+      await pushRoom();
+    } else {
+      await pullRoom(true);
+      lastLocalPhotoCount = countMedia();
+    }
   }, 5000);
   const qp = new URLSearchParams(location.search).get("sbroom");
   if (qp) {
