@@ -167,8 +167,13 @@ table.sc td.par-cell{cursor:pointer}
         </div>
       </div>
       <div style="margin-bottom:8px">
-        <label class="lbl">플레이어 (쉼표로 구분 · 최대 4명)</label>
-        <input id="f-players" class="inp" placeholder="예: 정종배, 조선희, 김현철, 이정선">
+        <label class="lbl">플레이어 이름 (각 칸을 누르면 자동 전체선택 · 최대 4명)</label>
+        <div id="f-player-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <div style="display:flex;gap:3px"><input id="f-p0" class="inp f-pname" placeholder="플레이어 1" onfocus="this.select()"><button type="button" class="btn small" data-voice-target="f-p0" style="padding:0 7px;min-width:32px" title="음성 입력">🎤</button></div>
+          <div style="display:flex;gap:3px"><input id="f-p1" class="inp f-pname" placeholder="플레이어 2" onfocus="this.select()"><button type="button" class="btn small" data-voice-target="f-p1" style="padding:0 7px;min-width:32px" title="음성 입력">🎤</button></div>
+          <div style="display:flex;gap:3px"><input id="f-p2" class="inp f-pname" placeholder="플레이어 3 (선택)" onfocus="this.select()"><button type="button" class="btn small" data-voice-target="f-p2" style="padding:0 7px;min-width:32px" title="음성 입력">🎤</button></div>
+          <div style="display:flex;gap:3px"><input id="f-p3" class="inp f-pname" placeholder="플레이어 4 (선택)" onfocus="this.select()"><button type="button" class="btn small" data-voice-target="f-p3" style="padding:0 7px;min-width:32px" title="음성 입력">🎤</button></div>
+        </div>
       </div>
       <div style="margin-bottom:8px">
         <label class="lbl">사진 자동인식(OCR) API 키 (선택 · 내 기기에만 저장)</label>
@@ -296,8 +301,12 @@ table.sc td.par-cell{cursor:pointer}
       <b style="font-size:15.5px" id="pe-title">✏️ 플레이어 이름 수정</b>
       <button type="button" class="btn small" id="pe-close">닫기</button>
     </div>
-    <label class="lbl" for="pe-input">이름</label>
-    <input id="pe-input" class="inp" placeholder="예: 정종배" maxlength="16" style="font-size:16px;padding:10px 12px;margin-bottom:10px">
+    <label class="lbl" for="pe-input">이름 (누르면 전체 선택 · 음성 입력 가능)</label>
+    <div style="display:flex;gap:5px;margin-bottom:10px">
+      <input id="pe-input" class="inp" placeholder="예: 정종배" maxlength="16" onfocus="this.select()" style="flex:1;font-size:16px;padding:10px 12px">
+      <button type="button" class="btn small" id="pe-clear" style="min-height:42px;padding:0 10px" title="비우기">×</button>
+      <button type="button" class="btn small" data-voice-target="pe-input" style="min-height:42px;padding:0 10px" title="음성 입력">🎤</button>
+    </div>
     <div style="display:flex;gap:6px;margin-bottom:8px">
       <button type="button" class="btn primary" style="flex:1" id="pe-save">✓ 저장</button>
       <button type="button" class="btn" id="pe-add">+ 인원 추가</button>
@@ -543,7 +552,10 @@ table.sc td.par-cell{cursor:pointer}
     $("f-tee").value = state.tee || "08:00";
     $("f-c1").value = state.courses[0] || "OUT";
     $("f-c2").value = state.courses[1] || "IN";
-    $("f-players").value = state.players.map(p => p.name).join(", ");
+    for (let i=0;i<4;i++){
+      const el = $("f-p"+i);
+      if (el) el.value = (state.players[i] && state.players[i].name) ? state.players[i].name : "";
+    }
     try { $("f-ocr-key").value = localStorage.getItem(OCR_KEY_STORE) || ""; } catch(_) {}
   }
 
@@ -591,7 +603,34 @@ table.sc td.par-cell{cursor:pointer}
     toast(`'${target}'을(를) 삭제했어요`);
   };
 
+  function startVoiceFill(targetId){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR){ toast("이 브라우저는 음성 입력을 지원하지 않아요"); return; }
+    const input = $(targetId);
+    if (!input) return;
+    try {
+      const rec = new SR();
+      rec.lang = "ko-KR";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      toast("🎤 이름을 말씀해 주세요...");
+      rec.onresult = (ev) => {
+        const txt = String(ev.results?.[0]?.[0]?.transcript || "").replace(/[\s.,!]+$/g, "").trim();
+        if (txt){ input.value = txt; input.focus(); toast(`입력됨: ${txt}`); }
+      };
+      rec.onerror = () => toast("음성 인식에 실패했어요. 다시 눌러 주세요");
+      rec.start();
+    } catch(_) { toast("음성 입력을 시작할 수 없어요"); }
+  }
+  $("pe-clear").onclick = () => { $("pe-input").value = ""; $("pe-input").focus(); };
+
   document.addEventListener("click", (e) => {
+    const vb = e.target.closest("[data-voice-target]");
+    if (vb){
+      e.stopPropagation();
+      startVoiceFill(vb.dataset.voiceTarget);
+      return;
+    }
     const ep = e.target.closest("[data-edit-p]");
     if (ep){
       e.stopPropagation();
@@ -684,7 +723,7 @@ table.sc td.par-cell{cursor:pointer}
     state.date = $("f-date").value || todayStr();
     state.tee = $("f-tee").value || "08:00";
     state.courses = [$("f-c1").value.trim() || "OUT", $("f-c2").value.trim() || "IN"];
-    const names = $("f-players").value.split(",").map(s=>s.trim()).filter(Boolean).slice(0,4);
+    const names = [0,1,2,3].map(i => ($("f-p"+i)?.value || "").trim()).filter(Boolean);
     if (names.length){
       state.players = names.map((nm, i) => ({
         name: nm,
