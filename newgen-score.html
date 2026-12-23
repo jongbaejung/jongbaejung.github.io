@@ -4,82 +4,113 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>뉴젠365 무료 라이브 스코어카드 | 태국·해외 골프</title>
-<meta name="description" content="설치·로그인 없이 휴대폰으로 바로 입력하는 무료 라이브 골프 스코어카드. 태국·해외 골프장 등 스마트스코어가 없는 라운딩에서 간편하게 쓰고 카톡으로 공유하세요. 제공: 뉴젠365 (세무사랑)">
+<meta name="description" content="설치·로그인 없이 휴대폰으로 바로 입력하는 무료 라이브 골프 스코어카드. 태국·해외 골프장 등 스마트스코어가 없는 라운딩에서 간편하게 쓰고 카톡으로 공유하세요. 회계프로그램 구매문의: 1661-4632 / 010-8637-8684">
 <meta property="og:title" content="뉴젠365 무료 라이브 스코어카드">
-<meta property="og:description" content="설치·로그인 없이 바로 쓰는 태국·해외 골프 무료 스코어카드! 제공: 뉴젠365 · 세무사랑">
+<meta property="og:description" content="설치·로그인 없이 바로 쓰는 태국·해외 골프 무료 스코어카드! 회계프로그램(세무사랑) 구매문의: 1661-4632 / 010-8637-8684">
 <meta property="og:type" content="website">
 <style>
 :root{
-  --blue:#0966a0;--sky:#4f8ec7;--blue-soft:#eff6ff;--line:#9db8ce;
+  --blue:#0966a0;--blue-d:#074f7e;--sky:#4f8ec7;--blue-soft:#eff6ff;--line:#9db8ce;
   --ink:#0f172a;--muted:#64748b;--bg:#f1f5f9;--card:#fff;--danger:#dc2626;--accent:#ea580c;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif}
-.hdr{background:linear-gradient(135deg,#074f7e,#0966a0 60%,#1d7ec0);color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(7,79,126,.22)}
-.hdr-title{font-size:15.5px;font-weight:900;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
-.hdr-sub{font-size:11px;opacity:.88;font-weight:600;margin-top:1px}
-.hdr-link{background:rgba(255,255,255,.18);color:#fff;text-decoration:none;font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:999px;white-space:nowrap;border:1px solid rgba(255,255,255,.3)}
-.wrap{max-width:760px;margin:0 auto;padding:10px 10px 92px}
+.hdr{background:linear-gradient(135deg,#074f7e,#0966a0 60%,#1d7ec0);color:#fff;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(7,79,126,.22)}
+.hdr-title{font-size:15px;font-weight:900;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
+.hdr-sub{font-size:11px;opacity:.9;font-weight:600;margin-top:1px}
+.hdr-link{background:rgba(255,255,255,.18);color:#fff;text-decoration:none;font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:999px;white-space:nowrap;border:1px solid rgba(255,255,255,.32)}
+.wrap{max-width:780px;margin:0 auto;padding:10px 10px 108px}
 .card{background:var(--card);border:1px solid #dbe4ee;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
 .fold-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:transparent;border:0;padding:0;margin:0;cursor:pointer;text-align:left;color:var(--ink)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lbl{display:block;font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:3px}
 .inp{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:13.5px;background:#fff;color:var(--ink);font-family:inherit}
 .inp:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(9,102,160,.14)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:800;cursor:pointer;min-height:40px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;min-height:40px;text-decoration:none}
 .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
 .btn.green{background:#0f766e;border-color:#0f766e;color:#fff}
+.btn.amber{background:#fffbeb;border-color:#fcd34d;color:#92400e}
 .btn.danger{background:#fef2f2;border-color:#fecaca;color:var(--danger)}
 .btn.small{min-height:34px;padding:5px 10px;font-size:12px}
 .btn-row{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Top Ranking / Total Score Pills */
+.rank-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:10px}
+.rank-pill{border-radius:11px;padding:8px 10px;font-size:12.5px;font-weight:900;text-align:center;border:1.5px solid #cbd5e1;background:#f8fafc;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-pill.r1{background:#fef9c3;border-color:#facc15;color:#854d0e}
+.rank-pill.r2{background:#dcfce7;border-color:#86efac;color:#166534}
+.rank-pill.r3{background:#e0f2fe;border-color:#7dd3fc;color:#075985}
+.rank-pill.r4{background:#f3e8ff;border-color:#d8b4fe;color:#6b21a8}
+
+/* Quick Live Hole Navigator */
+.hole-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.hole-pills{display:flex;gap:4px;overflow-x:auto;padding-bottom:3px;-webkit-overflow-scrolling:touch}
+.hpill{flex-shrink:0;min-width:30px;height:30px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12px;font-weight:800;cursor:pointer}
+.hpill.cur{background:var(--blue);border-color:var(--blue);color:#fff}
+.hpill.done{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}
+
+/* SmartScore Blue/White Table with Classic Symbols */
+.sc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:2px 2px 8px;border-bottom:2px solid var(--blue);margin-bottom:8px;flex-wrap:wrap}
+.sc-club{font-size:17.5px;font-weight:900;color:#0f172a;letter-spacing:-.02em}
+.sc-meta{font-size:11.5px;color:#475569;font-weight:700}
+.sc-badge{font-size:10px;font-weight:800;color:var(--blue);letter-spacing:.08em}
 .mode-toggle{display:inline-flex;background:#e2e8f0;border-radius:999px;padding:3px;gap:2px}
-.mode-toggle button{border:0;background:transparent;color:#475569;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;cursor:pointer}
+.mode-toggle button{border:0;background:transparent;color:#475569;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;cursor:pointer}
 .mode-toggle button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 
-/* SmartScore Blue/White Table */
-.sc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:6px 4px 10px;border-bottom:2px solid var(--blue);margin-bottom:8px;flex-wrap:wrap}
-.sc-club{font-size:18px;font-weight:900;color:#0f172a;letter-spacing:-.02em}
-.sc-meta{font-size:11.5px;color:#475569;font-weight:700}
-.sc-badge{font-size:10.5px;font-weight:800;color:var(--blue);letter-spacing:.08em}
-.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:10px;border:1.5px solid var(--sky);border-radius:8px;background:#fff}
-table.sc{width:100%;border-collapse:collapse;min-width:520px;table-layout:fixed;background:#fff}
-table.sc th,table.sc td{border:1px solid var(--line);text-align:center;padding:0;height:38px;font-size:13px;color:#0f172a}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:9px;border:1.5px solid var(--sky);border-radius:8px;background:#fff}
+table.sc{width:100%;border-collapse:collapse;min-width:540px;table-layout:fixed;background:#fff}
+table.sc th,table.sc td{border:1px solid var(--line);text-align:center;padding:0;height:40px;font-size:13px;color:#0f172a}
 table.sc thead th{background:var(--blue);color:#fff;font-size:12px;font-weight:900;height:34px;border-color:#0b5a8d}
 table.sc tr.par-row td{background:var(--sky);color:#fff;font-weight:800;font-size:12.5px;height:32px;border-color:#3f7eb7}
-table.sc th.name-col,table.sc td.name-col{width:76px;font-weight:800;font-size:12px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding-left:7px}
-table.sc th.tot-col,table.sc td.tot-col{width:48px;font-weight:900;background:#f0f7fc;color:#074f7e}
-table.sc td.par-tot{background:#3a79b2;color:#fff}
-table.sc td.cell{cursor:pointer;font-weight:800;font-size:14px;background:#fff}
+table.sc th.name-col,table.sc td.name-col{width:74px;font-weight:900;font-size:12.5px;padding:0 4px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+table.sc th.t-col,table.sc td.t-col{width:40px;font-weight:900;background:#f0f7fc;color:#074f7e;font-size:12.5px}
+table.sc th.s-col,table.sc td.s-col{width:44px;font-weight:900;background:#e0effa;color:#074f7e;font-size:13px}
+table.sc td.par-tot{background:#3a79b2;color:#fff;font-weight:900}
+table.sc td.cell{cursor:pointer;background:#fff;vertical-align:middle}
 table.sc td.cell:active{background:#dbeafe}
-table.sc td.cell.birdie{color:#dc2626}
-table.sc td.cell.eagle{color:#b91c1c;background:#fef2f2}
-table.sc td.cell.bogey{color:#1d4ed8}
-table.sc td.cell.dbl{color:#0f172a}
 table.sc td.cell.active{outline:2.5px solid #f59e0b;outline-offset:-2.5px;background:#fef9c3}
 table.sc td.par-cell{cursor:pointer}
 
-.brand-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:8px 10px;border-radius:10px;background:#f0f7fc;border:1px solid #bfdbfe;font-size:11.5px;color:#074f7e}
-.brand-bar a{color:#0966a0;font-weight:900;text-decoration:none}
+/* Score symbols matching reference screenshot */
+.mk{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;font-size:13px;font-weight:900;line-height:1}
+.mk-par{color:#0f172a;font-weight:800}
+.mk-birdie{border:1.8px solid #dc2626;border-radius:50%;color:#dc2626}
+.mk-eagle{border:3px double #b91c1c;border-radius:50%;color:#b91c1c;width:28px;height:28px}
+.mk-bogey{border:1.6px solid #2563eb;border-radius:2px;color:#1e3a8a}
+.mk-dbl{border:3.2px double #2563eb;border-radius:2px;color:#1e3a8a;width:28px;height:28px}
 
-/* Bottom fixed promo banner */
-.promo-fixed{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#074f7e;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 -2px 12px rgba(7,79,126,.28)}
-.promo-fixed .t1{font-size:12.5px;font-weight:900}
-.promo-fixed .t2{font-size:11px;opacity:.88}
-.promo-fixed a{background:#facc15;color:#0f172a;text-decoration:none;font-size:12px;font-weight:900;padding:8px 12px;border-radius:9px;white-space:nowrap}
+/* Inquiry / Brand block */
+.inquiry-box{margin-top:8px;padding:10px 12px;border-radius:11px;background:#f0f7fc;border:1.5px solid #93c5fd;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.inquiry-box .it1{font-size:12.5px;font-weight:900;color:#074f7e}
+.inquiry-box .it2{font-size:12px;color:#1e3a8a;font-weight:800;margin-top:2px}
+.tel-btn{display:inline-flex;align-items:center;gap:4px;background:#0966a0;color:#fff;text-decoration:none;font-size:12px;font-weight:800;padding:6px 10px;border-radius:8px;white-space:nowrap}
+.tel-btn.alt{background:#0f766e}
 
-/* Keypad Modal */
+/* Fixed bottom CTA */
+.promo-fixed{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#074f7e;color:#fff;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 -2px 12px rgba(7,79,126,.3)}
+.promo-fixed .t1{font-size:12px;font-weight:900;color:#facc15}
+.promo-fixed .t2{font-size:11.5px;font-weight:800;color:#fff}
+.promo-fixed .acts{display:flex;gap:5px;flex-shrink:0}
+.promo-fixed a{background:#facc15;color:#0f172a;text-decoration:none;font-size:11.5px;font-weight:900;padding:7px 10px;border-radius:8px;white-space:nowrap}
+.promo-fixed a.call{background:#fff;color:#074f7e}
+
+/* Modal */
 .ov{position:fixed;inset:0;z-index:900;background:rgba(15,23,42,.52);display:none;align-items:flex-end;justify-content:center}
 .ov.open{display:flex}
-.sheet{width:100%;max-width:480px;background:#fff;border-radius:20px 20px 0 0;padding:16px 16px 22px;box-shadow:0 -10px 35px rgba(0,0,0,.25);color:#0f172a}
-.sheet-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.sheet{width:100%;max-width:480px;background:#fff;border-radius:20px 20px 0 0;padding:15px 15px 22px;box-shadow:0 -10px 35px rgba(0,0,0,.25);color:#0f172a}
+.sheet-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .kgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.kbtn{min-height:52px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:17px;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
-.kbtn small{font-size:11px;color:#64748b;font-weight:700}
+.kbtn{min-height:50px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:16px;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.kbtn small{font-size:10.5px;color:#64748b;font-weight:700}
 .kbtn:active{background:#dbeafe;border-color:var(--blue)}
 .kbtn.k-birdie{color:#dc2626;background:#fef2f2;border-color:#fecaca}
 .kbtn.k-par{color:#0f766e;background:#f0fdfa;border-color:#99f6e4}
 .kbtn.k-clr{color:#475569;background:#f1f5f9}
-.toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);background:rgba(15,23,42,.92);color:#fff;padding:9px 15px;border-radius:999px;font-size:13px;font-weight:700;z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+.p-tabs{display:flex;gap:5px;margin-bottom:10px;overflow-x:auto}
+.ptab{flex:1;min-width:64px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:8px;padding:6px 4px;font-size:12px;font-weight:800;cursor:pointer;text-align:center;white-space:nowrap}
+.ptab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(15,23,42,.92);color:#fff;padding:9px 15px;border-radius:999px;font-size:13px;font-weight:700;z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
 .toast.show{opacity:1}
 </style>
 </head>
@@ -94,13 +125,17 @@ table.sc td.par-cell{cursor:pointer}
 </header>
 
 <main class="wrap">
-  <!-- Collapsible Setup -->
-  <section class="card">
+  <!-- Collapsible Setup + Photo Setup Import -->
+  <section class="card" style="padding:10px 12px">
     <button type="button" class="fold-btn" id="setup-toggle">
-      <b style="font-size:14.5px;color:#074f7e" id="setup-label">▸ ⚙️ 라운드·동반자 설정</b>
-      <span style="font-size:12px;color:var(--muted);font-weight:700" id="setup-summary">탭해서 수정</span>
+      <b style="font-size:14px;color:#074f7e" id="setup-label">▸ ⚙️ 라운드·동반자 설정 (사진 기초입력)</b>
+      <span style="font-size:12px;color:var(--muted);font-weight:700" id="setup-summary">탭해서 열기</span>
     </button>
     <div id="setup-body" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0">
+      <div class="btn-row" style="margin-bottom:8px">
+        <button type="button" class="btn small amber" style="flex:1" id="btn-ocr-setup">📷 사진으로 기초정보 불러오기</button>
+        <input type="file" id="file-ocr-setup" accept="image/*" style="display:none">
+      </div>
       <div class="grid2" style="margin-bottom:8px">
         <div><label class="lbl">골프장 이름</label><input id="f-club" class="inp" placeholder="예: 카오께오 CC"></div>
         <div><label class="lbl">날짜</label><input id="f-date" type="date" class="inp"></div>
@@ -116,7 +151,11 @@ table.sc td.par-cell{cursor:pointer}
       </div>
       <div style="margin-bottom:8px">
         <label class="lbl">플레이어 (쉼표로 구분 · 최대 4명)</label>
-        <input id="f-players" class="inp" placeholder="예: 정종배, 홍길동, 김철수, 박영희">
+        <input id="f-players" class="inp" placeholder="예: 정종배, 조선희, 김현철, 이정선">
+      </div>
+      <div style="margin-bottom:8px">
+        <label class="lbl">사진 자동인식(OCR) API 키 (선택 · 내 기기에만 저장)</label>
+        <input id="f-ocr-key" type="password" class="inp" placeholder="비워 두시면 사진 미리보기만 열립니다">
       </div>
       <div style="display:flex;justify-content:flex-end;gap:6px">
         <button type="button" class="btn small primary" id="btn-apply-setup">적용하기</button>
@@ -124,49 +163,77 @@ table.sc td.par-cell{cursor:pointer}
     </div>
   </section>
 
-  <!-- Scorecard -->
+  <!-- Main Scorecard Card -->
   <section class="card" style="padding:11px 10px">
+    <!-- Top Ranking / Total Score Pills -->
+    <div class="rank-row" id="rank-row"></div>
+
     <div class="sc-head">
       <div>
         <div class="sc-badge">FREE LIVE SCORECARD · NEWGEN365</div>
         <div class="sc-club" id="disp-club">골프장 미입력</div>
         <div class="sc-meta" id="disp-meta">DATE - · TEE OFF -</div>
       </div>
-      <div class="mode-toggle" aria-label="입력 모드">
-        <button type="button" id="mode-over" class="on">오버파 (±)</button>
+      <div class="mode-toggle" aria-label="표시 방식">
+        <button type="button" id="mode-sym" class="on">박스 표기</button>
         <button type="button" id="mode-gross">실타수</button>
       </div>
     </div>
 
+    <!-- Quick Live Hole Navigator -->
+    <div class="hole-bar">
+      <div style="display:flex;align-items:center;gap:5px">
+        <button type="button" class="btn small" id="nav-prev">◀</button>
+        <b style="font-size:13px;color:#074f7e" id="nav-label">1번 홀 (PAR 4)</b>
+        <button type="button" class="btn small" id="nav-next">▶</button>
+      </div>
+      <button type="button" class="btn small primary" id="nav-open-kp">✏️ 현재 홀 입력</button>
+    </div>
+    <div class="hole-pills" id="hole-pills" style="margin-bottom:8px"></div>
+
+    <!-- SmartScore Blue/White Tables -->
     <div class="tbl-wrap" id="tbl-front"></div>
     <div class="tbl-wrap" id="tbl-back"></div>
 
+    <!-- Action Buttons -->
     <div class="btn-row" style="margin-top:8px">
-      <button type="button" class="btn primary" style="flex:1.4" id="btn-share-img">📤 스코어카드 공유 / 저장</button>
-      <button type="button" class="btn" id="btn-undo">↩️ 되돌리기</button>
-      <button type="button" class="btn danger" id="btn-reset">🧹 초기화</button>
+      <button type="button" class="btn amber" style="flex:1" id="btn-ocr-score">📸 스코어카드 · 사진으로 수정</button>
+      <input type="file" id="file-ocr-score" accept="image/*" style="display:none">
+      <button type="button" class="btn primary" style="flex:1" id="btn-share-img">📤 이미지 공유 / 저장</button>
     </div>
     <div class="btn-row" style="margin-top:6px">
       <button type="button" class="btn green small" style="flex:1" id="btn-copy-promo">📋 단톡방 공유 문구 복사</button>
+      <button type="button" class="btn small" id="btn-undo">↩️ 되돌리기</button>
+      <button type="button" class="btn small danger" id="btn-reset">🧹 초기화</button>
     </div>
 
-    <div class="brand-bar">
-      <span>무료 제공: <b>뉴젠365 · 세무사랑</b></span>
-      <a href="https://newgen365.co.kr" target="_blank" rel="noopener">newgen365.co.kr →</a>
+    <!-- Sales Inquiry Box -->
+    <div class="inquiry-box">
+      <div>
+        <div class="it1">💼 뉴젠365 · 세무사랑 무료 제공</div>
+        <div class="it2">회계프로그램 구매문의 : 1661-4632 · 010-8637-8684</div>
+      </div>
+      <div style="display:flex;gap:5px">
+        <a class="tel-btn" href="tel:1661-4632">📞 1661-4632</a>
+        <a class="tel-btn alt" href="tel:010-8637-8684">📱 휴대폰 상담</a>
+      </div>
     </div>
   </section>
 </main>
 
-<!-- Bottom fixed Newgen365 CTA -->
+<!-- Bottom fixed Inquiry Bar -->
 <div class="promo-fixed">
   <div>
-    <div class="t1">뉴젠365 · 세무사랑</div>
-    <div class="t2">세무·회계·ERP 상담이 필요하신 대표님께</div>
+    <div class="t1">회계프로그램 구매문의 (뉴젠365)</div>
+    <div class="t2">1661-4632 · 010-8637-8684</div>
   </div>
-  <a href="https://newgen365.co.kr" target="_blank" rel="noopener">바로가기</a>
+  <div class="acts">
+    <a class="call" href="tel:1661-4632">📞 전화</a>
+    <a href="https://newgen365.co.kr" target="_blank" rel="noopener">뉴젠365</a>
+  </div>
 </div>
 
-<!-- Score Keypad Modal -->
+<!-- Live Hole Keypad Modal (Multi-player fast entry) -->
 <div class="ov" id="kp-ov">
   <div class="sheet">
     <div class="sheet-hd">
@@ -176,6 +243,7 @@ table.sc td.par-cell{cursor:pointer}
       </div>
       <button type="button" class="btn small" id="kp-close">닫기</button>
     </div>
+    <div class="p-tabs" id="kp-ptabs"></div>
     <div class="kgrid" id="kp-grid"></div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button type="button" class="btn" style="flex:1" id="kp-prev">◀ 이전 홀</button>
@@ -184,7 +252,7 @@ table.sc td.par-cell{cursor:pointer}
   </div>
 </div>
 
-<!-- Share Preview Modal (fallback if Web Share unavailable) -->
+<!-- Share Image Preview Modal -->
 <div class="ov" id="share-ov" style="align-items:center;padding:16px">
   <div class="sheet" style="border-radius:16px;max-height:92vh;overflow:auto">
     <div class="sheet-hd">
@@ -193,7 +261,23 @@ table.sc td.par-cell{cursor:pointer}
     </div>
     <img id="share-img-preview" alt="스코어카드 미리보기" style="width:100%;border-radius:10px;border:1px solid #cbd5e1;display:block">
     <div style="font-size:12px;color:#64748b;margin:8px 0 10px;text-align:center">길게 눌러 저장하거나 아래 버튼으로 내려받으세요.</div>
-    <a id="share-dl" class="btn primary" style="width:100%;text-decoration:none" download="newgen365-scorecard.png">💾 이미지 저장</a>
+    <a id="share-dl" class="btn primary" style="width:100%" download="newgen365-scorecard.png">💾 이미지 저장</a>
+  </div>
+</div>
+
+<!-- OCR Photo Modal -->
+<div class="ov" id="ocr-ov" style="align-items:center;padding:16px">
+  <div class="sheet" style="border-radius:16px;max-height:92vh;overflow:auto">
+    <div class="sheet-hd">
+      <b style="font-size:15.5px" id="ocr-title">📸 사진 불러오기</b>
+      <button type="button" class="btn small" id="ocr-close">닫기</button>
+    </div>
+    <img id="ocr-preview" alt="불러온 사진" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;display:block">
+    <div id="ocr-status" style="font-size:12.5px;color:#334155;margin:10px 0;line-height:1.45;background:#f8fafc;padding:9px 10px;border-radius:9px;border:1px solid #e2e8f0"></div>
+    <div style="display:flex;gap:6px">
+      <button type="button" class="btn primary" style="flex:1" id="ocr-run">자동 인식 실행</button>
+      <button type="button" class="btn" id="ocr-open-setup">설정 열기</button>
+    </div>
   </div>
 </div>
 
@@ -201,8 +285,9 @@ table.sc td.par-cell{cursor:pointer}
 
 <script>
 (() => {
-  const STORE_KEY = "newgen365_free_score_v1";
-  const DEFAULT_PARS = [4,4,3,5,4,4,3,4,5, 4,5,4,3,4,4,3,5,4];
+  const STORE_KEY = "newgen365_free_score_v2";
+  const OCR_KEY_STORE = "newgen365_ocr_key";
+  const DEFAULT_PARS = [5,4,4,3,4,5,4,3,4, 4,4,3,5,3,4,4,5,4];
   function todayStr(){
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -214,7 +299,8 @@ table.sc td.par-cell{cursor:pointer}
       tee: "08:00",
       courses: ["OUT", "IN"],
       pars: DEFAULT_PARS.slice(),
-      mode: "over", // "over" | "gross"
+      mode: "sym", // "sym" (박스/원 표기) | "gross" (실타수)
+      curHole: 0,
       players: [
         { name: "플레이어1", scores: Array(18).fill(null) },
         { name: "플레이어2", scores: Array(18).fill(null) },
@@ -236,11 +322,10 @@ table.sc td.par-cell{cursor:pointer}
   let undoStack = [];
   let active = null; // { type: "score", pIdx, hIdx } | { type: "par", hIdx }
   let setupOpen = false;
+  let pendingOcr = null; // { kind: "setup"|"score", dataUrl, mime }
 
   const $ = id => document.getElementById(id);
-  function save(){
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {}
-  }
+  function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {} }
   function pushUndo(){
     undoStack.push(JSON.stringify(state));
     if (undoStack.length > 25) undoStack.shift();
@@ -250,44 +335,76 @@ table.sc td.par-cell{cursor:pointer}
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2300);
   }
   function esc(s){
     return String(s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
   }
-  function fmtCell(gross, par){
+  function sumHalf(arr, s, e){
+    let sum = 0, cnt = 0, diff = 0;
+    for (let i=s;i<e;i++){
+      const v = arr[i];
+      if (v !== null && v !== undefined && Number(v) > 0){
+        const g = Number(v);
+        sum += g;
+        diff += (g - Number(state.pars[i] || 4));
+        cnt++;
+      }
+    }
+    return { sum, diff, cnt };
+  }
+  function fmtDiff(d){
+    return d === 0 ? "E" : (d > 0 ? `+${d}` : String(d));
+  }
+  function cellHtml(gross, par){
     if (gross === null || gross === undefined || gross === "") return "";
     const g = Number(gross);
     if (!Number.isFinite(g) || g <= 0) return "";
-    if (state.mode === "gross") return String(g);
-    const diff = g - par;
-    return diff === 0 ? "0" : (diff > 0 ? `+${diff}` : String(diff));
-  }
-  function cellCls(gross, par){
-    if (gross === null || gross === undefined || gross === "") return "";
-    const diff = Number(gross) - par;
-    if (diff <= -2) return "eagle";
-    if (diff === -1) return "birdie";
-    if (diff === 1) return "bogey";
-    if (diff >= 2) return "dbl";
-    return "";
-  }
-  function sumRange(arr, s, e){
-    let sum = 0, cnt = 0;
-    for (let i=s;i<e;i++){
-      const v = arr[i];
-      if (v !== null && v !== undefined && Number(v) > 0){ sum += Number(v); cnt++; }
+    const diff = g - Number(par || 4);
+    if (state.mode === "gross"){
+      const cls = diff <= -2 ? "mk-eagle" : (diff === -1 ? "mk-birdie" : (diff === 1 ? "mk-bogey" : (diff >= 2 ? "mk-dbl" : "mk-par")));
+      return `<span class="mk ${cls}">${g}</span>`;
     }
-    return { sum, cnt };
+    if (diff === 0) return `<span class="mk mk-par">0</span>`;
+    if (diff === -1) return `<span class="mk mk-birdie">1</span>`;
+    if (diff <= -2) return `<span class="mk mk-eagle">${Math.abs(diff)}</span>`;
+    if (diff === 1) return `<span class="mk mk-bogey">1</span>`;
+    return `<span class="mk mk-dbl">${diff}</span>`;
   }
 
-  function renderHalf(containerId, startIdx, courseLabel, isBack){
+  function renderRanking(){
+    const ranked = state.players.map((p, idx) => {
+      const tot = sumHalf(p.scores, 0, 18);
+      return { name: p.name, sum: tot.sum, diff: tot.diff, cnt: tot.cnt, idx };
+    }).sort((a, b) => {
+      if (a.cnt && !b.cnt) return -1;
+      if (!a.cnt && b.cnt) return 1;
+      if (a.diff !== b.diff) return a.diff - b.diff;
+      return a.idx - b.idx;
+    });
+    const clsArr = ["r1", "r2", "r3", "r4"];
+    $("rank-row").innerHTML = ranked.map((r, ri) => {
+      const badge = ri === 0 ? "🏆 " : `${ri+1}위 `;
+      const val = r.cnt ? `${r.sum}(${fmtDiff(r.diff)})` : `-`;
+      return `<div class="rank-pill ${clsArr[ri] || ""}">${badge}${esc(r.name)} ${val}</div>`;
+    }).join("");
+  }
+
+  function renderHoleNav(){
+    const ch = Number(state.curHole || 0);
+    $("nav-label").textContent = `${ch+1}번 홀 (PAR ${state.pars[ch]})`;
+    $("hole-pills").innerHTML = Array.from({length:18}, (_, i) => {
+      const done = state.players.some(p => p.scores[i] !== null && p.scores[i] !== undefined && Number(p.scores[i]) > 0);
+      return `<button type="button" class="hpill ${i===ch?"cur":(done?"done":"")}" data-jump-h="${i}">${i+1}</button>`;
+    }).join("");
+  }
+
+  function renderHalf(containerId, startIdx, courseLabel){
     const parSum = state.pars.slice(startIdx, startIdx+9).reduce((a,b)=>a+Number(b||4),0);
     let html = `<table class="sc"><thead><tr>`;
     html += `<th class="name-col">${esc(courseLabel)}</th>`;
     for (let i=0;i<9;i++) html += `<th>${startIdx+i+1}</th>`;
-    html += `<th class="tot-col">${isBack?"IN":"OUT"}</th>`;
-    if (isBack) html += `<th class="tot-col">TOT</th>`;
+    html += `<th class="t-col">T</th><th class="s-col">타수</th>`;
     html += `</tr></thead><tbody>`;
 
     // PAR row
@@ -297,14 +414,9 @@ table.sc td.par-cell{cursor:pointer}
       const isAct = active && active.type==="par" && active.hIdx===hi;
       html += `<td class="par-cell ${isAct?"active":""}" data-par-h="${hi}">${state.pars[hi]}</td>`;
     }
-    html += `<td class="par-tot">${parSum}</td>`;
-    if (isBack){
-      const allPar = state.pars.reduce((a,b)=>a+Number(b||4),0);
-      html += `<td class="par-tot">${allPar}</td>`;
-    }
-    html += `</tr>`;
+    html += `<td class="par-tot">${parSum}</td><td class="par-tot">${parSum}</td></tr>`;
 
-    // Player rows
+    // Players
     state.players.forEach((p, pi) => {
       html += `<tr><td class="name-col">${esc(p.name)}</td>`;
       for (let i=0;i<9;i++){
@@ -312,14 +424,11 @@ table.sc td.par-cell{cursor:pointer}
         const g = p.scores[hi];
         const par = state.pars[hi];
         const isAct = active && active.type==="score" && active.pIdx===pi && active.hIdx===hi;
-        html += `<td class="cell ${cellCls(g,par)} ${isAct?"active":""}" data-p="${pi}" data-h="${hi}">${fmtCell(g, par)}</td>`;
+        html += `<td class="cell ${isAct?"active":""}" data-p="${pi}" data-h="${hi}">${cellHtml(g, par)}</td>`;
       }
-      const sub = sumRange(p.scores, startIdx, startIdx+9);
-      html += `<td class="tot-col">${sub.cnt ? sub.sum : ""}</td>`;
-      if (isBack){
-        const tot = sumRange(p.scores, 0, 18);
-        html += `<td class="tot-col" style="background:#dbeafe">${tot.cnt ? tot.sum : ""}</td>`;
-      }
+      const sub = sumHalf(p.scores, startIdx, startIdx+9);
+      html += `<td class="t-col">${sub.cnt ? fmtDiff(sub.diff) : ""}</td>`;
+      html += `<td class="s-col">${sub.cnt ? sub.sum : ""}</td>`;
       html += `</tr>`;
     });
     html += `</tbody></table>`;
@@ -330,10 +439,12 @@ table.sc td.par-cell{cursor:pointer}
     $("disp-club").textContent = state.club || "골프장 미입력";
     $("disp-meta").textContent = `DATE ${(state.date||"").replace(/-/g,"/")} · TEE OFF ${state.tee||"-"}`;
     $("setup-summary").textContent = `${state.players.length}명 · ${state.club || "설정 열기"}`;
-    $("mode-over").classList.toggle("on", state.mode === "over");
+    $("mode-sym").classList.toggle("on", state.mode === "sym");
     $("mode-gross").classList.toggle("on", state.mode === "gross");
-    renderHalf("tbl-front", 0, state.courses[0] || "OUT", false);
-    renderHalf("tbl-back", 9, state.courses[1] || "IN", true);
+    renderRanking();
+    renderHoleNav();
+    renderHalf("tbl-front", 0, state.courses[0] || "HOLE");
+    renderHalf("tbl-back", 9, state.courses[1] || "HOLE");
   }
 
   function syncSetupInputs(){
@@ -343,14 +454,18 @@ table.sc td.par-cell{cursor:pointer}
     $("f-c1").value = state.courses[0] || "OUT";
     $("f-c2").value = state.courses[1] || "IN";
     $("f-players").value = state.players.map(p => p.name).join(", ");
+    try { $("f-ocr-key").value = localStorage.getItem(OCR_KEY_STORE) || ""; } catch(_) {}
   }
 
   function openKeypad(){
     if (!active) return;
     const h = active.hIdx;
+    state.curHole = h;
     const par = Number(state.pars[h] || 4);
     const grid = $("kp-grid");
+    const ptabs = $("kp-ptabs");
     if (active.type === "par"){
+      ptabs.innerHTML = "";
       $("kp-title").textContent = `${h+1}번 홀 PAR 수정`;
       $("kp-sub").textContent = `현재 PAR ${par}`;
       grid.innerHTML = [3,4,5,6].map(v =>
@@ -358,16 +473,19 @@ table.sc td.par-cell{cursor:pointer}
       ).join("");
     } else {
       const p = state.players[active.pIdx];
+      ptabs.innerHTML = state.players.map((pl, pi) =>
+        `<button type="button" class="ptab ${pi===active.pIdx?"on":""}" data-kp-p="${pi}">${esc(pl.name)}</button>`
+      ).join("");
       $("kp-title").textContent = `${h+1}번 홀 · ${p.name}`;
-      $("kp-sub").textContent = `PAR ${par} · ${state.mode==="over"?"오버파 입력":"실타수 입력"}`;
+      $("kp-sub").textContent = `PAR ${par} · 선택하면 다음 플레이어로 자동 이동`;
       const diffs = [-2,-1,0,1,2,3,4,5,6];
       let html = diffs.map(d => {
         const g = Math.max(1, par + d);
         const label = d === 0 ? "0 (파)" : (d > 0 ? `+${d}` : `${d}`);
         const cls = d < 0 ? "k-birdie" : (d === 0 ? "k-par" : "");
-        return `<button type="button" class="kbtn ${cls}" data-kval="${g}"><span>${state.mode==="over"?label:g}</span><small>${state.mode==="over"?g+"타":label}</small></button>`;
+        return `<button type="button" class="kbtn ${cls}" data-kval="${g}"><span>${label}</span><small>${g}타</small></button>`;
       }).join("");
-      html += `<button type="button" class="kbtn k-clr" style="grid-column:span 3;min-height:44px" data-kval="CLR">⬜ 미입력으로 지우기</button>`;
+      html += `<button type="button" class="kbtn k-clr" style="grid-column:span 3;min-height:42px" data-kval="CLR">⬜ 미입력으로 지우기</button>`;
       grid.innerHTML = html;
     }
     $("kp-ov").classList.add("open");
@@ -380,6 +498,12 @@ table.sc td.par-cell{cursor:pointer}
   }
 
   document.addEventListener("click", (e) => {
+    const jh = e.target.closest("[data-jump-h]");
+    if (jh){
+      state.curHole = Number(jh.dataset.jumpH);
+      save(); render();
+      return;
+    }
     const td = e.target.closest("td.cell");
     if (td){
       active = { type: "score", pIdx: Number(td.dataset.p), hIdx: Number(td.dataset.h) };
@@ -392,30 +516,45 @@ table.sc td.par-cell{cursor:pointer}
       openKeypad();
       return;
     }
+    const kpt = e.target.closest("[data-kp-p]");
+    if (kpt && active){
+      active.pIdx = Number(kpt.dataset.kpP);
+      openKeypad();
+      return;
+    }
     const kb = e.target.closest("[data-kval]");
     if (kb && active){
       pushUndo();
       const raw = kb.dataset.kval;
       if (active.type === "par"){
         state.pars[active.hIdx] = Number(raw);
-        save();
-        toast(`${active.hIdx+1}번 홀 PAR ${raw} 저장`);
+        save(); toast(`${active.hIdx+1}번 홀 PAR ${raw} 저장`);
         closeKeypad();
       } else {
         const val = raw === "CLR" ? null : Number(raw);
         state.players[active.pIdx].scores[active.hIdx] = val;
         save();
-        if (active.hIdx < 17) {
+        // Advance to next player on same hole, then next hole!
+        if (active.pIdx < state.players.length - 1){
+          active.pIdx += 1;
+          openKeypad();
+        } else if (active.hIdx < 17){
+          active.pIdx = 0;
           active.hIdx += 1;
           openKeypad();
         } else {
           closeKeypad();
         }
       }
-      return;
     }
   });
 
+  $("nav-prev").onclick = () => { if (state.curHole > 0){ state.curHole--; save(); render(); } };
+  $("nav-next").onclick = () => { if (state.curHole < 17){ state.curHole++; save(); render(); } };
+  $("nav-open-kp").onclick = () => {
+    active = { type: "score", pIdx: 0, hIdx: Number(state.curHole || 0) };
+    openKeypad();
+  };
   $("kp-close").onclick = closeKeypad;
   $("kp-ov").onclick = (e) => { if (e.target === $("kp-ov")) closeKeypad(); };
   $("kp-prev").onclick = () => { if (active && active.hIdx > 0){ active.hIdx--; openKeypad(); } };
@@ -424,7 +563,7 @@ table.sc td.par-cell{cursor:pointer}
   $("setup-toggle").onclick = () => {
     setupOpen = !setupOpen;
     $("setup-body").style.display = setupOpen ? "block" : "none";
-    $("setup-label").textContent = `${setupOpen?"▾":"▸"} ⚙️ 라운드·동반자 설정`;
+    $("setup-label").textContent = `${setupOpen?"▾":"▸"} ⚙️ 라운드·동반자 설정 (사진 기초입력)`;
     if (setupOpen) syncSetupInputs();
   };
   $("btn-apply-setup").onclick = () => {
@@ -440,90 +579,196 @@ table.sc td.par-cell{cursor:pointer}
         scores: (state.players[i] && Array.isArray(state.players[i].scores)) ? state.players[i].scores : Array(18).fill(null)
       }));
     }
+    const keyVal = $("f-ocr-key").value.trim();
+    try {
+      if (keyVal) localStorage.setItem(OCR_KEY_STORE, keyVal);
+      else localStorage.removeItem(OCR_KEY_STORE);
+    } catch(_) {}
     save();
     setupOpen = false;
     $("setup-body").style.display = "none";
-    $("setup-label").textContent = "▸ ⚙️ 라운드·동반자 설정";
+    $("setup-label").textContent = "▸ ⚙️ 라운드·동반자 설정 (사진 기초입력)";
     render();
     toast("설정을 적용했어요");
   };
 
-  $("mode-over").onclick = () => { state.mode = "over"; save(); render(); };
+  $("mode-sym").onclick = () => { state.mode = "sym"; save(); render(); };
   $("mode-gross").onclick = () => { state.mode = "gross"; save(); render(); };
-
   $("btn-undo").onclick = () => {
     if (!undoStack.length){ toast("되돌릴 내역이 없어요"); return; }
     state = JSON.parse(undoStack.pop());
-    save(); render();
-    toast("이전 상태로 되돌렸어요");
+    save(); render(); toast("이전 상태로 되돌렸어요");
   };
   $("btn-reset").onclick = () => {
     if (!confirm("입력한 스코어를 모두 초기화할까요?")) return;
     pushUndo();
     state.players.forEach(p => p.scores = Array(18).fill(null));
-    save(); render();
-    toast("스코어를 초기화했어요");
+    save(); render(); toast("스코어를 초기화했어요");
   };
   $("btn-copy-promo").onclick = async () => {
     const url = location.href.split("?")[0];
-    const txt = `⛳ ${state.club || "오늘 라운딩"} 스코어 입력 링크\n설치·로그인 없이 바로 쓰는 무료 라이브 스코어카드!\n${url}\n\n제공: 뉴젠365 (세무사랑) · https://newgen365.co.kr`;
+    const txt = `⛳ ${state.club || "오늘 라운딩"} 스코어 입력 링크\n설치·로그인 없이 바로 쓰는 무료 라이브 스코어카드!\n${url}\n\n회계프로그램 구매문의 : 1661-4632 / 010-8637-8684\n뉴젠365 (세무사랑) · https://newgen365.co.kr`;
     try { await navigator.clipboard.writeText(txt); toast("단톡방 공유 문구를 복사했어요!"); }
     catch(_) { prompt("복사해서 단톡방에 붙여 넣어 주세요:", txt); }
   };
 
+  // Photo OCR (Setup & Score import)
+  function handlePhotoPick(file, kind){
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingOcr = { kind, dataUrl: String(reader.result || ""), mime: file.type || "image/jpeg" };
+      $("ocr-preview").src = pendingOcr.dataUrl;
+      $("ocr-title").textContent = kind === "setup" ? "📷 사진으로 기초정보 불러오기" : "📸 스코어카드 · 사진으로 수정";
+      let hasKey = false;
+      try { hasKey = !!(localStorage.getItem(OCR_KEY_STORE) || "").trim(); } catch(_) {}
+      $("ocr-status").innerHTML = hasKey
+        ? "사진이 준비됐어요. <b>자동 인식 실행</b>을 누르면 구장·코스·플레이어·점수를 자동으로 채웁니다."
+        : "공개 무료판은 보안상 개인 API 키가 내장되어 있지 않습니다.<br>자동 인식을 쓰려면 <b>설정 열기</b>에서 본인 Gemini API 키를 입력하거나(기기에만 저장), 사진을 보면서 바로 입력해 주세요.";
+      $("ocr-ov").classList.add("open");
+    };
+    reader.readAsDataURL(file);
+  }
+  $("btn-ocr-setup").onclick = () => $("file-ocr-setup").click();
+  $("file-ocr-setup").onchange = (e) => { handlePhotoPick(e.target.files?.[0], "setup"); e.target.value = ""; };
+  $("btn-ocr-score").onclick = () => $("file-ocr-score").click();
+  $("file-ocr-score").onchange = (e) => { handlePhotoPick(e.target.files?.[0], "score"); e.target.value = ""; };
+  $("ocr-close").onclick = () => $("ocr-ov").classList.remove("open");
+  $("ocr-open-setup").onclick = () => {
+    $("ocr-ov").classList.remove("open");
+    if (!setupOpen) $("setup-toggle").click();
+    setTimeout(() => $("f-ocr-key")?.focus(), 80);
+  };
+  $("ocr-run").onclick = async () => {
+    if (!pendingOcr) return;
+    let key = "";
+    try { key = (localStorage.getItem(OCR_KEY_STORE) || "").trim(); } catch(_) {}
+    if (!key){
+      toast("먼저 설정에서 API 키를 입력해 주세요");
+      return;
+    }
+    $("ocr-status").textContent = "⏳ AI가 스코어카드 사진을 분석 중이에요...";
+    try {
+      const b64 = pendingOcr.dataUrl.split(",")[1];
+      const promptTxt =
+        "골프 스코어카드 사진을 읽고 아래 JSON 형식만 정확히 반환하세요. 비어 있거나 안 친 홀은 절대 0으로 쓰지 말고 null로 넣으세요.\n" +
+        '{"club":"골프장명","date":"YYYY-MM-DD","tee":"HH:MM","courses":["OUT","IN"],"pars":[18개 숫자],"players":[{"name":"이름","scores":[18개 실타수 또는 null],"isGross":true}]}';
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptTxt }, { inline_data: { mime_type: pendingOcr.mime, data: b64 } }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+      const json = await resp.json();
+      const rawTxt = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = JSON.parse(rawTxt.replace(/^```json\s*|\s*```$/g, "").trim());
+      pushUndo();
+      if (parsed.club) state.club = String(parsed.club).trim();
+      if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) state.date = parsed.date;
+      if (parsed.tee) state.tee = String(parsed.tee).trim();
+      if (Array.isArray(parsed.courses) && parsed.courses.length >= 2) state.courses = [parsed.courses[0], parsed.courses[1]];
+      if (Array.isArray(parsed.pars) && parsed.pars.length === 18) state.pars = parsed.pars.map(x => Number(x) || 4);
+      if (Array.isArray(parsed.players) && parsed.players.length){
+        state.players = parsed.players.slice(0,4).map(p => {
+          const isGross = p.isGross !== false;
+          const sc = Array.from({length:18}, (_, i) => {
+            const v = Array.isArray(p.scores) ? p.scores[i] : null;
+            if (v === null || v === undefined || v === "" || v === "-") return null;
+            const num = Number(v);
+            if (!Number.isFinite(num) || (isGross && num <= 0)) return null;
+            return isGross ? Math.round(num) : Math.max(1, Number(state.pars[i] || 4) + Math.round(num));
+          });
+          return { name: String(p.name || "플레이어").trim(), scores: sc };
+        });
+      }
+      save(); render();
+      $("ocr-ov").classList.remove("open");
+      toast("사진에서 스코어카드를 불러왔어요!");
+    } catch (err) {
+      $("ocr-status").textContent = "인식에 실패했어요. API 키 또는 사진 선명도를 확인해 주세요. (" + (err?.message || "오류") + ")";
+    }
+  };
+
+  // High-res PNG Renderer (Blue/White + Ranking Pills + Classic Symbols + Sales Contact Footer)
   function renderScorecardPNG(){
-    const W = 1080, pad = 36, rowH = 48, hdrH = 44, parH = 40;
+    const W = 1080, pad = 34, rowH = 50, hdrH = 44, parH = 40;
     const pCnt = state.players.length;
     const blockH = hdrH + parH + pCnt * rowH;
-    const topH = 148, gapH = 22, botH = 82;
-    const H = topH + blockH + gapH + blockH + 24 + botH;
+    const topH = 148, rankH = 62, gapH = 20, botH = 96;
+    const H = topH + rankH + blockH + gapH + blockH + 24 + botH;
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const ctx = c.getContext("2d");
 
-    // White card background
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, W, H);
 
     // Header
     ctx.fillStyle = "#0966a0";
     ctx.font = "bold 18px sans-serif";
-    ctx.fillText("FREE LIVE SCORECARD · NEWGEN365", pad, 46);
+    ctx.fillText("FREE LIVE SCORECARD · NEWGEN365", pad, 44);
     ctx.fillStyle = "#0f172a";
     ctx.font = "bold 38px sans-serif";
-    ctx.fillText(state.club || "GOLF ROUND", pad, 96);
-
+    ctx.fillText(state.club || "GOLF ROUND", pad, 94);
     ctx.textAlign = "right";
     ctx.fillStyle = "#475569";
     ctx.font = "bold 20px sans-serif";
-    ctx.fillText(`DATE ${(state.date||"").replace(/-/g,"/")}`, W - pad, 62);
-    ctx.fillText(`TEE OFF ${state.tee||"-"}`, W - pad, 94);
+    ctx.fillText(`DATE ${(state.date||"").replace(/-/g,"/")}`, W - pad, 58);
+    ctx.fillText(`TEE OFF ${state.tee||"-"}`, W - pad, 90);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#0966a0";
+    ctx.fillRect(pad, 114, W - pad*2, 4);
+
+    // Top ranking pills
+    const ranked = state.players.map((p, idx) => {
+      const tot = sumHalf(p.scores, 0, 18);
+      return { name: p.name, sum: tot.sum, diff: tot.diff, cnt: tot.cnt, idx };
+    }).sort((a, b) => {
+      if (a.cnt && !b.cnt) return -1;
+      if (!a.cnt && b.cnt) return 1;
+      if (a.diff !== b.diff) return a.diff - b.diff;
+      return a.idx - b.idx;
+    });
+    const pillColors = [
+      ["#fef9c3","#facc15","#854d0e"],
+      ["#dcfce7","#86efac","#166534"],
+      ["#e0f2fe","#7dd3fc","#075985"],
+      ["#f3e8ff","#d8b4fe","#6b21a8"]
+    ];
+    const pillGap = 10;
+    const pillW = (W - pad*2 - pillGap*(ranked.length-1)) / ranked.length;
+    ranked.forEach((r, ri) => {
+      const x = pad + ri*(pillW + pillGap);
+      const y = 132;
+      const [bg, bd, fg] = pillColors[ri] || pillColors[2];
+      ctx.fillStyle = bg; ctx.strokeStyle = bd; ctx.lineWidth = 2;
+      ctx.fillRect(x, y, pillW, 46);
+      ctx.strokeRect(x, y, pillW, 46);
+      ctx.fillStyle = fg;
+      ctx.font = "bold 19px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const val = r.cnt ? `${r.sum}(${fmtDiff(r.diff)})` : "-";
+      ctx.fillText(`${ri===0?"1위 ":`${ri+1}위 `}${r.name.slice(0,5)} ${val}`, x + pillW/2, y + 23);
+    });
     ctx.textAlign = "left";
 
-    // Draw divider
-    ctx.fillStyle = "#0966a0";
-    ctx.fillRect(pad, 118, W - pad*2, 4);
-
-    function drawBlock(y0, startIdx, label, isBack){
+    function drawBlock(y0, startIdx, label){
       const tableW = W - pad*2;
-      const nameW = 140;
-      const totW = isBack ? 78 : 88;
-      const numTotCols = isBack ? 2 : 1;
-      const holeW = (tableW - nameW - totW * numTotCols) / 9;
+      const nameW = 136, tW = 74, sW = 82;
+      const holeW = (tableW - nameW - tW - sW) / 9;
 
       // Header row
       ctx.fillStyle = "#0966a0";
       ctx.fillRect(pad, y0, tableW, hdrH);
       ctx.fillStyle = "#fff";
       ctx.font = "bold 20px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(label, pad + nameW/2, y0 + hdrH/2);
-      for (let i=0;i<9;i++){
-        ctx.fillText(String(startIdx+i+1), pad + nameW + holeW*(i+0.5), y0 + hdrH/2);
-      }
-      ctx.fillText(isBack?"IN":"OUT", pad + nameW + holeW*9 + totW*0.5, y0 + hdrH/2);
-      if (isBack) ctx.fillText("TOT", pad + nameW + holeW*9 + totW*1.5, y0 + hdrH/2);
+      for (let i=0;i<9;i++) ctx.fillText(String(startIdx+i+1), pad + nameW + holeW*(i+0.5), y0 + hdrH/2);
+      ctx.fillText("T", pad + nameW + holeW*9 + tW/2, y0 + hdrH/2);
+      ctx.fillText("타수", pad + nameW + holeW*9 + tW + sW/2, y0 + hdrH/2);
 
       // PAR row
       const py = y0 + hdrH;
@@ -538,11 +783,8 @@ table.sc td.par-cell{cursor:pointer}
         pSum += pv;
         ctx.fillText(String(pv), pad + nameW + holeW*(i+0.5), py + parH/2);
       }
-      ctx.fillText(String(pSum), pad + nameW + holeW*9 + totW*0.5, py + parH/2);
-      if (isBack){
-        const allPar = state.pars.reduce((a,b)=>a+Number(b||4),0);
-        ctx.fillText(String(allPar), pad + nameW + holeW*9 + totW*1.5, py + parH/2);
-      }
+      ctx.fillText(String(pSum), pad + nameW + holeW*9 + tW/2, py + parH/2);
+      ctx.fillText(String(pSum), pad + nameW + holeW*9 + tW + sW/2, py + parH/2);
 
       // Players
       state.players.forEach((p, pi) => {
@@ -550,7 +792,9 @@ table.sc td.par-cell{cursor:pointer}
         ctx.fillStyle = "#fff";
         ctx.fillRect(pad, ry, tableW, rowH);
         ctx.fillStyle = "#f0f7fc";
-        ctx.fillRect(pad + nameW + holeW*9, ry, totW*numTotCols, rowH);
+        ctx.fillRect(pad + nameW + holeW*9, ry, tW, rowH);
+        ctx.fillStyle = "#e0effa";
+        ctx.fillRect(pad + nameW + holeW*9 + tW, ry, sW, rowH);
 
         ctx.fillStyle = "#0f172a";
         ctx.textAlign = "left";
@@ -564,58 +808,75 @@ table.sc td.par-cell{cursor:pointer}
           const pv = Number(state.pars[hi]||4);
           if (g !== null && g !== undefined && Number(g) > 0){
             const diff = Number(g) - pv;
-            ctx.fillStyle = diff < 0 ? "#dc2626" : (diff === 1 ? "#1d4ed8" : "#0f172a");
-            ctx.font = "bold 22px sans-serif";
-            const txt = state.mode === "gross" ? String(g) : (diff===0?"0":(diff>0?`+${diff}`:String(diff)));
-            ctx.fillText(txt, pad + nameW + holeW*(i+0.5), ry + rowH/2);
+            const cx = pad + nameW + holeW*(i+0.5);
+            const cy = ry + rowH/2;
+            const txt = state.mode === "gross" ? String(g) : (diff===0?"0":String(Math.abs(diff)));
+            if (diff === -1){
+              ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI*2); ctx.stroke();
+              ctx.fillStyle = "#dc2626";
+            } else if (diff <= -2){
+              ctx.strokeStyle = "#b91c1c"; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI*2); ctx.stroke();
+              ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI*2); ctx.stroke();
+              ctx.fillStyle = "#b91c1c";
+            } else if (diff === 1){
+              ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 2;
+              ctx.strokeRect(cx-15, cy-15, 30, 30);
+              ctx.fillStyle = "#1e3a8a";
+            } else if (diff >= 2){
+              ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 1.8;
+              ctx.strokeRect(cx-17, cy-17, 34, 34);
+              ctx.strokeRect(cx-13, cy-13, 26, 26);
+              ctx.fillStyle = "#1e3a8a";
+            } else {
+              ctx.fillStyle = "#0f172a";
+            }
+            ctx.font = "bold 20px sans-serif";
+            ctx.fillText(txt, cx, cy + 1);
           }
         }
-        const sub = sumRange(p.scores, startIdx, startIdx+9);
+        const sub = sumHalf(p.scores, startIdx, startIdx+9);
         ctx.fillStyle = "#074f7e";
-        ctx.font = "bold 22px sans-serif";
-        if (sub.cnt) ctx.fillText(String(sub.sum), pad + nameW + holeW*9 + totW*0.5, ry + rowH/2);
-        if (isBack){
-          const tot = sumRange(p.scores, 0, 18);
-          if (tot.cnt) ctx.fillText(String(tot.sum), pad + nameW + holeW*9 + totW*1.5, ry + rowH/2);
-        }
+        ctx.font = "bold 20px sans-serif";
+        if (sub.cnt) ctx.fillText(fmtDiff(sub.diff), pad + nameW + holeW*9 + tW/2, ry + rowH/2);
+        if (sub.cnt) ctx.fillText(String(sub.sum), pad + nameW + holeW*9 + tW + sW/2, ry + rowH/2);
       });
 
       // Grid lines
-      ctx.strokeStyle = "#9db8ce";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#9db8ce"; ctx.lineWidth = 1.5;
       for (let i=0;i<=9;i++){
         const x = pad + nameW + holeW*i;
-        ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + blockH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0+blockH); ctx.stroke();
       }
-      if (isBack){
-        const x = pad + nameW + holeW*9 + totW;
-        ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + blockH); ctx.stroke();
-      }
+      const xT = pad + nameW + holeW*9 + tW;
+      ctx.beginPath(); ctx.moveTo(xT, y0); ctx.lineTo(xT, y0+blockH); ctx.stroke();
       for (let r=0;r<=pCnt;r++){
         const y = py + parH + r*rowH;
         ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(pad+tableW, y); ctx.stroke();
       }
-      ctx.strokeStyle = "#4f8ec7";
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#4f8ec7"; ctx.lineWidth = 2.5;
       ctx.strokeRect(pad, y0, tableW, blockH);
     }
 
-    drawBlock(topH, 0, state.courses[0] || "OUT", false);
-    drawBlock(topH + blockH + gapH, 9, state.courses[1] || "IN", true);
+    drawBlock(topH + rankH - 12, 0, state.courses[0] || "OUT");
+    drawBlock(topH + rankH - 12 + blockH + gapH, 9, state.courses[1] || "IN");
 
-    // Branded Newgen365 Footer Bar
+    // Branded Inquiry Footer Bar
     const fy = H - botH;
     ctx.fillStyle = "#074f7e";
     ctx.fillRect(0, fy, W, botH);
     ctx.fillStyle = "#facc15";
-    ctx.font = "bold 24px sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText("뉴젠365 · 세무사랑", pad, fy + botH/2 - 2);
+    ctx.font = "bold 23px sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText("회계프로그램 구매문의 : 1661-4632 · 010-8637-8684", pad, fy + 34);
     ctx.fillStyle = "#e0f2fe";
-    ctx.font = "bold 20px sans-serif";
+    ctx.font = "bold 19px sans-serif";
+    ctx.fillText("뉴젠365 · 세무사랑 무료 제공", pad, fy + 66);
     ctx.textAlign = "right";
-    ctx.fillText("무료 스코어카드 제공 · newgen365.co.kr", W - pad, fy + botH/2 - 2);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 21px sans-serif";
+    ctx.fillText("newgen365.co.kr", W - pad, fy + 50);
     ctx.textAlign = "left";
     return c;
   }
@@ -632,7 +893,7 @@ table.sc td.par-cell{cursor:pointer}
         await navigator.share({
           files: [file],
           title: `${state.club} 스코어카드`,
-          text: "뉴젠365 무료 라이브 스코어카드 (https://newgen365.co.kr)"
+          text: "뉴젠365 무료 라이브 스코어카드 · 회계프로그램 구매문의 1661-4632 / 010-8637-8684"
         });
         return;
       }
@@ -700,9 +961,11 @@ table.sc td.par-cell{cursor:pointer}
     if (leaving) return;
     const kp = document.getElementById("kp-ov");
     const sh = document.getElementById("share-ov");
-    if ((kp && kp.classList.contains("open")) || (sh && sh.classList.contains("open"))) {
+    const oc = document.getElementById("ocr-ov");
+    if ((kp && kp.classList.contains("open")) || (sh && sh.classList.contains("open")) || (oc && oc.classList.contains("open"))) {
       if (kp) kp.classList.remove("open");
       if (sh) sh.classList.remove("open");
+      if (oc) oc.classList.remove("open");
       armed = false; arm();
       return;
     }
