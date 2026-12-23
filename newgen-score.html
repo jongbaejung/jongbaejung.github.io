@@ -1153,9 +1153,9 @@ table.sc td.par-cell{cursor:pointer}
         ctx.fillRect(pad + nameW + holeW*9 + tW, ry, sW, rowH);
 
         ctx.fillStyle = "#0f172a";
-        ctx.textAlign = "left";
-        ctx.font = "bold 20px sans-serif";
-        ctx.fillText(p.name.slice(0,6), pad + 14, ry + rowH/2);
+        ctx.textAlign = "center";
+        ctx.font = "bold 21px sans-serif";
+        ctx.fillText(p.name.slice(0,6), pad + nameW/2, ry + rowH/2);
 
         ctx.textAlign = "center";
         for (let i=0;i<9;i++){
@@ -1181,13 +1181,13 @@ table.sc td.par-cell{cursor:pointer}
               ctx.save();
               ctx.lineJoin = "round"; ctx.lineCap = "round";
               ctx.fillStyle = diff <= -2 ? "#fff1f2" : "#fff5f5";
-              drawH(cx, cy, diff <= -2 ? 17.5 : 16.5);
+              drawH(cx, cy, diff <= -2 ? 19.0 : 18.0);
               ctx.fill();
-              ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2.0; ctx.stroke();
-              if (diff <= -2){ drawH(cx, cy, 13.0); ctx.lineWidth = 1.4; ctx.stroke(); }
+              ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2.1; ctx.stroke();
+              if (diff <= -2){ drawH(cx, cy, 14.5); ctx.lineWidth = 1.5; ctx.stroke(); }
               ctx.restore();
               ctx.fillStyle = diff <= -2 ? "#b91c1c" : "#111827";
-              ctx.font = "bold 16px sans-serif";
+              ctx.font = "bold 16.5px sans-serif";
               ctx.fillText(valTxt, cx, cy + 1);
               continue;
             } else if (diff === 1){
