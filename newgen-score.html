@@ -324,6 +324,10 @@ table.sc td.par-cell{cursor:pointer}
     </div>
     <img id="ocr-preview" alt="불러온 사진" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;display:block">
     <div id="ocr-status" style="font-size:12.5px;color:#334155;margin:10px 0;line-height:1.45;background:#f8fafc;padding:9px 10px;border-radius:9px;border:1px solid #e2e8f0"></div>
+    <div id="ocr-progress-wrap" style="display:none;height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:8px">
+      <div id="ocr-progress-bar" style="height:100%;width:0%;background:#0966a0;transition:width .2s"></div>
+    </div>
+    <textarea id="ocr-raw-out" class="inp" style="display:none;height:90px;font-size:11.5px;margin-bottom:8px;font-family:monospace" readonly></textarea>
     <div style="display:flex;gap:6px">
       <button type="button" class="btn primary" style="flex:1" id="ocr-run">자동 인식 실행</button>
       <button type="button" class="btn" id="ocr-open-setup">설정 열기</button>
@@ -772,9 +776,12 @@ table.sc td.par-cell{cursor:pointer}
       $("ocr-title").textContent = kind === "setup" ? "📷 사진으로 기초정보 불러오기" : "📸 스코어카드 · 사진으로 수정";
       let hasKey = false;
       try { hasKey = !!(localStorage.getItem(OCR_KEY_STORE) || "").trim(); } catch(_) {}
+      $("ocr-progress-wrap").style.display = "none";
+      $("ocr-raw-out").style.display = "none";
+      $("ocr-raw-out").value = "";
       $("ocr-status").innerHTML = hasKey
-        ? "사진이 준비됐어요. <b>자동 인식 실행</b>을 누르면 구장·코스·플레이어·점수를 자동으로 채웁니다."
-        : "공개 페이지 보안상 개인 API 키가 내장되어 있지 않습니다.<br>자동 인식을 쓰려면 <b>설정 열기</b>에서 Gemini API 키를 입력하거나(기기에만 저장), 사진을 보면서 바로 입력해 주세요.";
+        ? "사진이 준비됐어요. <b>자동 인식 실행</b>을 누르면 Gemini AI로 정밀 인식합니다."
+        : "사진이 준비됐어요! <b>API 키 없이 바로 무료 내장 OCR(Tesseract.js)</b>로 글자·숫자를 읽어옵니다.<br><span style='font-size:11px;color:#64748b'>※ 인쇄된 스코어카드 권장 (손글씨는 설정에서 Gemini 키 입력 시 더 정확해요)</span>";
       $("ocr-ov").classList.add("open");
     };
     reader.readAsDataURL(file);
@@ -789,11 +796,123 @@ table.sc td.par-cell{cursor:pointer}
     if (!setupOpen) $("setup-toggle").click();
     setTimeout(() => $("f-ocr-key")?.focus(), 80);
   };
+  function loadTesseract(){
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+      s.onload = () => resolve(window.Tesseract);
+      s.onerror = () => reject(new Error("OCR 엔진을 불러오지 못했어요 (네트워크 확인)"));
+      document.head.appendChild(s);
+    });
+  }
+
+  function applyTesseractText(rawText, kind){
+    const lines = String(rawText || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    let updated = 0;
+    pushUndo();
+
+    // 1. Date & Tee-off detection
+    const dateM = rawText.match(/(20\d{2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,2})/);
+    if (dateM){
+      state.date = `${dateM[1]}-${String(dateM[2]).padStart(2,"0")}-${String(dateM[3]).padStart(2,"0")}`;
+      updated++;
+    }
+    const teeM = rawText.match(/(?:TEE|티오프|출발)?\s*(\d{1,2})\s*:\s*(\d{2})/i);
+    if (teeM && Number(teeM[1]) <= 23 && Number(teeM[2]) <= 59){
+      state.tee = `${String(teeM[1]).padStart(2,"0")}:${teeM[2]}`;
+      updated++;
+    }
+
+    // 2. Club name heuristic (first line mentioning CC/GC/GOLF/COUNTRY/골프)
+    const clubLine = lines.find(l => /(?:CC|GC|C\.C|G\.C|GOLF|CLUB|COUNTRY|골프|컨트리)/i.test(l) && l.length <= 36);
+    if (clubLine){
+      state.club = clubLine.replace(/[|_=~]+/g, " ").trim();
+      updated++;
+    }
+
+    // 3. Score rows heuristic (lines with >= 6 hole numbers in range 1..12)
+    if (kind !== "setup"){
+      const parLines = lines.filter(l => /\bPAR\b/i.test(l));
+      if (parLines.length){
+        const pNums = (parLines.join(" ").match(/\b[3-5]\b/g) || []).map(Number);
+        if (pNums.length >= 9){
+          for (let i=0;i<Math.min(18,pNums.length);i++) state.pars[i] = pNums[i];
+          updated++;
+        }
+      }
+      const candidateRows = [];
+      for (const l of lines){
+        if (/\b(?:HOLE|PAR|DATE|TEE|TOTAL|OUT|IN)\b/i.test(l)) continue;
+        const nums = (l.match(/\b(?:1[0-2]|[1-9])\b/g) || []).map(Number);
+        if (nums.length >= 9){
+          candidateRows.push({ line: l, nums });
+        }
+      }
+      if (candidateRows.length){
+        const maxRows = Math.min(4, candidateRows.length);
+        let filled = 0;
+        for (let r=0; r<maxRows; r++){
+          const row = candidateRows[r];
+          if (!state.players[r]) state.players[r] = { name: `플레이어${r+1}`, scores: Array(18).fill(null) };
+          const namePart = row.line.replace(/[\d\s|()+-]+/g, " ").trim().split(/\s+/)[0];
+          if (namePart && namePart.length >= 2 && namePart.length <= 10 && !/[0-9]/.test(namePart)){
+            state.players[r].name = namePart;
+          }
+          const isAllGross = row.nums.slice(0,9).every(n => n >= 2);
+          for (let h=0; h<Math.min(18, row.nums.length); h++){
+            const val = row.nums[h];
+            state.players[r].scores[h] = isAllGross ? val : Math.max(1, Number(state.pars[h] || 4) + val);
+          }
+          filled++;
+        }
+        if (filled) updated += filled;
+      }
+    }
+    save(); render();
+    return updated;
+  }
+
   $("ocr-run").onclick = async () => {
     if (!pendingOcr) return;
     let key = "";
     try { key = (localStorage.getItem(OCR_KEY_STORE) || "").trim(); } catch(_) {}
-    if (!key){ toast("먼저 설정에서 API 키를 입력해 주세요"); return; }
+    if (!key){
+      // Fallback to free in-browser Tesseract.js OCR (Zero API key!)
+      const pWrap = $("ocr-progress-wrap");
+      const pBar = $("ocr-progress-bar");
+      const rawOut = $("ocr-raw-out");
+      pWrap.style.display = "block";
+      pBar.style.width = "8%";
+      rawOut.style.display = "none";
+      $("ocr-status").textContent = "⏳ 무료 내장 OCR 엔진(Tesseract.js) 준비 중...";
+      try {
+        const Tess = await loadTesseract();
+        const res = await Tess.recognize(pendingOcr.dataUrl, "kor+eng", {
+          logger: m => {
+            if (m && typeof m.progress === "number"){
+              const pct = Math.max(8, Math.round(m.progress * 100));
+              pBar.style.width = pct + "%";
+              $("ocr-status").textContent = `⏳ 사진 읽는 중... ${pct}% (${m.status === "recognizing text" ? "문자 인식" : "모델 로딩"})`;
+            }
+          }
+        });
+        const text = res?.data?.text || "";
+        rawOut.value = text.trim() || "(인식된 텍스트가 없습니다)";
+        rawOut.style.display = "block";
+        pBar.style.width = "100%";
+        const cnt = applyTesseractText(text, pendingOcr.kind);
+        if (cnt > 0){
+          $("ocr-status").innerHTML = `✅ 무료 OCR 인식 완료! <b>${cnt}개 항목</b>을 자동 반영했어요.<br><span style="font-size:11px;color:#64748b">아래 원문과 스코어카드를 대조해 틀린 칸만 톡 눌러 고쳐 주세요.</span>`;
+          toast("무료 OCR 반영 완료! 오타만 확인해 주세요");
+        } else {
+          $("ocr-status").innerHTML = "⚠️ 텍스트는 읽었지만 스코어 패턴을 못 찾았어요.<br><span style='font-size:11px;color:#64748b'>선명한 정면 사진으로 다시 시도하거나, 설정에 Gemini 키를 넣으면 손글씨도 정확히 읽어요.</span>";
+        }
+      } catch (err) {
+        $("ocr-status").textContent = "무료 OCR 실행 실패: " + (err?.message || "오류");
+      }
+      return;
+    }
     $("ocr-status").textContent = "⏳ AI가 스코어카드 사진을 분석 중이에요...";
     try {
       const b64 = pendingOcr.dataUrl.split(",")[1];
