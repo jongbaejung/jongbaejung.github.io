@@ -762,9 +762,15 @@ table.sc td.par-cell{cursor:pointer}
       const tgl = $("kp-toggle-lock");
       if (tgl) tgl.onclick = () => {
         if (!Array.isArray(state.lockedHoles)) state.lockedHoles = Array(18).fill(false);
-        state.lockedHoles[h] = !state.lockedHoles[h];
-        save(); render();
-        toast(state.lockedHoles[h] ? `🔒 ${h+1}번 홀을 마감했어요` : `🔓 ${h+1}번 홀 마감을 해제했어요`);
+        if (!state.lockedHoles[h]) {
+          for (let i = 0; i <= h; i++) state.lockedHoles[i] = true;
+          save(); render();
+          toast(h > 0 ? `🔒 1~${h+1}번 홀을 모두 마감했어요` : `🔒 1번 홀을 마감했어요`);
+        } else {
+          state.lockedHoles[h] = false;
+          save(); render();
+          toast(`🔓 ${h+1}번 홀 마감만 해제했어요`);
+        }
       };
     } else {
       allGrid.style.display = "none";

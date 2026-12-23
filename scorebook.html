@@ -8104,9 +8104,15 @@ document.addEventListener("click", async e=>{
     if(!Array.isArray(liveDraft.lockedHoles) || liveDraft.lockedHoles.length !== 18){
       liveDraft.lockedHoles = Array(18).fill(false);
     }
-    liveDraft.lockedHoles[h] = !liveDraft.lockedHoles[h];
-    saveLiveDraft(); render();
-    toast(liveDraft.lockedHoles[h] ? `🔒 ${h+1}번 홀 마감 — 동반자 수정 차단됨` : `🔓 ${h+1}번 홀 마감을 해제했어요`);
+    if(!liveDraft.lockedHoles[h]){
+      for(let i=0;i<=h;i++) liveDraft.lockedHoles[i] = true;
+      saveLiveDraft(); render();
+      toast(h > 0 ? `🔒 1~${h+1}번 홀 모두 마감 — 동반자 수정 차단됨` : `🔒 1번 홀 마감 — 동반자 수정 차단됨`);
+    } else {
+      liveDraft.lockedHoles[h] = false;
+      saveLiveDraft(); render();
+      toast(`🔓 ${h+1}번 홀 마감만 해제했어요`);
+    }
     return;
   }
   if(a==="live-set"){
