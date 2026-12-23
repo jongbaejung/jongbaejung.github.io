@@ -4109,10 +4109,14 @@ function viewLiveInput() {
         </div>
       </div>`;
       })() : ""}
-      <div style="border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;background:#f8fafc;display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <b style="font-size:13.5px;color:#0f172a">📷 ${h+1}번 홀 사진·동영상 (${curHolePhotos.length}장 · ${curHoleVideos.length}편)</b>
-          <span style="font-size:11px;color:#475569;font-weight:700">최고화질 · 자동 업로드 & 폰 저장</span>
+      <div style="border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;background:#f8fafc;display:flex;flex-direction:column;gap:7px;margin-bottom:8px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <button type="button" data-act="live-hole" data-h="${Math.max(0,h-1)}" ${h<=0?"disabled":""} style="min-height:36px;padding:0 11px;border-radius:9px;border:1.5px solid #cbd5e1;background:${h<=0?"#f1f5f9":"#fff"};color:${h<=0?"#94a3b8":"#0f172a"};font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap">◀ 이전</button>
+          <div style="text-align:center;min-width:0;flex:1">
+            <b style="display:block;font-size:13.5px;color:#0f172a;line-height:1.2">📷 ${h+1}번 홀 사진·동영상</b>
+            <span style="font-size:11px;color:#475569;font-weight:700">${curHolePhotos.length}장 · ${curHoleVideos.length}편 · 자동 저장</span>
+          </div>
+          <button type="button" data-act="live-hole" data-h="${Math.min(hc-1,h+1)}" ${h>=hc-1?"disabled":""} style="min-height:36px;padding:0 11px;border-radius:9px;border:1.5px solid #cbd5e1;background:${h>=hc-1?"#f1f5f9":"#fff"};color:${h>=hc-1?"#94a3b8":"#0f172a"};font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap">다음 ▶</button>
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
           <label for="lv-hole-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
