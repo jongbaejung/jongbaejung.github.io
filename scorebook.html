@@ -8620,6 +8620,7 @@ document.addEventListener("click", async e=>{
     const wasEdit = !!orig;
     const oldSid = liveDraft?.liveShareId;
     const oldPin = String(liveDraft?.livePin || "").trim();
+    if (window.__sbCoop && window.__sbCoop.disconnectOnSave) window.__sbCoop.disconnectOnSave();
     liveDraft = { active: false };
     saveLiveDraft();
     if(oldSid && currentUser && navigator.onLine){
@@ -10309,6 +10310,7 @@ window.__sbBridge = {
     const b = window.__sbBridge;
     const d = b && b.getDraft ? b.getDraft() : null;
     if (!d) return false;
+    if (silent && !d.active) return false;
     d.active = true;
     if (room.draft.course) d.course = room.draft.course;
     if (room.draft.date) d.date = room.draft.date;
@@ -10509,7 +10511,14 @@ window.__sbBridge = {
       if (ok) lastPushAt = Date.now();
     }, 150);
   }
-  window.__sbCoop = { schedulePush, push: pushRoom, pull: pullRoom };
+  function disconnectOnSave(){
+    clearTimeout(pushTimer);
+    pushTimer = null;
+    coop = null;
+    try { localStorage.removeItem(COOP_KEY); } catch(_) {}
+    updateBar();
+  }
+  window.__sbCoop = { schedulePush, push: pushRoom, pull: pullRoom, disconnectOnSave };
   let lastLocalPhotoCount = 0;
   function countMedia(){
     const d = window.__sbBridge && window.__sbBridge.getDraft ? window.__sbBridge.getDraft() : null;
