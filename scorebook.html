@@ -3944,10 +3944,11 @@ function viewLiveInput() {
       <input type="checkbox" id="lv-share-wife" ${liveDraft.shareWife?"checked":""} style="width:20px;height:20px;accent-color:#db2777;margin:0;">
       <span>👨‍👩‍👧‍👦 아내(조선희)에게 공유</span>
     </label>`:""}
-    <div style="display:grid;grid-template-columns:1.35fr 1fr 0.85fr;gap:6px;margin-bottom:7px">
-      <button type="button" data-act="sb-coop-open" style="min-height:42px;border-radius:11px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:12.5px;font-weight:900;cursor:pointer;padding:4px 4px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap">🔗 방 만들기·입장</button>
-      <button type="button" data-act="live-save" style="min-height:42px;border-radius:11px;border:1.5px solid #86efac;background:#dcfce7;color:#166534;font-size:12.5px;font-weight:900;cursor:pointer;padding:4px 4px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap">${liveDraft.editingId ? "💾 수정저장" : "💾 저장"}</button>
-      <button type="button" data-act="live-cancel" style="min-height:42px;border-radius:11px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:12.5px;font-weight:900;cursor:pointer;padding:4px 4px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap">${liveDraft.editingId ? "↩️ 취소" : "🗑️ 삭제"}</button>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px">
+      <button type="button" data-act="sb-coop-open" style="min-height:58px;border-radius:12px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🔗</span><span>방 만들기<br>·입장</span></button>
+      <button type="button" data-act="live-share-card-img" style="min-height:58px;border-radius:12px;border:1.5px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">📸</span><span>스코어카드<br>저장</span></button>
+      <button type="button" data-act="live-save" style="min-height:58px;border-radius:12px;border:1.5px solid #4ade80;background:#dcfce7;color:#166534;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">💾</span><span>${liveDraft.editingId ? "라운드<br>수정저장" : "라운드<br>종료저장"}</span></button>
+      <button type="button" data-act="live-cancel" style="min-height:58px;border-radius:12px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🗑️</span><span>${liveDraft.editingId ? "수정<br>취소" : "이 라운드<br>삭제"}</span></button>
     </div>
 
     <div id="sb-coop-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 10px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd">
@@ -7747,6 +7748,10 @@ document.addEventListener("click", async e=>{
     await openShareCardModal(r);
     return;
   }
+  if(a==="live-share-card-img"){
+    await openShareCardModal(liveDraftAsRound());
+    return;
+  }
   if(a==="share"){ const k=t.dataset.kind; let txt="";
     if(k==="round"){ const r=allRounds().find(x=>x.id===t.dataset.id); if(r) txt=roundText(r); }
     if(k==="players") txt=playersText();
@@ -10141,7 +10146,7 @@ window.__sbBridge = {
       ta.remove(); return ok;
     } catch(_) { return false; }
   }
-  async function pullRoom(silent){
+  async function pullRoom(silent, switchToLive){
     if (!coop || !coop.code) return false;
     const room = await fetchRoom(coop.code);
     if (!room || !room.draft) return false;
@@ -10174,12 +10179,15 @@ window.__sbBridge = {
     if (room.draft.holeMemos && typeof room.draft.holeMemos === "object"){
       d.holeMemos = Object.assign({}, d.holeMemos || {}, room.draft.holeMemos);
     }
-    if (b.setTab) b.setTab("live");
+    const curTab = b.getTab ? b.getTab() : "live";
+    if (switchToLive && b.setTab) b.setTab("live");
     window.__sbCoopPulling = true;
     try {
       if (b.saveLiveDraft) b.saveLiveDraft();
-      if (b.render) b.render();
-      if (b.updateLiveScorecardPreview) try { b.updateLiveScorecardPreview(); } catch(_) {}
+      if (switchToLive || curTab === "live") {
+        if (b.render) b.render();
+        if (b.updateLiveScorecardPreview) try { b.updateLiveScorecardPreview(); } catch(_) {}
+      }
     } finally {
       window.__sbCoopPulling = false;
     }
@@ -10285,7 +10293,7 @@ window.__sbBridge = {
         }
         coop = { code, role, mainHash: room.mainHash, guestHash: room.guestHash };
         saveCoop();
-        await pullRoom(true);
+        await pullRoom(true, true);
         ov.style.display = "none";
         if (typeof toast === "function") toast(`✅ ${code} 입장 완료 (${role==="main"?"메인":role==="guest"?"동반자":"보기전용"})`);
       };
