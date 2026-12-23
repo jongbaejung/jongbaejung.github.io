@@ -47,6 +47,15 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-
 .hpill{flex-shrink:0;min-width:30px;height:30px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12px;font-weight:800;cursor:pointer}
 .hpill.cur{background:var(--blue);border-color:var(--blue);color:#fff}
 .hpill.done{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}
+.hpill.locked{border-color:#f59e0b;background:#fef3c7;color:#92400e}
+.sync-bar{margin-bottom:9px;padding:8px 10px;border-radius:11px;border:1.5px solid #cbd5e1;background:#f8fafc;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
+.sync-bar.on{background:#eff6ff;border-color:#60a5fa}
+.role-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:900}
+.role-main{background:#fef9c3;color:#854d0e;border:1px solid #facc15}
+.role-guest{background:#dcfce7;color:#166534;border:1px solid #4ade80}
+.role-view{background:#e2e8f0;color:#334155;border:1px solid #cbd5e1}
+.lock-tag{font-size:10px;margin-left:1px}
+.lock-banner{background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:900;text-align:center}
 
 /* SmartScore Blue/White Table */
 .sc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:2px 2px 8px;border-bottom:2px solid var(--blue);margin-bottom:8px;flex-wrap:wrap}
@@ -182,6 +191,15 @@ table.sc td.par-cell{cursor:pointer}
 
   <!-- Main Scorecard Card -->
   <section class="card" style="padding:11px 10px">
+    <!-- Co-op Live Sync Bar -->
+    <div class="sync-bar" id="sync-bar">
+      <div id="sync-status"><b>👥 동반자 함께 입력</b> · 혼자 기록 중</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap">
+        <button type="button" class="btn small primary" id="btn-coop-open" style="min-height:30px;padding:3px 9px;font-size:11.5px">🔗 함께 입력 설정</button>
+        <button type="button" class="btn small" id="btn-coop-refresh" style="display:none;min-height:30px;padding:3px 8px;font-size:11.5px">🔄</button>
+      </div>
+    </div>
+
     <div class="rank-row" id="rank-row"></div>
 
     <div class="sc-head">
@@ -270,7 +288,8 @@ table.sc td.par-cell{cursor:pointer}
       <button type="button" class="btn small" id="kp-cycle-par" style="min-height:38px;padding:0 12px;background:#dcfce7;color:#14532d;border-color:#4ade80;font-weight:900">PAR 5</button>
       <button type="button" class="btn small" id="kp-next" style="flex:1;min-height:38px">다음 홀 ▶</button>
     </div>
-    <div class="all-grid">
+    <div id="kp-lock-area"></div>
+    <div class="all-grid" id="kp-all-grid">
       <button type="button" class="all-btn all-birdie" data-all-diff="-1">🔴 전원 버디 (-1)</button>
       <button type="button" class="all-btn all-par" data-all-diff="0">⭕ 전원 파 (0)</button>
       <button type="button" class="all-btn all-bogey" data-all-diff="1">🟦 전원 보기 (+1)</button>
@@ -292,6 +311,47 @@ table.sc td.par-cell{cursor:pointer}
     <img id="share-img-preview" alt="스코어카드 미리보기" style="width:100%;border-radius:10px;border:1px solid #cbd5e1;display:block">
     <div style="font-size:12px;color:#64748b;margin:8px 0 10px;text-align:center">길게 눌러 저장하거나 아래 버튼으로 내려받으세요.</div>
     <a id="share-dl" class="btn primary" style="width:100%" download="newgen365-scorecard.png">💾 이미지 저장</a>
+  </div>
+</div>
+
+<!-- Co-op Live Room Modal (Create / Join / Invite) -->
+<div class="ov" id="coop-ov" style="z-index:950">
+  <div class="sheet" style="max-width:420px">
+    <div class="sheet-hd">
+      <b style="font-size:15.5px">👥 동반자 함께 입력 (연결번호 · 홀 마감)</b>
+      <button type="button" class="btn small" id="coop-close">닫기</button>
+    </div>
+    <div id="coop-active-box" style="display:none;background:#eff6ff;border:1.5px solid #93c5fd;border-radius:11px;padding:10px;margin-bottom:10px;font-size:12.5px">
+      <div style="font-weight:900;color:#074f7e;margin-bottom:4px" id="coop-active-title">방 연결됨</div>
+      <div style="color:#1e3a8a;margin-bottom:8px" id="coop-active-desc"></div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">
+        <button type="button" class="btn small primary" style="flex:1" id="coop-copy-invite">📋 초대 링크 복사</button>
+        <button type="button" class="btn small danger" id="coop-leave">방 나가기</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:5px;margin-bottom:10px">
+      <button type="button" class="btn small primary" style="flex:1" id="coop-tab-create">👑 방 만들기 (메인)</button>
+      <button type="button" class="btn small" style="flex:1" id="coop-tab-join">🔐 연결번호로 입장</button>
+    </div>
+
+    <div id="coop-pane-create">
+      <div style="font-size:12px;color:#475569;margin-bottom:8px;line-height:1.4">
+        방장이 <b>메인 비번</b>으로 홀 마감(잠금)을 관리하고,<br>동반자에게는 <b>연결번호 + 동반자 입력 비번</b>만 알려 주세요.
+      </div>
+      <div style="margin-bottom:7px"><label class="lbl">연결번호 / 방 코드 (자동 생성 · 수정 가능)</label><input id="coop-c-code" class="inp" maxlength="10" style="text-transform:uppercase;font-weight:900;letter-spacing:.06em"></div>
+      <div class="grid2" style="margin-bottom:10px">
+        <div><label class="lbl">👑 메인(방장) 비번</label><input id="coop-c-main" type="text" class="inp" placeholder="예: 9999"></div>
+        <div><label class="lbl">👥 동반자 입력 비번</label><input id="coop-c-guest" type="text" class="inp" placeholder="예: 1234"></div>
+      </div>
+      <button type="button" class="btn primary" style="width:100%" id="coop-btn-create">✓ 함께 입력 방 만들고 공유 시작</button>
+    </div>
+
+    <div id="coop-pane-join" style="display:none">
+      <div style="margin-bottom:7px"><label class="lbl">연결번호 (방 코드)</label><input id="coop-j-code" class="inp" placeholder="예: NG1234" maxlength="10" style="text-transform:uppercase;font-weight:900;letter-spacing:.06em"></div>
+      <div style="margin-bottom:10px"><label class="lbl">비밀번호 (메인 비번 또는 동반자 입력 비번)</label><input id="coop-j-pw" type="password" class="inp" placeholder="비워 두면 보기 전용으로 입장"></div>
+      <button type="button" class="btn green" style="width:100%" id="coop-btn-join">✓ 방 입장하기</button>
+    </div>
   </div>
 </div>
 
@@ -322,6 +382,9 @@ table.sc td.par-cell{cursor:pointer}
 (() => {
   const STORE_KEY = "newgen365_live_score_v3";
   const ARCHIVE_KEY = "newgen365_saved_rounds_v1";
+  const COOP_KEY = "newgen365_coop_session_v1";
+  const SUPABASE_URL = "https://vozgiidslylrrhopemvv.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY";
   const DEFAULT_PARS = [5,4,4,3,4,5,4,3,4, 4,4,3,5,3,4,4,5,4];
   function todayStr(){
     const d = new Date();
@@ -329,6 +392,16 @@ table.sc td.par-cell{cursor:pointer}
   }
   function makeRoundId(){
     return "ng-" + Date.now() + "-" + Math.random().toString(36).slice(2,6);
+  }
+  function makeRoomCode(){
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let s = "NG";
+    for (let i=0;i<4;i++) s += chars[Math.floor(Math.random()*chars.length)];
+    return s;
+  }
+  async function sha256(str){
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ng365:" + String(str||"")));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,"0")).join("");
   }
   function defaultState(){
     return {
@@ -338,6 +411,7 @@ table.sc td.par-cell{cursor:pointer}
       tee: "08:00",
       courses: ["OUT", "IN"],
       pars: DEFAULT_PARS.slice(),
+      lockedHoles: Array(18).fill(false),
       mode: "sym",
       curHole: 0,
       players: [
@@ -355,6 +429,7 @@ table.sc td.par-cell{cursor:pointer}
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.players) && parsed.players.length){
           if (!parsed.roundId) parsed.roundId = makeRoundId();
+          if (!Array.isArray(parsed.lockedHoles)) parsed.lockedHoles = Array(18).fill(false);
           return parsed;
         }
       }
@@ -368,6 +443,16 @@ table.sc td.par-cell{cursor:pointer}
     } catch(_) {}
     return [];
   })();
+  let coop = (() => {
+    try {
+      const raw = localStorage.getItem(COOP_KEY);
+      if (raw){ const obj = JSON.parse(raw); if (obj && obj.code) return obj; }
+    } catch(_) {}
+    return null;
+  })();
+  let syncTimer = null;
+  let pushBusy = false;
+  let pushQueued = false;
 
   let undoStack = [];
   let popOpen = false;
@@ -376,7 +461,118 @@ table.sc td.par-cell{cursor:pointer}
   let editingPlayerIdx = null;
 
   const $ = id => document.getElementById(id);
-  function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {} }
+  function save(){
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {}
+    if (coop && coop.code && (coop.role === "main" || coop.role === "guest")){
+      schedulePush();
+    }
+  }
+  function saveCoop(){
+    try {
+      if (coop) localStorage.setItem(COOP_KEY, JSON.stringify(coop));
+      else localStorage.removeItem(COOP_KEY);
+    } catch(_) {}
+  }
+  function isHoleLocked(h){
+    return !!(Array.isArray(state.lockedHoles) && state.lockedHoles[h]);
+  }
+  function canEditHole(h){
+    if (!coop || !coop.code) return true;
+    if (coop.role === "main") return true;
+    if (coop.role === "guest") return !isHoleLocked(h);
+    return false;
+  }
+  async function fetchRoom(code){
+    try {
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/newgen_live/${encodeURIComponent(code)}.json?t=${Date.now()}`, { cache: "no-store" });
+      if (res && res.ok) return await res.json();
+    } catch(_) {}
+    return null;
+  }
+  async function pushRoomNow(){
+    if (!coop || !coop.code || !navigator.onLine) return false;
+    if (pushBusy){ pushQueued = true; return false; }
+    pushBusy = true;
+    try {
+      const payload = {
+        code: coop.code,
+        mainHash: coop.mainHash,
+        guestHash: coop.guestHash,
+        updatedAt: Date.now(),
+        state: {
+          roundId: state.roundId,
+          club: state.club,
+          date: state.date,
+          tee: state.tee,
+          courses: state.courses,
+          pars: state.pars,
+          lockedHoles: state.lockedHoles || Array(18).fill(false),
+          players: state.players
+        }
+      };
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/newgen_live/${encodeURIComponent(coop.code)}.json`, {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+        body: JSON.stringify(payload)
+      });
+      return !!(res && res.ok);
+    } catch(_) { return false; }
+    finally {
+      pushBusy = false;
+      if (pushQueued){ pushQueued = false; setTimeout(pushRoomNow, 300); }
+    }
+  }
+  let pushDebounce = null;
+  function schedulePush(){
+    clearTimeout(pushDebounce);
+    pushDebounce = setTimeout(pushRoomNow, 320);
+  }
+  async function pullRoom(silent){
+    if (!coop || !coop.code || !navigator.onLine) return;
+    const room = await fetchRoom(coop.code);
+    if (!room || !room.state){
+      if (!silent) toast("방 정보를 불러오지 못했어요");
+      return;
+    }
+    if (room.mainHash) coop.mainHash = room.mainHash;
+    if (room.guestHash) coop.guestHash = room.guestHash;
+    const keepMode = state.mode, keepHole = state.curHole;
+    state = {
+      ...state,
+      ...room.state,
+      lockedHoles: Array.isArray(room.state.lockedHoles) ? room.state.lockedHoles : Array(18).fill(false),
+      mode: keepMode,
+      curHole: keepHole
+    };
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {}
+    render();
+    if (!silent) toast("최신 점수로 새로고침했어요!");
+  }
+  function startSyncLoop(){
+    clearInterval(syncTimer);
+    if (coop && coop.code){
+      syncTimer = setInterval(() => { if (!pushBusy) pullRoom(true); }, 5000);
+    }
+  }
+  function renderSyncBar(){
+    const bar = $("sync-bar");
+    const st = $("sync-status");
+    const btnRef = $("btn-coop-refresh");
+    if (!coop || !coop.code){
+      bar.classList.remove("on");
+      st.innerHTML = `<b>👥 동반자 함께 입력</b> · 혼자 기록 중`;
+      $("btn-coop-open").textContent = "🔗 함께 입력 설정";
+      btnRef.style.display = "none";
+      return;
+    }
+    bar.classList.add("on");
+    const rCls = coop.role === "main" ? "role-main" : (coop.role === "guest" ? "role-guest" : "role-view");
+    const rTxt = coop.role === "main" ? "👑 메인" : (coop.role === "guest" ? "👥 동반자" : "👀 보기");
+    const lockCnt = (state.lockedHoles || []).filter(Boolean).length;
+    st.innerHTML = `<span class="role-badge ${rCls}">${rTxt}</span> <b>${esc(coop.code)}</b>${lockCnt ? ` · 🔒 ${lockCnt}홀 마감` : ""}`;
+    $("btn-coop-open").textContent = "⚙️ 방 관리";
+    btnRef.style.display = "inline-flex";
+  }
   function saveArchive(){ try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); } catch(_) {} }
   function pushUndo(){
     undoStack.push(JSON.stringify(state));
@@ -448,10 +644,12 @@ table.sc td.par-cell{cursor:pointer}
 
   function renderHoleNav(){
     const ch = Number(state.curHole || 0);
-    $("nav-label").textContent = `${ch+1}번 홀 (PAR ${state.pars[ch]})`;
+    const lck = isHoleLocked(ch);
+    $("nav-label").textContent = `${ch+1}번 홀 (PAR ${state.pars[ch]})${lck?" 🔒":""}`;
     $("hole-pills").innerHTML = Array.from({length:18}, (_, i) => {
       const done = state.players.some(p => p.scores[i] !== null && p.scores[i] !== undefined && Number(p.scores[i]) > 0);
-      return `<button type="button" class="hpill ${i===ch?"cur":(done?"done":"")}" data-jump-h="${i}">${i+1}</button>`;
+      const lk = isHoleLocked(i);
+      return `<button type="button" class="hpill ${i===ch?"cur":(lk?"locked":(done?"done":""))}" data-jump-h="${i}">${lk?"🔒":""}${i+1}</button>`;
     }).join("");
   }
 
@@ -459,7 +657,10 @@ table.sc td.par-cell{cursor:pointer}
     const parSum = state.pars.slice(startIdx, startIdx+9).reduce((a,b)=>a+Number(b||4),0);
     let html = `<table class="sc"><thead><tr>`;
     html += `<th class="name-col">${esc(courseLabel)}</th>`;
-    for (let i=0;i<9;i++) html += `<th>${startIdx+i+1}</th>`;
+    for (let i=0;i<9;i++){
+      const hi = startIdx+i;
+      html += `<th>${hi+1}${isHoleLocked(hi)?'<span class="lock-tag">🔒</span>':''}</th>`;
+    }
     html += `<th class="t-col">T</th><th class="s-col">타수</th>`;
     html += `</tr></thead><tbody>`;
 
@@ -516,10 +717,35 @@ table.sc td.par-cell{cursor:pointer}
     if (!popOpen) return;
     const h = Number(state.curHole || 0);
     const par = Number(state.pars[h] || 4);
-    $("kp-title").textContent = `⛳ ${h+1}번 홀 점수 입력 · PAR ${par}`;
+    const locked = isHoleLocked(h);
+    const editable = canEditHole(h);
+    const isMain = coop && coop.code && coop.role === "main";
+    $("kp-title").textContent = `⛳ ${h+1}번 홀 점수 입력 · PAR ${par}${locked?" 🔒":""}`;
     $("kp-cycle-par").textContent = `PAR ${par}`;
+    $("kp-cycle-par").disabled = !editable;
     $("kp-prev").disabled = h <= 0;
     $("kp-next").disabled = h >= 17;
+
+    let lockHtml = "";
+    if (isMain){
+      lockHtml = locked
+        ? `<button type="button" class="btn small" id="kp-toggle-lock" style="width:100%;background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;font-weight:900">🔒 이 홀 마감됨 · 탭해서 마감 해제 (동반자 수정 불가)</button>`
+        : `<button type="button" class="btn small" id="kp-toggle-lock" style="width:100%;background:#fff7ed;border:1.5px solid #fb923c;color:#9a3412;font-weight:900">🔓 이 홀 마감하기 (마감 후 동반자 수정 불가)</button>`;
+    } else if (locked){
+      lockHtml = `<div class="lock-banner">🔒 메인이 마감한 홀입니다 — 수정할 수 없어요</div>`;
+    } else if (coop && coop.role === "view"){
+      lockHtml = `<div class="lock-banner">👀 보기 전용 모드입니다 — 입력하려면 비번으로 입장해 주세요</div>`;
+    }
+    $("kp-lock-area").innerHTML = lockHtml;
+    const tgl = $("kp-toggle-lock");
+    if (tgl) tgl.onclick = () => {
+      if (!Array.isArray(state.lockedHoles)) state.lockedHoles = Array(18).fill(false);
+      state.lockedHoles[h] = !state.lockedHoles[h];
+      save(); render();
+      toast(state.lockedHoles[h] ? `🔒 ${h+1}번 홀을 마감했어요` : `🔓 ${h+1}번 홀 마감을 해제했어요`);
+    };
+
+    $("kp-all-grid").style.display = editable ? "grid" : "none";
 
     const quickDiffs = [-1, 0, 1, 2, 3, 4];
     $("kp-players").innerHTML = state.players.map((p, pi) => {
@@ -527,33 +753,34 @@ table.sc td.par-cell{cursor:pointer}
       const has = g !== null && g !== undefined && Number(g) > 0;
       const diff = has ? Number(g) - par : null;
       const scoreTxt = has ? `${g}타 (${fmtDiff(diff)})` : "미입력";
-      return `<div class="pcard">
+      return `<div class="pcard" style="${editable?"":"opacity:.78"}">
         <div class="pcard-top">
           <div>
-            <button type="button" class="p-edit-btn" data-edit-p="${pi}" title="탭해서 이름 수정">
+            <button type="button" class="p-edit-btn" data-edit-p="${pi}" title="탭해서 이름 수정" ${editable?"":"disabled"}>
               <span class="pcard-name">${esc(p.name)}</span>
-              <span class="p-edit-ic" style="font-size:12px">✏️</span>
+              ${editable?'<span class="p-edit-ic" style="font-size:12px">✏️</span>':''}
             </button>
             <span class="pcard-score" style="margin-left:6px">${scoreTxt}</span>
           </div>
-          <div class="pcard-step">
+          ${editable?`<div class="pcard-step">
             <button type="button" class="sbtn" data-step="${pi}" data-d="-1">−</button>
             <button type="button" class="sbtn" data-step="${pi}" data-d="1">+</button>
-          </div>
+          </div>`:""}
         </div>
-        <div class="qrow">
+        ${editable?`<div class="qrow">
           ${quickDiffs.map(d => {
             const label = d === 0 ? "파" : (d > 0 ? `+${d}` : `${d}`);
             const cls = d < 0 ? "qb-birdie" : (d === 0 ? "qb-par" : "");
             const on = has && diff === d ? "on" : "";
             return `<button type="button" class="qbtn ${cls} ${on}" data-set-p="${pi}" data-set-diff="${d}">${label}</button>`;
           }).join("")}
-        </div>
+        </div>`:""}
       </div>`;
     }).join("");
   }
 
   function render(){
+    renderSyncBar();
     $("disp-club").textContent = state.club || "골프장 미입력";
     $("disp-meta").textContent = `DATE ${(state.date||"").replace(/-/g,"/")} · TEE OFF ${state.tee||"-"}`;
     $("setup-summary").textContent = `${state.players.length}명 · ${state.club || "설정 열기"}`;
@@ -710,8 +937,9 @@ table.sc td.par-cell{cursor:pointer}
     }
     const allB = e.target.closest("[data-all-diff]");
     if (allB){
-      pushUndo();
       const h = Number(state.curHole || 0);
+      if (!canEditHole(h)){ toast("🔒 마감된 홀은 수정할 수 없어요"); return; }
+      pushUndo();
       const par = Number(state.pars[h] || 4);
       const raw = allB.dataset.allDiff;
       if (raw === "CLR"){
@@ -729,8 +957,9 @@ table.sc td.par-cell{cursor:pointer}
     }
     const qb = e.target.closest("[data-set-p]");
     if (qb){
-      pushUndo();
       const h = Number(state.curHole || 0);
+      if (!canEditHole(h)){ toast("🔒 마감된 홀은 수정할 수 없어요"); return; }
+      pushUndo();
       const par = Number(state.pars[h] || 4);
       state.players[Number(qb.dataset.setP)].scores[h] = Math.max(1, par + Number(qb.dataset.setDiff));
       save(); render();
@@ -738,8 +967,9 @@ table.sc td.par-cell{cursor:pointer}
     }
     const sb = e.target.closest("[data-step]");
     if (sb){
-      pushUndo();
       const h = Number(state.curHole || 0);
+      if (!canEditHole(h)){ toast("🔒 마감된 홀은 수정할 수 없어요"); return; }
+      pushUndo();
       const par = Number(state.pars[h] || 4);
       const pi = Number(sb.dataset.step);
       const cur = state.players[pi].scores[h];
@@ -1046,6 +1276,101 @@ table.sc td.par-cell{cursor:pointer}
   $("share-close").onclick = () => $("share-ov").classList.remove("open");
   $("share-ov").onclick = (e) => { if (e.target === $("share-ov")) $("share-ov").classList.remove("open"); };
 
+  // Co-op modal wiring
+  function openCoopModal(mode){
+    const activeBox = $("coop-active-box");
+    if (coop && coop.code){
+      activeBox.style.display = "block";
+      $("coop-active-title").textContent = `연결번호: ${coop.code} (${coop.role==="main"?"👑 메인":(coop.role==="guest"?"👥 동반자":"👀 보기 전용")})`;
+      $("coop-active-desc").textContent = coop.role === "main"
+        ? "초대 링크를 단톡방에 공유하고 동반자에게 연결번호 + 입력 비번만 알려 주세요. 마감한 홀은 동반자가 수정할 수 없습니다."
+        : (coop.role === "guest" ? "마감되지 않은 홀을 함께 입력할 수 있어요. 5초마다 자동 동기화됩니다." : "현재 보기 전용입니다. 수정하려면 비번으로 다시 입장하세요.");
+    } else {
+      activeBox.style.display = "none";
+    }
+    if (!$("coop-c-code").value) $("coop-c-code").value = makeRoomCode();
+    const showJoin = mode === "join";
+    $("coop-pane-create").style.display = showJoin ? "none" : "block";
+    $("coop-pane-join").style.display = showJoin ? "block" : "none";
+    $("coop-tab-create").classList.toggle("primary", !showJoin);
+    $("coop-tab-join").classList.toggle("primary", showJoin);
+    $("coop-ov").classList.add("open");
+  }
+  $("btn-coop-open").onclick = () => openCoopModal(coop && coop.code ? "join" : "create");
+  $("btn-coop-refresh").onclick = () => pullRoom(false);
+  $("coop-close").onclick = () => $("coop-ov").classList.remove("open");
+  $("coop-ov").onclick = (e) => { if (e.target === $("coop-ov")) $("coop-ov").classList.remove("open"); };
+  $("coop-tab-create").onclick = () => openCoopModal("create");
+  $("coop-tab-join").onclick = () => openCoopModal("join");
+  $("coop-leave").onclick = () => {
+    if (!confirm("함께 입력 방에서 나갈까요? (내 폰에 있는 점수는 유지됩니다)")) return;
+    coop = null; saveCoop(); clearInterval(syncTimer);
+    $("coop-ov").classList.remove("open");
+    render(); toast("혼자 기록 모드로 돌아왔어요");
+  };
+  $("coop-copy-invite").onclick = async () => {
+    if (!coop || !coop.code) return;
+    const base = location.href.split("?")[0];
+    const link = `${base}?room=${encodeURIComponent(coop.code)}`;
+    const pwNote = coop.guestPwHint ? `\n동반자 입력 비번: ${coop.guestPwHint}` : "";
+    const txt = `⛳ ${state.club || "오늘 라운딩"} 함께 입력 링크\n연결번호: ${coop.code}${pwNote}\n${link}\n\n뉴젠365 · 회계/ERP/그룹웨어/인사관리 1661-4632`;
+    try { await navigator.clipboard.writeText(txt); toast("초대 링크를 복사했어요!"); }
+    catch(_) { prompt("복사해서 단톡방에 공유해 주세요:", txt); }
+  };
+  $("coop-btn-create").onclick = async () => {
+    const code = $("coop-c-code").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || makeRoomCode();
+    const mainPw = $("coop-c-main").value.trim();
+    const guestPw = $("coop-c-guest").value.trim();
+    if (!mainPw){ toast("메인(방장) 비밀번호를 입력해 주세요"); return; }
+    if (!guestPw){ toast("동반자 입력 비밀번호를 입력해 주세요"); return; }
+    if (mainPw === guestPw){ toast("메인 비번과 동반자 비번은 다르게 설정해 주세요"); return; }
+    const [mainHash, guestHash] = await Promise.all([sha256(mainPw), sha256(guestPw)]);
+    coop = { code, role: "main", mainHash, guestHash, guestPwHint: guestPw };
+    saveCoop();
+    if (!Array.isArray(state.lockedHoles)) state.lockedHoles = Array(18).fill(false);
+    const ok = await pushRoomNow();
+    if (!ok){ toast("방 생성(업로드) 실패 · 네트워크를 확인해 주세요"); return; }
+    startSyncLoop();
+    render();
+    $("coop-ov").classList.remove("open");
+    toast(`연결번호 ${code} 생성 완료! 초대 링크를 복사해 보세요`);
+    openCoopModal("create");
+  };
+  $("coop-btn-join").onclick = async () => {
+    const code = $("coop-j-code").value.trim().toUpperCase();
+    const pw = $("coop-j-pw").value.trim();
+    if (!code){ toast("연결번호를 입력해 주세요"); return; }
+    const room = await fetchRoom(code);
+    if (!room || !room.state){ toast("방을 찾지 못했어요. 연결번호를 확인해 주세요"); return; }
+    let role = "view";
+    if (pw){
+      const h = await sha256(pw);
+      if (h === room.mainHash) role = "main";
+      else if (h === room.guestHash) role = "guest";
+      else { toast("비밀번호가 맞지 않아요"); return; }
+    }
+    coop = { code, role, mainHash: room.mainHash, guestHash: room.guestHash, guestPwHint: role==="guest"?pw:"" };
+    saveCoop();
+    await pullRoom(true);
+    startSyncLoop();
+    $("coop-ov").classList.remove("open");
+    toast(role==="main"?"👑 메인 권한으로 입장!":(role==="guest"?"👥 동반자 입력 권한으로 입장!":"👀 보기 전용으로 입장!"));
+  };
+
+  const urlRoom = (new URLSearchParams(location.search).get("room") || "").trim().toUpperCase();
+  if (urlRoom){
+    if (!coop || coop.code !== urlRoom){
+      $("coop-j-code").value = urlRoom;
+      setTimeout(() => openCoopModal("join"), 200);
+    } else {
+      pullRoom(true);
+      startSyncLoop();
+    }
+  } else if (coop && coop.code){
+    pullRoom(true);
+    startSyncLoop();
+  }
+
   render();
 })();
 </script>
@@ -1102,11 +1427,13 @@ table.sc td.par-cell{cursor:pointer}
   }
   window.addEventListener("popstate", (ev) => {
     if (leaving) return;
+    const co = document.getElementById("coop-ov");
     const pe = document.getElementById("pe-ov");
     const kp = document.getElementById("kp-ov");
     const sh = document.getElementById("share-ov");
-    if ((pe && pe.classList.contains("open")) || (kp && kp.classList.contains("open")) || (sh && sh.classList.contains("open"))) {
-      if (pe && pe.classList.contains("open")) { pe.classList.remove("open"); }
+    if ((co && co.classList.contains("open")) || (pe && pe.classList.contains("open")) || (kp && kp.classList.contains("open")) || (sh && sh.classList.contains("open"))) {
+      if (co && co.classList.contains("open")) { co.classList.remove("open"); }
+      else if (pe && pe.classList.contains("open")) { pe.classList.remove("open"); }
       else {
         if (kp) kp.classList.remove("open");
         if (sh) sh.classList.remove("open");
