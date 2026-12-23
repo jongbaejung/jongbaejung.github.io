@@ -10040,6 +10040,15 @@ async function openBurstCamera(mode, mediaType = "photo") {
   }
 }
 
+window.__sbBridge = {
+  getDraft: () => liveDraft,
+  getTab: () => tab,
+  setTab: (t) => { tab = t; },
+  saveLiveDraft,
+  render,
+  toast,
+  updateLiveScorecardPreview
+};
 })();
 </script>
 <script>
@@ -10072,7 +10081,8 @@ async function openBurstCamera(mode, mediaType = "photo") {
   async function pushRoom(){
     if (!coop || !coop.code) return false;
     try {
-      const d = (typeof liveDraft !== "undefined" && liveDraft) ? liveDraft : {};
+      const b = window.__sbBridge;
+      const d = (b && b.getDraft && b.getDraft()) || {};
       const payload = {
         code: coop.code,
         mainHash: coop.mainHash,
@@ -10111,39 +10121,45 @@ async function openBurstCamera(mode, mediaType = "photo") {
     } catch(_) { return false; }
   }
   async function pullRoom(silent){
-    if (!coop || !coop.code) return;
+    if (!coop || !coop.code) return false;
     const room = await fetchRoom(coop.code);
-    if (!room || !room.draft) return;
-    if (typeof liveDraft !== "undefined" && liveDraft){
-      liveDraft.active = true;
-      if (room.draft.course) liveDraft.course = room.draft.course;
-      if (room.draft.date) liveDraft.date = room.draft.date;
-      if (Array.isArray(room.draft.par) && room.draft.par.length === 18) liveDraft.par = room.draft.par.slice();
-      if (Array.isArray(room.draft.lockedHoles) && room.draft.lockedHoles.length === 18) liveDraft.lockedHoles = room.draft.lockedHoles.slice();
-      if (Array.isArray(room.draft.players) && room.draft.players.length) liveDraft.players = room.draft.players.slice();
-      if (room.draft.scores && typeof room.draft.scores === "object") liveDraft.scores = JSON.parse(JSON.stringify(room.draft.scores));
-      if (room.draft.holePhotos && typeof room.draft.holePhotos === "object"){
-        liveDraft.holePhotos = liveDraft.holePhotos || {};
-        Object.keys(room.draft.holePhotos).forEach(k => {
-          const merged = new Set([...(Array.isArray(liveDraft.holePhotos[k]) ? liveDraft.holePhotos[k] : []), ...(Array.isArray(room.draft.holePhotos[k]) ? room.draft.holePhotos[k] : [])]);
-          liveDraft.holePhotos[k] = Array.from(merged);
-        });
-      }
-      if (room.draft.holeVideos && typeof room.draft.holeVideos === "object"){
-        liveDraft.holeVideos = liveDraft.holeVideos || {};
-        Object.keys(room.draft.holeVideos).forEach(k => {
-          const merged = new Set([...(Array.isArray(liveDraft.holeVideos[k]) ? liveDraft.holeVideos[k] : []), ...(Array.isArray(room.draft.holeVideos[k]) ? room.draft.holeVideos[k] : [])]);
-          liveDraft.holeVideos[k] = Array.from(merged);
-        });
-      }
-      if (room.draft.holeMemos && typeof room.draft.holeMemos === "object"){
-        liveDraft.holeMemos = Object.assign({}, liveDraft.holeMemos || {}, room.draft.holeMemos);
-      }
-      if (typeof saveLiveDraft === "function") saveLiveDraft();
-      if (typeof render === "function") render();
-      updateBar();
-      if (!silent && typeof toast === "function") toast("🔄 최신 스코어를 불러왔어요");
+    if (!room || !room.draft) return false;
+    const b = window.__sbBridge;
+    const d = b && b.getDraft ? b.getDraft() : null;
+    if (!d) return false;
+    d.active = true;
+    if (room.draft.course) d.course = room.draft.course;
+    if (room.draft.date) d.date = room.draft.date;
+    if (typeof room.draft.teeTime === "string") d.teeTime = room.draft.teeTime;
+    if (room.draft.holeCount) d.holeCount = room.draft.holeCount;
+    if (Array.isArray(room.draft.par) && room.draft.par.length === 18) d.par = room.draft.par.slice();
+    if (Array.isArray(room.draft.lockedHoles) && room.draft.lockedHoles.length === 18) d.lockedHoles = room.draft.lockedHoles.slice();
+    if (Array.isArray(room.draft.players) && room.draft.players.length) d.players = room.draft.players.slice();
+    if (room.draft.scores && typeof room.draft.scores === "object") d.scores = JSON.parse(JSON.stringify(room.draft.scores));
+    if (room.draft.holePhotos && typeof room.draft.holePhotos === "object"){
+      d.holePhotos = d.holePhotos || {};
+      Object.keys(room.draft.holePhotos).forEach(k => {
+        const merged = new Set([...(Array.isArray(d.holePhotos[k]) ? d.holePhotos[k] : []), ...(Array.isArray(room.draft.holePhotos[k]) ? room.draft.holePhotos[k] : [])]);
+        d.holePhotos[k] = Array.from(merged);
+      });
     }
+    if (room.draft.holeVideos && typeof room.draft.holeVideos === "object"){
+      d.holeVideos = d.holeVideos || {};
+      Object.keys(room.draft.holeVideos).forEach(k => {
+        const merged = new Set([...(Array.isArray(d.holeVideos[k]) ? d.holeVideos[k] : []), ...(Array.isArray(room.draft.holeVideos[k]) ? room.draft.holeVideos[k] : [])]);
+        d.holeVideos[k] = Array.from(merged);
+      });
+    }
+    if (room.draft.holeMemos && typeof room.draft.holeMemos === "object"){
+      d.holeMemos = Object.assign({}, d.holeMemos || {}, room.draft.holeMemos);
+    }
+    if (b.setTab) b.setTab("live");
+    if (b.saveLiveDraft) b.saveLiveDraft();
+    if (b.render) b.render();
+    if (b.updateLiveScorecardPreview) try { b.updateLiveScorecardPreview(); } catch(_) {}
+    updateBar();
+    if (!silent && b.toast) b.toast("🔄 최신 스코어를 불러왔어요");
+    return true;
   }
   function inviteUrl(){
     return `${location.origin}${location.pathname}?sbroom=${encodeURIComponent(coop ? coop.code : "")}`;
@@ -10412,12 +10428,14 @@ async function openBurstCamera(mode, mediaType = "photo") {
     }
     if (window.__livePopOpen) {
       window.__livePopOpen = false;
-      if (typeof render === "function") render();
+      if (window.__sbBridge && window.__sbBridge.render) window.__sbBridge.render();
+      else if (typeof render === "function") render();
       return true;
     }
     if (window.__liveOcrMerge) {
       window.__liveOcrMerge = null;
-      if (typeof render === "function") render();
+      if (window.__sbBridge && window.__sbBridge.render) window.__sbBridge.render();
+      else if (typeof render === "function") render();
       return true;
     }
     const sbc = document.getElementById("sb-coop-ov");
