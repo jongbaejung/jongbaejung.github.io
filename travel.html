@@ -2583,10 +2583,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const cat = String(document.getElementById("exp-live-cat")?.value || "기타").trim();
       const item = String(document.getElementById("exp-live-item")?.value || "").trim();
       const amtRaw = String(document.getElementById("exp-live-amt")?.value || "").replace(/[^\d.-]/g, "");
-      const amount = Math.round(Number(amtRaw) || 0);
+      const amount = amtRaw === "" ? 0 : Math.round(Number(amtRaw) || 0);
       const method = String(document.getElementById("exp-live-method")?.value || "").trim();
       const memo = String(document.getElementById("exp-live-memo")?.value || "").trim();
-      if (!item || !amount) { toast("항목명과 금액을 입력해 주세요."); return; }
+      if (!item) { toast("항목명을 입력해 주세요."); return; }
       if (!Array.isArray(liveDraft.expenses)) liveDraft.expenses = [];
       const es = window.__expEditState;
       let msg = `경비 추가됨 (${fmtWon(amount)})`;
@@ -2626,10 +2626,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const cat = String(document.getElementById(`${prefix}-cat`)?.value || "기타").trim();
       const item = String(document.getElementById(`${prefix}-item`)?.value || "").trim();
       const amtRaw = String(document.getElementById(`${prefix}-amt`)?.value || "").replace(/[^\d.-]/g, "");
-      const amount = Math.round(Number(amtRaw) || 0);
+      const amount = amtRaw === "" ? 0 : Math.round(Number(amtRaw) || 0);
       const method = String(document.getElementById(`${prefix}-method`)?.value || "").trim();
       const memo = String(document.getElementById(`${prefix}-memo`)?.value || "").trim();
-      if (!item || !amount) { toast("항목명과 금액을 입력해 주세요."); return; }
+      if (!item) { toast("항목명을 입력해 주세요."); return; }
       if (!Array.isArray(found.expenses)) found.expenses = [];
       const es = window.__expEditState;
       let msg = `경비 추가됨 (${fmtWon(amount)})`;
