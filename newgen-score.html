@@ -171,7 +171,7 @@ table.sc td.par-cell{cursor:pointer}
   <!-- Collapsible Setup -->
   <section class="card" style="padding:10px 12px">
     <button type="button" class="fold-btn" id="setup-toggle">
-      <b style="font-size:14px;color:#074f7e" id="setup-label">▸ ⚙️ 라운드·동반자 설정</b>
+      <b style="font-size:14px;color:#074f7e" id="setup-label">▸ ⚙️ 라운드 설정</b>
       <span style="font-size:12px;color:var(--muted);font-weight:700" id="setup-summary">탭해서 열기</span>
     </button>
     <div id="setup-body" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0">
@@ -186,15 +186,6 @@ table.sc td.par-cell{cursor:pointer}
             <input id="f-c1" class="inp" placeholder="OUT" onfocus="this.select()">
             <input id="f-c2" class="inp" placeholder="IN" onfocus="this.select()">
           </div>
-        </div>
-      </div>
-      <div style="margin-bottom:8px">
-        <label class="lbl">플레이어 이름 (각 칸을 누르면 자동 전체선택 · 최대 4명)</label>
-        <div id="f-player-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <div style="display:flex;gap:3px"><input id="f-p0" class="inp f-pname" placeholder="플레이어 1" onfocus="this.select()"><button type="button" class="btn small" data-voice-target="f-p0" style="padding:0 7px;min-width:32px" title="음성 입력">🎤</button></div>
-          <div style="display:flex;gap:3px"><input id="f-p1" class="inp f-pname" placeholder="플레이어 2" onfocus="this.select()"><button type="button" class="btn small" data-voice-target="f-p1" style="padding:0 7px;min-width:32px" title="음성 입력">🎤</button></div>
-          <div style="display:flex;gap:3px"><input id="f-p2" class="inp f-pname" placeholder="플레이어 3 (선택)" onfocus="this.select()"><button type="button" class="btn small" data-voice-target="f-p2" style="padding:0 7px;min-width:32px" title="음성 입력">🎤</button></div>
-          <div style="display:flex;gap:3px"><input id="f-p3" class="inp f-pname" placeholder="플레이어 4 (선택)" onfocus="this.select()"><button type="button" class="btn small" data-voice-target="f-p3" style="padding:0 7px;min-width:32px" title="음성 입력">🎤</button></div>
         </div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:6px">
@@ -821,10 +812,6 @@ table.sc td.par-cell{cursor:pointer}
     $("f-tee").value = state.tee || "08:00";
     $("f-c1").value = state.courses[0] || "OUT";
     $("f-c2").value = state.courses[1] || "IN";
-    for (let i=0;i<4;i++){
-      const el = $("f-p"+i);
-      if (el) el.value = (state.players[i] && state.players[i].name) ? state.players[i].name : "";
-    }
   }
 
   function openPlayerEdit(pi){
@@ -991,7 +978,7 @@ table.sc td.par-cell{cursor:pointer}
   $("setup-toggle").onclick = () => {
     setupOpen = !setupOpen;
     $("setup-body").style.display = setupOpen ? "block" : "none";
-    $("setup-label").textContent = `${setupOpen?"▾":"▸"} ⚙️ 라운드·동반자 설정`;
+    $("setup-label").textContent = `${setupOpen?"▾":"▸"} ⚙️ 라운드 설정`;
     if (setupOpen) syncSetupInputs();
   };
   $("history-toggle").onclick = () => {
@@ -1004,17 +991,10 @@ table.sc td.par-cell{cursor:pointer}
     state.date = $("f-date").value || todayStr();
     state.tee = $("f-tee").value || "08:00";
     state.courses = [$("f-c1").value.trim() || "OUT", $("f-c2").value.trim() || "IN"];
-    const names = [0,1,2,3].map(i => ($("f-p"+i)?.value || "").trim()).filter(Boolean);
-    if (names.length){
-      state.players = names.map((nm, i) => ({
-        name: nm,
-        scores: (state.players[i] && Array.isArray(state.players[i].scores)) ? state.players[i].scores : Array(18).fill(null)
-      }));
-    }
     save();
     setupOpen = false;
     $("setup-body").style.display = "none";
-    $("setup-label").textContent = "▸ ⚙️ 라운드·동반자 설정";
+    $("setup-label").textContent = "▸ ⚙️ 라운드 설정";
     render(); toast("설정을 적용했어요");
   };
 
@@ -1039,7 +1019,7 @@ table.sc td.par-cell{cursor:pointer}
     save();
     setupOpen = true;
     $("setup-body").style.display = "block";
-    $("setup-label").textContent = "▾ ⚙️ 라운드·동반자 설정";
+    $("setup-label").textContent = "▾ ⚙️ 라운드 설정";
     syncSetupInputs();
     render();
     toast("새 라운드를 시작해요!");
