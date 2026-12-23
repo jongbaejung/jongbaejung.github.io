@@ -10070,25 +10070,26 @@ async function openBurstCamera(mode, mediaType = "photo") {
     return null;
   }
   async function pushRoom(){
-    if (!coop || !coop.code || typeof liveDraft === "undefined" || !liveDraft || !liveDraft.active) return false;
+    if (!coop || !coop.code) return false;
     try {
+      const d = (typeof liveDraft !== "undefined" && liveDraft) ? liveDraft : {};
       const payload = {
         code: coop.code,
         mainHash: coop.mainHash,
         guestHash: coop.guestHash,
         updatedAt: Date.now(),
         draft: {
-          course: liveDraft.course || "",
-          date: liveDraft.date || "",
-          teeTime: liveDraft.teeTime || "",
-          holeCount: liveDraft.holeCount || 18,
-          par: liveDraft.par || [],
-          lockedHoles: liveDraft.lockedHoles || Array(18).fill(false),
-          players: liveDraft.players || [],
-          scores: liveDraft.scores || {},
-          holePhotos: liveDraft.holePhotos || {},
-          holeVideos: liveDraft.holeVideos || {},
-          holeMemos: liveDraft.holeMemos || {}
+          course: d.course || "골프장 미입력",
+          date: d.date || new Date().toISOString().slice(0,10),
+          teeTime: d.teeTime || "",
+          holeCount: d.holeCount || 18,
+          par: Array.isArray(d.par) && d.par.length === 18 ? d.par : [4,4,3,5,4,4,3,5,4,4,3,5,4,4,3,4,5,4],
+          lockedHoles: Array.isArray(d.lockedHoles) && d.lockedHoles.length === 18 ? d.lockedHoles : Array(18).fill(false),
+          players: Array.isArray(d.players) && d.players.length ? d.players : ["플레이어1"],
+          scores: d.scores && typeof d.scores === "object" ? d.scores : {},
+          holePhotos: d.holePhotos && typeof d.holePhotos === "object" ? d.holePhotos : {},
+          holeVideos: d.holeVideos && typeof d.holeVideos === "object" ? d.holeVideos : {},
+          holeMemos: d.holeMemos && typeof d.holeMemos === "object" ? d.holeMemos : {}
         }
       };
       const r = await fetch(`${SB_URL}/storage/v1/object/round-media/sb_live/${encodeURIComponent(coop.code)}.json`, {
@@ -10097,6 +10098,16 @@ async function openBurstCamera(mode, mediaType = "photo") {
         body: JSON.stringify(payload)
       });
       return !!(r && r.ok);
+    } catch(_) { return false; }
+  }
+  async function copyFallback(text){
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; } } catch(_) {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.cssText = "position:fixed;top:-9999px;left:-9999px";
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove(); return ok;
     } catch(_) { return false; }
   }
   async function pullRoom(silent){
@@ -10200,12 +10211,22 @@ async function openBurstCamera(mode, mediaType = "photo") {
         const gp = ov.querySelector("#sbc-c-guest").value.trim();
         if (!mp || !gp){ alert("메인 비번과 동반자 비번을 모두 입력해 주세요."); return; }
         if (mp === gp){ alert("메인 비번과 동반자 비번은 다르게 설정해 주세요."); return; }
+        const btn = ov.querySelector("#sbc-do-create");
+        btn.disabled = true; btn.textContent = "⏳ 방 생성 중...";
         const [mh, gh] = await Promise.all([sha256(mp), sha256(gp)]);
         coop = { code, role: "main", mainHash: mh, guestHash: gh, guestPwHint: gp };
         saveCoop();
-        await pushRoom();
+        const ok = await pushRoom();
+        btn.disabled = false; btn.textContent = "✓ 스코어북 방 만들고 공유 시작";
+        if (!ok){
+          coop = null; saveCoop();
+          alert("방 서버 저장에 실패했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+          return;
+        }
         updateBar(); refreshActive();
-        if (typeof toast === "function") toast(`✅ 방 ${code} 생성 완료!`);
+        const act = ov.querySelector("#sbc-active");
+        if (act) act.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (typeof toast === "function") toast(`✅ 방 ${code} 생성 완료! 아래 [카톡/공유]로 초대하세요`);
       };
       ov.querySelector("#sbc-do-join").onclick = async () => {
         const code = (ov.querySelector("#sbc-j-code").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -10229,14 +10250,18 @@ async function openBurstCamera(mode, mediaType = "photo") {
       ov.querySelector("#sbc-share").onclick = async () => {
         const url = inviteUrl();
         const text = `⛳ 정종배 스코어북 함께 입력 초대\n연결번호: ${coop.code}${coop.guestPwHint ? `\n동반자 비번: ${coop.guestPwHint}` : ""}\n${url}`;
-        if (navigator.share){ try { await navigator.share({ title: "스코어북 함께 입력", text }); return; } catch(e){ if (e && e.name === "AbortError") return; } }
-        try { await navigator.clipboard.writeText(text); } catch(_) {}
-        if (typeof toast === "function") toast("📋 초대 문구 복사 완료!");
+        const copied = await copyFallback(text);
+        if (navigator.share){
+          try { await navigator.share({ title: "스코어북 함께 입력", text, url }); return; }
+          catch(e){ if (e && e.name === "AbortError") return; }
+        }
+        alert(copied ? `📋 초대 문구와 링크를 복사했어요!\n카톡 채팅방에 바로 붙여넣기 하세요.\n\n${text}` : text);
       };
       ov.querySelector("#sbc-copy").onclick = async () => {
         const url = inviteUrl();
-        try { await navigator.clipboard.writeText(url); } catch(_) {}
-        if (typeof toast === "function") toast("📋 링크 복사 완료!");
+        const copied = await copyFallback(url);
+        if (typeof toast === "function") toast(copied ? "📋 링크 복사 완료!" : "링크 복사에 실패했어요");
+        if (!copied) alert(url);
       };
       ov.querySelector("#sbc-leave").onclick = () => {
         coop = null; saveCoop(); updateBar(); refreshActive();
