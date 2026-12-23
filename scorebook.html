@@ -4028,19 +4028,94 @@ function viewLiveInput() {
         <span style="font-size:12px;color:${liveDraft.liveShareEnabled?"#dc2626":"var(--muted)"};font-weight:${liveDraft.liveShareEnabled?"700":"500"}">${liveDraft.liveShareEnabled?"🔴 동반자 실시간 공유 중":"입력할 때마다 바로 반영돼요"}</span>
       </div>
       ${(() => {
-        const blockH = 44 + 40 + players.length * 48;
-        const topY = 160;
-        const gapH = 16;
-        const totalH = topY + blockH * (hc === 9 ? 1 : 2) + (hc === 9 ? 0 : gapH) + 40;
-        const fTop = (topY / totalH * 100).toFixed(2);
-        const fH = (blockH / totalH * 100).toFixed(2);
-        const bTop = ((topY + blockH + gapH) / totalH * 100).toFixed(2);
-        const leftPct = (120 / 760 * 100).toFixed(2);
-        const rightPct = ((760 - (120 + 52 * 9)) / 760 * 100).toFixed(2);
-        const mkCell = i => {
-          const lk = !!(Array.isArray(liveDraft.lockedHoles) && liveDraft.lockedHoles[i]);
-          return `<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력${lk?" (마감됨)":""}" style="position:relative;box-sizing:border-box;background:${lk?"rgba(245,158,11,0.10)":"transparent"};border:0;padding:0;margin:0;cursor:pointer;width:100%;height:100%">${lk?'<span style="position:absolute;top:1px;right:2px;font-size:10px;line-height:1;filter:drop-shadow(0 0 1px #fff)">🔒</span>':""}</button>`;
+        const scMode = window.__sbScMode === "gross" ? "gross" : "over";
+        const parArr = (Array.isArray(liveDraft.par) && liveDraft.par.length >= 18) ? liveDraft.par : DEFAULT_PAR;
+        const scoresObj = liveDraft.scores && typeof liveDraft.scores === "object" ? liveDraft.scores : {};
+        const lockedArr = Array.isArray(liveDraft.lockedHoles) ? liveDraft.lockedHoles : [];
+        const heartPath = "M17 29C8 22 2 17 2 10.5 2 6 5.5 3 9.5 3c3.2 0 5.6 2 7.5 4.6C18.9 5 21.3 3 24.5 3 28.5 3 32 6 32 10.5 32 17 26 22 17 29Z";
+        const heartMark = (diff, label) => {
+          const inner = diff <= -2 ? `<path d="${heartPath}" transform="translate(17 16) scale(.76) translate(-17 -16)"/>` : "";
+          return `<span class="sbhx ${diff<=-2?"eagle":"bird"}"><svg viewBox="0 0 34 32" aria-hidden="true"><path d="${heartPath}"/>${inner}</svg><span>${label}</span></span>`;
         };
+        const cellMark = (ov, par) => {
+          if (ov === "" || ov === null || ov === undefined || isNaN(Number(ov))) return "";
+          const d = Number(ov);
+          const g = Number(par || 4) + d;
+          if (scMode === "gross") {
+            if (d < 0) return heartMark(d, String(g));
+            const cls = d === 1 ? "sbmk-bogey" : (d >= 2 ? "sbmk-dbl" : "sbmk-par");
+            return `<span class="sbmk ${cls}">${g}</span>`;
+          }
+          if (d === 0) return `<span class="sbmk sbmk-par">O</span>`;
+          if (d < 0) return heartMark(d, String(d));
+          if (d === 1) return `<span class="sbmk sbmk-bogey">1</span>`;
+          return `<span class="sbmk sbmk-dbl">${d}</span>`;
+        };
+        const fmtD = d => d === 0 ? "E" : (d > 0 ? `+${d}` : String(d));
+        const ranked = players.map((nm, idx) => {
+          const arr = Array.isArray(scoresObj[nm]) ? scoresObj[nm] : [];
+          let sumG = 0, sumD = 0, cnt = 0;
+          for (let i = 0; i < hc; i++) {
+            const v = arr[i];
+            if (v !== "" && v !== null && v !== undefined && !isNaN(Number(v))) {
+              const d = Number(v);
+              sumD += d; sumG += (Number(parArr[i] || 4) + d); cnt++;
+            }
+          }
+          return { nm, sumG, sumD, cnt, idx };
+        }).sort((a, b) => {
+          if (a.cnt && !b.cnt) return -1;
+          if (!a.cnt && b.cnt) return 1;
+          if (a.sumD !== b.sumD) return a.sumD - b.sumD;
+          return a.idx - b.idx;
+        });
+        const clsArr = ["r1","r2","r3","r4"];
+        const rankHtml = ranked.map((r, ri) => {
+          const badge = ri === 0 ? "🏆 " : `${ri+1}위 `;
+          const val = r.cnt ? `${r.sumG}(${fmtD(r.sumD)})` : "-";
+          return `<div class="sb-rank-pill ${clsArr[ri%4]}" data-sb-edit-p="${r.idx}" title="탭해서 이름 수정">${badge}${esc(r.nm)} ${val}</div>`;
+        }).join("");
+        const cParts = String(liveDraft.courseNames || "").split(/[·\/,\|]+/).map(s => s.trim()).filter(Boolean);
+        const mkHalf = (startIdx, label) => {
+          const parSum = parArr.slice(startIdx, startIdx + 9).reduce((a, b) => a + Number(b || 4), 0);
+          const totPar = parArr.slice(0, hc).reduce((a, b) => a + Number(b || 4), 0);
+          let h = `<div class="sb-tbl-wrap"><table class="sb-sc"><thead><tr><th class="name-col">${esc(label)}</th>`;
+          for (let i = 0; i < 9; i++) {
+            const hi = startIdx + i;
+            h += `<th>${hi+1}${lockedArr[hi]?'<span class="sb-lock-tag">🔒</span>':''}</th>`;
+          }
+          h += `<th class="t-col">T</th><th class="s-col">타수</th></tr></thead><tbody>`;
+          h += `<tr class="par-row"><td class="name-col">PAR</td>`;
+          for (let i = 0; i < 9; i++) {
+            const hi = startIdx + i;
+            h += `<td class="par-cell" data-act="live-cycle-par" data-h="${hi}">${Number(parArr[hi]||4)}</td>`;
+          }
+          h += `<td class="par-tot">${parSum}</td><td class="par-tot">${startIdx===0 && hc>9 ? parSum : totPar}</td></tr>`;
+          players.forEach((nm, pi) => {
+            const arr = Array.isArray(scoresObj[nm]) ? scoresObj[nm] : [];
+            let hd = 0, hg = 0, hcnt = 0;
+            for (let i = 0; i < 9; i++) {
+              const hi = startIdx + i;
+              const v = arr[hi];
+              if (v !== "" && v !== null && v !== undefined && !isNaN(Number(v))) {
+                const d = Number(v);
+                hd += d; hg += (Number(parArr[hi] || 4) + d); hcnt++;
+              }
+            }
+            h += `<tr><td class="name-col" data-sb-edit-p="${pi}" title="탭해서 이름 수정">${esc(nm)}</td>`;
+            for (let i = 0; i < 9; i++) {
+              const hi = startIdx + i;
+              const lk = !!lockedArr[hi];
+              h += `<td class="cell${lk?' sb-lk-cell':''}" data-act="live-hole-pop" data-h="${hi}">${cellMark(arr[hi], parArr[hi])}</td>`;
+            }
+            h += `<td class="t-col">${hcnt ? fmtD(hd) : ""}</td><td class="s-col">${hcnt ? hg : ""}</td></tr>`;
+          });
+          h += `</tbody></table></div>`;
+          return h;
+        };
+        const dispDate = String(liveDraft.date || "").replace(/-/g, "/") || "-";
+        const dispTee = String(liveDraft.teeTime || "").trim() || "-";
+        const dispCourse = String(liveDraft.course || "골프장 미입력").trim();
         return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">
           <label for="lv-sc-ocr-cam" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;border:1.5px solid #4ade80;background:#dcfce7;color:#166534;font-size:12.5px;font-weight:900;text-align:center;cursor:pointer;box-sizing:border-box;padding:6px 4px;line-height:1.2"><span style="font-size:19px;line-height:1">📸</span><span>카메라</span></label>
           <input id="lv-sc-ocr-cam" type="file" accept="image/*" capture="environment" hidden>
@@ -4049,14 +4124,22 @@ function viewLiveInput() {
           <button type="button" data-act="live-undo" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;border:1.5px solid ${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#f59e0b":"#cbd5e1"};background:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#fef3c7":"#f1f5f9"};color:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#92400e":"#94a3b8"};font-size:12.5px;font-weight:900;text-align:center;cursor:pointer;box-sizing:border-box;padding:6px 4px;line-height:1.2" ${(window.__liveUndoStack&&window.__liveUndoStack.length)?"":"disabled"}><span style="font-size:19px;line-height:1">↩️</span><span>되돌리기</span></button>
         </div>
         ${window.__liveOcrBusy ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:8px;background:#eff6ff;border:1px solid #93c5fd;font-size:12.5px;color:#1e40af;font-weight:700"><span>⏳ 사진 읽는 중…</span><button type="button" class="btn small" data-act="live-ocr-abort" style="padding:3px 10px;min-height:28px;font-weight:800;background:#fff;color:#dc2626;border-color:#fca5a5">✕ 취소</button></div>` : ""}
-        <div style="position:relative;border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
-          <img id="live-sc-preview-img" alt="실시간 스코어카드" style="width:100%;height:auto;display:block">
-          <div style="position:absolute;left:${leftPct}%;right:${rightPct}%;top:${fTop}%;height:${fH}%;display:grid;grid-template-columns:repeat(9,1fr);z-index:2">
-            ${[0,1,2,3,4,5,6,7,8].map(mkCell).join("")}
+        <div class="sb-card-box">
+          <div class="sb-sc-head">
+            <div>
+              <div class="sb-sc-badge">LIVE SCORECARD · 정종배 스코어북</div>
+              <div class="sb-sc-club">${esc(dispCourse)}</div>
+              <div class="sb-sc-meta">DATE ${esc(dispDate)} · TEE OFF ${esc(dispTee)}</div>
+            </div>
+            <div class="sb-mode-toggle">
+              <button type="button" class="${scMode==="over"?"on":""}" data-sb-mode="over">박스 표기</button>
+              <button type="button" class="${scMode==="gross"?"on":""}" data-sb-mode="gross">실타수</button>
+            </div>
           </div>
-          ${hc>9?`<div style="position:absolute;left:${leftPct}%;right:${rightPct}%;top:${bTop}%;height:${fH}%;display:grid;grid-template-columns:repeat(9,1fr);z-index:2">
-            ${[9,10,11,12,13,14,15,16,17].map(mkCell).join("")}
-          </div>`:""}
+          <div class="sb-rank-row">${rankHtml}</div>
+          ${mkHalf(0, cParts[0] || "OUT")}
+          ${hc > 9 ? mkHalf(9, cParts[1] || "IN") : ""}
+          <div style="text-align:center;font-size:11px;color:#64748b;font-weight:700;margin-top:4px">⛳ 정종배 스코어북 · https://jongbaejung.github.io</div>
         </div>`;
       })()}
       ${window.__liveOcrMerge ? (() => {
@@ -5536,8 +5619,9 @@ function renderScorecardToCanvas(r){
   const plH = 48;
   const blockH = hdrH + parH + hp.length * plH;
   const tableGap = 16;
+  const pillRowH = hp.length ? 52 : 0;
 
-  let H = headerH + topGap;
+  let H = headerH + topGap + pillRowH;
   if (hasHoles) {
     H += blockH * (hc === 9 ? 1 : 2) + (hc === 9 ? 0 : tableGap);
   } else {
@@ -5651,10 +5735,60 @@ function renderScorecardToCanvas(r){
 
   let curY = headerH + topGap;
 
+  // ── 4색 순위/총점 칩 (newgen-score.html 동일 스타일) ──
+  if (hp.length) {
+    const scPar = Array.isArray(r.par) ? r.par : [];
+    const rankedPng = hp.map((pl, idx) => {
+      const hs = Array.isArray(pl.holes) ? pl.holes : [];
+      let sg = 0, sd = 0, cnt = 0;
+      for (let i = 0; i < hc; i++) {
+        const v = Number(hs[i]);
+        if (v > 0) { sg += v; sd += (v - Number(scPar[i] || 4)); cnt++; }
+      }
+      return { name: String(pl.name || ""), sg, sd, cnt, idx };
+    }).sort((a, b) => {
+      if (a.cnt && !b.cnt) return -1;
+      if (!a.cnt && b.cnt) return 1;
+      if (a.sd !== b.sd) return a.sd - b.sd;
+      return a.idx - b.idx;
+    });
+    const pStyles = [
+      { bg: "#fef9c3", bd: "#facc15", tx: "#854d0e" },
+      { bg: "#dcfce7", bd: "#86efac", tx: "#166534" },
+      { bg: "#e0f2fe", bd: "#7dd3fc", tx: "#075985" },
+      { bg: "#f3e8ff", bd: "#d8b4fe", tx: "#6b21a8" }
+    ];
+    const nP = Math.min(rankedPng.length, 4);
+    const pGap = 8;
+    const pW = (tableW - pGap * (nP - 1)) / nP;
+    for (let i = 0; i < nP; i++) {
+      const item = rankedPng[i];
+      const st = pStyles[i];
+      const px = startX + i * (pW + pGap);
+      ctx.fillStyle = st.bg;
+      ctx.strokeStyle = st.bd;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(px, curY, pW, 38, 10); else ctx.rect(px, curY, pW, 38);
+      ctx.fill();
+      ctx.stroke();
+      const bdg = i === 0 ? "🏆 " : `${i+1}위 `;
+      const dfStr = item.sd === 0 ? "E" : (item.sd > 0 ? `+${item.sd}` : String(item.sd));
+      const vStr = item.cnt ? `${item.sg}(${dfStr})` : "-";
+      ctx.fillStyle = st.tx;
+      ctx.font = `800 ${nP >= 4 ? 14 : 16}px 'Pretendard', -apple-system, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(`${bdg}${item.name.slice(0, 5)} ${vStr}`, px + pW / 2, curY + 25, pW - 10);
+    }
+    curY += pillRowH;
+  }
+
   if (hasHoles) {
     const colNameW = 104;
-    const colHoleW = 52; // 52 * 9 = 468
-    const colTotW = 156; // 104 + 468 + 156 = 728
+    const colHoleW = 54; // 54 * 9 = 486
+    const colTW = 64;
+    const colSW = 74; // 104 + 486 + 64 + 74 = 728
+    const colTotW = colTW + colSW;
     const _cParts = String(r.courseNames || "").split(/[·\/,\|]+/).map(s => s.trim()).filter(Boolean);
 
     const drawHalfTable = (isFront) => {
@@ -5676,11 +5810,12 @@ function renderScorecardToCanvas(r){
 
       let x = startX + colNameW;
       for (let i = 0; i < 9; i++) {
-        ctx.fillText(String(i + 1), x + colHoleW / 2, curY + 29);
+        ctx.fillText(String(holeStart + i + 1), x + colHoleW / 2, curY + 29);
         x += colHoleW;
       }
       ctx.font = "700 18px 'Pretendard', -apple-system, sans-serif";
-      ctx.fillText("TOTAL", x + colTotW / 2, curY + 29);
+      ctx.fillText("T", x + colTW / 2, curY + 29);
+      ctx.fillText("타수", x + colTW + colSW / 2, curY + 29);
       curY += hdrH;
 
       // 2) 하늘 블루 PAR 행
@@ -5696,12 +5831,8 @@ function renderScorecardToCanvas(r){
         ctx.fillText(String(pVal), x + colHoleW / 2, curY + 27);
         x += colHoleW;
       }
-      if (isFront) {
-        ctx.fillText(String(parSumHalf), x + colTotW / 2, curY + 27);
-      } else {
-        ctx.fillText(String(parSumHalf), x + colTotW * 0.28, curY + 27);
-        ctx.fillText(String(parSumAll), x + colTotW * 0.72, curY + 27);
-      }
+      ctx.fillText(String(parSumHalf), x + colTW / 2, curY + 27);
+      ctx.fillText(String(isFront && hc > 9 ? parSumHalf : parSumAll), x + colTW + colSW / 2, curY + 27);
       curY += parH;
 
       // 3) 플레이어 행 (깨끗한 흰색 배경 + 얇은 블루/그레이 가로선)
@@ -5736,27 +5867,32 @@ function renderScorecardToCanvas(r){
         ctx.textAlign = "center";
         ctx.fillText(String(pl.name || "").slice(0, 5), startX + colNameW / 2, curY + 31);
 
-        // 9개 홀 (오버/언더 숫자, 미입력은 빈칸)
+        // 9개 홀 (오버/언더 또는 실타수)
+        const pngGross = window.__sbScMode === "gross";
+        let halfDiffSum = 0;
         x = startX + colNameW;
         for (let i = holeStart; i < holeStart + 9; i++) {
           const v = Number(pHoles[i]);
           if (v > 0) {
             const pVal = Number(parArr[i] || 4);
             const diff = v - pVal;
-            drawScoreCell(ctx, x + colHoleW / 2, curY + 25, String(diff), diff);
+            halfDiffSum += diff;
+            drawScoreCell(ctx, x + colHoleW / 2, curY + 25, pngGross ? String(v) : String(diff), diff);
           }
           x += colHoleW;
         }
 
-        // TOTAL 칸: 전반은 반라운드 합계, 후반은 [후반 합계 | 18홀 총타수]
-        ctx.fillStyle = TEXT_DARK;
-        ctx.font = "700 21px 'Pretendard', -apple-system, sans-serif";
-        if (isFront) {
-          ctx.fillText(halfPlayed ? String(halfSum) : "", x + colTotW / 2, curY + 31);
-        } else {
-          ctx.fillText(halfPlayed ? String(halfSum) : "", x + colTotW * 0.28, curY + 31);
-          ctx.fillText(totalPlayedAll ? String(totalAll) : "", x + colTotW * 0.72, curY + 31);
-        }
+        // T 칸 (오버/언더 합계) & 타수 칸 (실타수 합계)
+        ctx.fillStyle = "#f0f7fc";
+        ctx.fillRect(x, curY + 0.5, colTW, plH - 1);
+        ctx.fillStyle = "#e0effa";
+        ctx.fillRect(x + colTW, curY + 0.5, colSW, plH - 1);
+        ctx.fillStyle = "#074f7e";
+        ctx.font = "800 20px 'Pretendard', -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        const hdStr = halfDiffSum === 0 ? "E" : (halfDiffSum > 0 ? `+${halfDiffSum}` : String(halfDiffSum));
+        ctx.fillText(halfPlayed ? hdStr : "", x + colTW / 2, curY + 31);
+        ctx.fillText(halfPlayed ? String(halfSum) : "", x + colTW + colSW / 2, curY + 31);
 
         curY += plH;
       });
@@ -8685,7 +8821,15 @@ document.addEventListener("change", async e=>{
           const mime = file.type || "image/jpeg";
           const curPlayers = Array.isArray(liveDraft.players) ? liveDraft.players : [];
           const out = await geminiVisionJson(
-            `이 골프 스코어카드(스마트스코어 등) 사진에서 날짜, 티업시간, 골프장 이름(로고 포함), 홀별 Par(3/4/5), 모든 선수별 홀별 타수를 JSON으로만 답해. 현재 선수 참고: ${curPlayers.join(", ")}. 형식: {"date":"2026-12-15","teeTime":"12:07","course":"이름","par":[5,4,4,...],"players":[{"name":"이름","scores":[0,1,-1,null,...],"note":"비어있거나 안 친 홀은 0이 아닌 null로 반환","isGross":false}]}. DATE는 YYYY-MM-DD, TEE OFF는 24시간 HH:MM으로 변환. 위 표(in/out)→아래 표 순서로 18홀 모두 넣어. 4,5,6 같은 총타수면 isGross:true, 0,1,2,-1 같은 오버타수면 isGross:false. 빈 칸은 null.`,
+            `이 골프 스코어카드(스마트스코어/카카오골프/종이 스코어카드 등) 사진에서 아래 항목을 최대한 정확히 읽어 JSON으로만 답해.
+- course: 골프장 정식 이름 (상단 로고·엠블럼·제목·하단 각주 확인, 예: 드림파크CC, 포천힐스CC, 시라차CC). 모르면 ""
+- courses: [전반 코스명, 후반 코스명] (예: ["파크","드림"], ["OUT","IN"]). 모르면 []
+- date: YYYY-MM-DD (연도 없으면 2026)
+- teeTime: HH:MM (24시간제. TEE OFF / 티오프 / T/O / 출발시간 / AM·PM 확인). 모르면 ""
+- par: [1~18번 홀 기준 Par 3/4/5 정수 배열]
+- players: 사진에 적힌 모든 선수 배열 (기존 참고명 무시하고 사진에 실제 있는 선수 이름만 정확히 추출). 형식: {"name":"이름","scores":[0,1,-1,null,...],"isGross":false}
+위 표(OUT/전반)→아래 표(IN/후반) 순서로 18홀 모두 넣어. 4,5,6 같은 실제 총타수면 isGross:true, 0,1,2,-1 같은 오버타수면 isGross:false. 빈 칸은 null.
+JSON 형식만 출력: {"date":"2026-12-24","teeTime":"08:00","course":"골프장명","courses":["OUT","IN"],"par":[4,4,3,...],"players":[{"name":"홍길동","scores":[0,1,-1,null,...],"isGross":false}]}`,
             { images: [{ mimeType: mime, data: b64 }] }
           );
           if (myGen !== window.__liveOcrGen) return;
@@ -8715,6 +8859,18 @@ document.addEventListener("change", async e=>{
           }
           liveDraft.players = (Array.isArray(liveDraft.players) ? liveDraft.players : []).filter(n => typeof n === "string" && n && !n.startsWith("[obje"));
           if (liveDraft.scores) Object.keys(liveDraft.scores).forEach(k => { if (k.startsWith("[obje")) delete liveDraft.scores[k]; });
+          // 사진에 실제 플레이어가 있으면 기본 빈 "플레이어1"은 제거해 5명이 되지 않게 함
+          if (out.players.length > 0 && liveDraft.scores) {
+            const hasPlaceholder = p => /^플레이어\s*\d*$/.test(String(p || "").trim());
+            const allEmpty = nm => !(Array.isArray(liveDraft.scores[nm]) && liveDraft.scores[nm].some(v => v !== "" && v !== null && v !== undefined && !isNaN(Number(v))));
+            liveDraft.players = liveDraft.players.filter(nm => {
+              if (hasPlaceholder(nm) && allEmpty(nm)) {
+                delete liveDraft.scores[nm];
+                return false;
+              }
+              return true;
+            });
+          }
           const curPlayers2 = liveDraft.players.slice();
           const empties = [];
           const diffs = [];
@@ -10495,6 +10651,11 @@ window.__sbBridge = {
       sbc.style.display = "none";
       return true;
     }
+    const sbPe = document.getElementById("sb-pe-ov");
+    if (sbPe && sbPe.classList.contains("open")) {
+      sbPe.classList.remove("open");
+      return true;
+    }
     const openOv = document.querySelector(".ov.open");
     if (openOv) {
       openOv.classList.remove("open");
@@ -10518,6 +10679,171 @@ window.__sbBridge = {
     armed = false;
     showExitModal();
   });
+})();
+</script>
+<style>
+/* newgen-score.html identical Live Scorecard & Player Edit styles */
+.sb-card-box{background:#fff;border:1.5px solid #cbd5e1;border-radius:14px;padding:10px;margin-bottom:10px;color:#0f172a}
+.sb-sc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:2px 2px 8px;border-bottom:2px solid #0966a0;margin-bottom:8px;flex-wrap:wrap}
+.sb-sc-badge{font-size:10px;font-weight:800;color:#0966a0;letter-spacing:.08em}
+.sb-sc-club{font-size:17.5px;font-weight:900;color:#0f172a;letter-spacing:-.02em}
+.sb-sc-meta{font-size:11.5px;color:#475569;font-weight:700}
+.sb-mode-toggle{display:inline-flex;background:#e2e8f0;border-radius:999px;padding:3px;gap:2px}
+.sb-mode-toggle button{border:0;background:transparent;color:#475569;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;cursor:pointer}
+.sb-mode-toggle button.on{background:#fff;color:#0966a0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sb-rank-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:10px}
+.sb-rank-pill{border-radius:11px;padding:8px 10px;font-size:12.5px;font-weight:900;text-align:center;border:1.5px solid #cbd5e1;background:#f8fafc;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.sb-rank-pill:active{transform:scale(.98);filter:brightness(.96)}
+.sb-rank-pill.r1{background:#fef9c3;border-color:#facc15;color:#854d0e}
+.sb-rank-pill.r2{background:#dcfce7;border-color:#86efac;color:#166534}
+.sb-rank-pill.r3{background:#e0f2fe;border-color:#7dd3fc;color:#075985}
+.sb-rank-pill.r4{background:#f3e8ff;border-color:#d8b4fe;color:#6b21a8}
+.sb-tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:9px;border:1.5px solid #4f8ec7;border-radius:8px;background:#fff}
+table.sb-sc{width:100%;border-collapse:collapse;min-width:540px;table-layout:fixed;background:#fff}
+table.sb-sc th,table.sb-sc td{border:1px solid #9db8ce;text-align:center;padding:0;height:40px;font-size:13px;color:#0f172a}
+table.sb-sc thead th{background:#0966a0;color:#fff;font-size:12px;font-weight:900;height:34px;border-color:#0b5a8d}
+table.sb-sc tr.par-row td{background:#4f8ec7;color:#fff;font-weight:800;font-size:12.5px;height:32px;border-color:#3f7eb7}
+table.sb-sc th.name-col,table.sb-sc td.name-col{width:78px;font-weight:900;font-size:13.5px;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;cursor:pointer}
+table.sb-sc td.name-col:active{background:#dbeafe}
+table.sb-sc th.t-col,table.sb-sc td.t-col{width:40px;font-weight:900;background:#f0f7fc;color:#074f7e;font-size:12.5px}
+table.sb-sc th.s-col,table.sb-sc td.s-col{width:44px;font-weight:900;background:#e0effa;color:#074f7e;font-size:13px}
+table.sb-sc td.par-tot{background:#3a79b2;color:#fff;font-weight:900}
+table.sb-sc td.cell{cursor:pointer;background:#fff;vertical-align:middle}
+table.sb-sc td.cell:active{background:#dbeafe}
+table.sb-sc td.cell.sb-lk-cell{background:#fefce8}
+table.sb-sc td.par-cell{cursor:pointer}
+.sb-lock-tag{font-size:10px;margin-left:1px}
+.sbmk{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;font-size:13px;font-weight:900;line-height:1}
+.sbmk-par{color:#0f172a;font-size:17px;font-weight:800;line-height:1}
+.sbhx{position:relative;display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;color:#0f172a;vertical-align:middle}
+.sbhx svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sbhx span{position:relative;font-size:12.5px;font-weight:900;line-height:1}
+.sbhx.bird svg path,.sbhx.eagle svg path{fill:#fff5f5;stroke:#d9333f;stroke-width:2.1}
+.sbhx.eagle span{color:#b91c1c}
+.sbmk-bogey{border:1.6px solid #2563eb;border-radius:2px;color:#1e3a8a}
+.sbmk-dbl{border:3.2px double #2563eb;border-radius:2px;color:#1e3a8a;width:28px;height:28px}
+#sb-pe-ov{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;padding:16px}
+#sb-pe-ov.open{display:flex}
+.sb-pe-box{width:100%;max-width:360px;background:#fff;color:#0f172a;border-radius:16px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+</style>
+<div id="sb-pe-ov">
+  <div class="sb-pe-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b id="sb-pe-title" style="font-size:15.5px;color:#0f172a">✏️ 플레이어 이름 수정</b>
+      <button type="button" id="sb-pe-close" style="border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:9px;padding:5px 10px;font-size:12.5px;font-weight:800;cursor:pointer">닫기</button>
+    </div>
+    <div style="font-size:12px;color:#475569;font-weight:700;margin-bottom:6px">이름 (누르면 전체 선택 · 음성 입력 가능)</div>
+    <div style="display:flex;gap:6px;margin-bottom:12px">
+      <input id="sb-pe-input" type="text" maxlength="12" style="flex:1;min-width:0;padding:10px 12px;border:2px solid #0966a0;border-radius:10px;font-size:15px;font-weight:800;color:#0f172a;background:#fff">
+      <button type="button" id="sb-pe-clear" style="width:40px;border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:10px;font-size:18px;font-weight:900;cursor:pointer">×</button>
+      <button type="button" id="sb-pe-voice" style="width:40px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;border-radius:10px;font-size:17px;cursor:pointer">🎤</button>
+    </div>
+    <button type="button" id="sb-pe-save" style="width:100%;min-height:44px;border:0;border-radius:11px;background:#0966a0;color:#fff;font-size:14.5px;font-weight:900;cursor:pointer;margin-bottom:8px">✓ 저장</button>
+    <div style="display:flex;gap:6px">
+      <button type="button" id="sb-pe-add" style="flex:1;min-height:40px;border:1px solid #86efac;background:#dcfce7;color:#166534;border-radius:10px;font-size:13px;font-weight:900;cursor:pointer">➕ 인원 추가</button>
+      <button type="button" id="sb-pe-del" style="flex:1;min-height:40px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:10px;font-size:13px;font-weight:900;cursor:pointer">🗑️ 이 플레이어 삭제</button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  let editIdx = null;
+  const ov = document.getElementById("sb-pe-ov");
+  const inp = document.getElementById("sb-pe-input");
+  const getB = () => window.__sbBridge || null;
+  function openPE(idx) {
+    const b = getB(); if (!b) return;
+    const d = b.getDraft(); if (!d || !Array.isArray(d.players) || !d.players[idx]) return;
+    editIdx = idx;
+    document.getElementById("sb-pe-title").textContent = `✏️ 플레이어 ${idx + 1} 이름 수정`;
+    inp.value = d.players[idx] || "";
+    document.getElementById("sb-pe-add").style.display = d.players.length < 8 ? "block" : "none";
+    document.getElementById("sb-pe-del").style.display = d.players.length > 1 ? "block" : "none";
+    ov.classList.add("open");
+    try { history.pushState({ __jjbPopup: true }, ""); } catch(_) {}
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  }
+  function closePE() {
+    editIdx = null;
+    ov.classList.remove("open");
+  }
+  document.getElementById("sb-pe-close").onclick = closePE;
+  ov.onclick = (e) => { if (e.target === ov) closePE(); };
+  document.getElementById("sb-pe-clear").onclick = () => { inp.value = ""; inp.focus(); };
+  document.getElementById("sb-pe-voice").onclick = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const b = getB();
+    if (!SR) { if (b) b.toast("이 브라우저는 음성 입력을 지원하지 않아요"); return; }
+    try {
+      const rec = new SR();
+      rec.lang = "ko-KR"; rec.interimResults = false; rec.maxAlternatives = 1;
+      if (b) b.toast("🎤 이름을 말씀해 주세요...");
+      rec.onresult = (ev) => {
+        const txt = String(ev.results?.[0]?.[0]?.transcript || "").replace(/[\s.,!]+$/g, "").trim();
+        if (txt) { inp.value = txt.slice(0, 12); inp.focus(); if (b) b.toast(`입력됨: ${inp.value}`); }
+      };
+      rec.onerror = () => { if (b) b.toast("음성 인식에 실패했어요. 다시 눌러 주세요"); };
+      rec.start();
+    } catch(_) { if (b) b.toast("음성 입력을 시작할 수 없어요"); }
+  };
+  document.getElementById("sb-pe-save").onclick = () => {
+    const b = getB(); if (!b || editIdx === null) return;
+    const d = b.getDraft(); if (!d || !Array.isArray(d.players)) return;
+    const oldNm = d.players[editIdx];
+    const newNm = inp.value.trim().slice(0, 12);
+    if (!newNm) { b.toast("이름을 입력해 주세요"); return; }
+    if (newNm !== oldNm && d.players.includes(newNm)) { b.toast("같은 이름이 이미 있어요"); return; }
+    if (newNm !== oldNm) {
+      d.players[editIdx] = newNm;
+      if (d.scores && typeof d.scores === "object") {
+        d.scores[newNm] = Array.isArray(d.scores[oldNm]) ? d.scores[oldNm] : Array(18).fill("");
+        delete d.scores[oldNm];
+      }
+      b.saveLiveDraft();
+      b.render();
+      b.toast(`'${newNm}'(으)로 수정했어요`);
+    }
+    closePE();
+  };
+  inp.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("sb-pe-save").click(); };
+  document.getElementById("sb-pe-add").onclick = () => {
+    const b = getB(); if (!b) return;
+    const d = b.getDraft(); if (!d) return;
+    if (!Array.isArray(d.players)) d.players = [];
+    if (d.players.length >= 8) { b.toast("최대 8명까지 추가할 수 있어요"); return; }
+    let n = d.players.length + 1;
+    while (d.players.includes(`플레이어${n}`)) n++;
+    const nm = `플레이어${n}`;
+    d.players.push(nm);
+    if (!d.scores) d.scores = {};
+    d.scores[nm] = Array(18).fill("");
+    b.saveLiveDraft();
+    b.render();
+    openPE(d.players.length - 1);
+  };
+  document.getElementById("sb-pe-del").onclick = () => {
+    const b = getB(); if (!b || editIdx === null) return;
+    const d = b.getDraft(); if (!d || !Array.isArray(d.players) || d.players.length <= 1) return;
+    const target = d.players[editIdx];
+    if (!confirm(`'${target}' 플레이어를 삭제할까요?`)) return;
+    d.players.splice(editIdx, 1);
+    if (d.scores && d.scores[target]) delete d.scores[target];
+    b.saveLiveDraft();
+    b.render();
+    closePE();
+    b.toast(`'${target}'을(를) 삭제했어요`);
+  };
+  document.addEventListener("click", (e) => {
+    const ep = e.target && e.target.closest && e.target.closest("[data-sb-edit-p]");
+    if (ep) { e.preventDefault(); e.stopPropagation(); openPE(Number(ep.dataset.sbEditP)); return; }
+    const mt = e.target && e.target.closest && e.target.closest("[data-sb-mode]");
+    if (mt) {
+      e.preventDefault(); e.stopPropagation();
+      window.__sbScMode = mt.dataset.sbMode === "gross" ? "gross" : "over";
+      const b = getB(); if (b && b.render) b.render();
+    }
+  }, true);
+  window.__sbClosePE = closePE;
 })();
 </script>
 </body></html>
