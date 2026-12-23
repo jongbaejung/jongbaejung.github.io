@@ -4103,10 +4103,11 @@ function viewLiveInput() {
             <button type="button" class="btn" data-act="live-cycle-par" style="min-height:38px;padding:0 12px;font-weight:800;background:#dcfce7;color:#14532d;border-color:#4ade80">PAR ${curPar}</button>
             <button type="button" class="btn" data-act="live-hole-pop" data-h="${Math.min(hc-1,h+1)}" ${h>=hc-1?"disabled":""} style="flex:1;min-height:38px;justify-content:center;font-weight:800">다음 홀 ▶</button>
           </div>
-          <div style="display:flex;gap:8px">
-            <button type="button" class="btn" data-act="live-all-par" style="flex:1;min-height:40px;border-radius:999px;justify-content:center;font-size:14px;font-weight:800;background:#dcfce7;border:1.5px solid #4ade80;color:#166534">⭕ 전원 파 (0)</button>
-            <button type="button" class="btn" data-act="live-all-bogey" style="flex:1;min-height:40px;border-radius:999px;justify-content:center;font-size:14px;font-weight:800;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8">🟦 전원 보기 (+1)</button>
-            <button type="button" class="btn" data-act="live-hole-clear" style="min-height:40px;padding:0 11px;border-radius:999px;justify-content:center;font-size:13px;font-weight:800;background:#f1f5f9;border:1.5px solid #cbd5e1;color:#475569;white-space:nowrap">⬜ 미입력</button>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+            <button type="button" class="btn" data-act="live-all-par" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;padding:4px 2px"><span style="font-size:15px;line-height:1">⭕</span><span>전원 파</span></button>
+            <button type="button" class="btn" data-act="live-all-bogey" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;padding:4px 2px"><span style="font-size:15px;line-height:1">🟦</span><span>전원 보기</span></button>
+            <button type="button" class="btn" data-act="live-all-double" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#e0e7ff;border:1.5px solid #818cf8;color:#3730a3;padding:4px 2px"><span style="font-size:15px;line-height:1">🟦</span><span>전원 더블</span></button>
+            <button type="button" class="btn" data-act="live-hole-clear" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#f1f5f9;border:1.5px solid #cbd5e1;color:#475569;padding:4px 2px"><span style="font-size:15px;line-height:1">⬜</span><span>미입력</span></button>
           </div>
           ${playerCards}
           <button type="button" class="btn primary" data-act="live-hole-pop-close" style="min-height:46px;justify-content:center;font-weight:900;font-size:15.5px;background:#ffd666;color:#12301f;border-color:#ffd666">✓ 완료 · 스코어카드 보기</button>
@@ -8061,6 +8062,15 @@ document.addEventListener("click", async e=>{
       if(!liveDraft.scores) liveDraft.scores = {};
       if(!Array.isArray(liveDraft.scores[n])) liveDraft.scores[n] = Array(18).fill("");
       liveDraft.scores[n][h] = "1";
+    });
+    saveLiveDraft(); render(); return;
+  }
+  if(a==="live-all-double"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    (liveDraft.players||[]).forEach(n => {
+      if(!liveDraft.scores) liveDraft.scores = {};
+      if(!Array.isArray(liveDraft.scores[n])) liveDraft.scores[n] = Array(18).fill("");
+      liveDraft.scores[n][h] = "2";
     });
     saveLiveDraft(); render(); return;
   }
