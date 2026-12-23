@@ -3941,19 +3941,15 @@ function viewLiveInput() {
       <input type="checkbox" id="lv-share-wife" ${liveDraft.shareWife?"checked":""} style="width:20px;height:20px;accent-color:#db2777;margin:0;">
       <span>👨‍👩‍👧‍👦 아내(조선희)에게 공유</span>
     </label>`:""}
-    <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr 0.85fr;gap:5px;margin-bottom:7px">
-      <button type="button" data-act="live-save" style="min-height:38px;border-radius:10px;border:1.5px solid #86efac;background:#dcfce7;color:#166534;font-size:12px;font-weight:900;cursor:pointer;padding:4px 2px">${liveDraft.editingId ? "💾 수정저장" : "💾 저장"}</button>
-      <button type="button" data-act="live-share-kakao" style="min-height:38px;border-radius:10px;border:1.5px solid #facc15;background:#fef9c3;color:#854d0e;font-size:12px;font-weight:900;cursor:pointer;padding:4px 2px">💬 카톡/공유</button>
-      <button type="button" data-act="live-share-copy" style="min-height:38px;border-radius:10px;border:1.5px solid #7dd3fc;background:#e0f2fe;color:#075985;font-size:12px;font-weight:900;cursor:pointer;padding:4px 2px">📋 링크복사</button>
-      <button type="button" data-act="live-cancel" style="min-height:38px;border-radius:10px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:12px;font-weight:900;cursor:pointer;padding:4px 2px">${liveDraft.editingId ? "↩️ 취소" : "🗑️ 삭제"}</button>
+    <div style="display:grid;grid-template-columns:1.35fr 1fr 0.85fr;gap:6px;margin-bottom:7px">
+      <button type="button" data-act="sb-coop-open" style="min-height:42px;border-radius:11px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:12.5px;font-weight:900;cursor:pointer;padding:4px 4px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap">🔗 방 만들기·입장</button>
+      <button type="button" data-act="live-save" style="min-height:42px;border-radius:11px;border:1.5px solid #86efac;background:#dcfce7;color:#166534;font-size:12.5px;font-weight:900;cursor:pointer;padding:4px 4px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap">${liveDraft.editingId ? "💾 수정저장" : "💾 저장"}</button>
+      <button type="button" data-act="live-cancel" style="min-height:42px;border-radius:11px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:12.5px;font-weight:900;cursor:pointer;padding:4px 4px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap">${liveDraft.editingId ? "↩️ 취소" : "🗑️ 삭제"}</button>
     </div>
 
-    <div id="sb-coop-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:7px 10px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd">
-      <span id="sb-coop-status" style="font-size:12px;font-weight:800;color:#074f7e">👥 동반자 함께 입력 · 연결번호 / 홀 마감</span>
-      <div style="display:flex;gap:4px;align-items:center">
-        <button type="button" data-act="sb-coop-open" style="border:0;background:#0966a0;color:#fff;font-size:11.5px;font-weight:900;padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap">🔗 방 만들기·입장</button>
-        <button type="button" data-act="sb-coop-sync" id="sb-coop-sync-btn" style="display:none;border:1px solid #93c5fd;background:#fff;color:#074f7e;font-size:11.5px;font-weight:900;padding:5px 8px;border-radius:8px;cursor:pointer">🔄</button>
-      </div>
+    <div id="sb-coop-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 10px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd">
+      <span id="sb-coop-status" style="font-size:12px;font-weight:800;color:#074f7e"></span>
+      <button type="button" data-act="sb-coop-sync" id="sb-coop-sync-btn" style="border:1px solid #93c5fd;background:#fff;color:#074f7e;font-size:11.5px;font-weight:900;padding:4px 8px;border-radius:8px;cursor:pointer">🔄 동기화</button>
     </div>
 
     <div class="live-topbar">
@@ -4068,12 +4064,12 @@ function viewLiveInput() {
         const leftPct = (120 / 760 * 100).toFixed(2);
         const rightPct = ((760 - (120 + 52 * 9)) / 760 * 100).toFixed(2);
         const mkCell = i => `<button type="button" data-act="live-hole-pop" data-h="${i}" aria-label="${i+1}번 홀 입력" style="box-sizing:border-box;background:transparent;border:0;padding:0;margin:0;cursor:pointer;width:100%;height:100%"></button>`;
-        return `<div style="display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap">
-          <label for="lv-sc-ocr-cam" class="btn primary" style="flex:1;min-height:40px;justify-content:center;font-size:13px;font-weight:800;cursor:pointer;box-sizing:border-box;padding:0 6px">📸 카메라</label>
+        return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">
+          <label for="lv-sc-ocr-cam" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;border:1.5px solid #4ade80;background:#dcfce7;color:#166534;font-size:12.5px;font-weight:900;text-align:center;cursor:pointer;box-sizing:border-box;padding:6px 4px;line-height:1.2"><span style="font-size:19px;line-height:1">📸</span><span>카메라</span></label>
           <input id="lv-sc-ocr-cam" type="file" accept="image/*" capture="environment" hidden>
-          <label for="lv-sc-ocr-file" class="btn primary" style="flex:1.15;min-height:40px;justify-content:center;font-size:13px;font-weight:800;cursor:pointer;box-sizing:border-box;padding:0 6px;background:#15803d;border-color:#15803d">🖼️ 캡처·앨범</label>
+          <label for="lv-sc-ocr-file" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1d4ed8;font-size:12.5px;font-weight:900;text-align:center;cursor:pointer;box-sizing:border-box;padding:6px 4px;line-height:1.2"><span style="font-size:19px;line-height:1">🖼️</span><span>캡처·앨범</span></label>
           <input id="lv-sc-ocr-file" type="file" accept="image/*" hidden>
-          <button type="button" class="btn small" data-act="live-undo" style="min-height:40px;padding:0 10px;font-size:13px;font-weight:900;background:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#fef3c7":"#f1f5f9"};color:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#92400e":"#94a3b8"};border-color:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#f59e0b":"#cbd5e1"}" ${(window.__liveUndoStack&&window.__liveUndoStack.length)?"":"disabled"}>↩️ 되돌리기</button>
+          <button type="button" data-act="live-undo" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;border:1.5px solid ${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#f59e0b":"#cbd5e1"};background:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#fef3c7":"#f1f5f9"};color:${(window.__liveUndoStack&&window.__liveUndoStack.length)?"#92400e":"#94a3b8"};font-size:12.5px;font-weight:900;text-align:center;cursor:pointer;box-sizing:border-box;padding:6px 4px;line-height:1.2" ${(window.__liveUndoStack&&window.__liveUndoStack.length)?"":"disabled"}><span style="font-size:19px;line-height:1">↩️</span><span>되돌리기</span></button>
         </div>
         ${window.__liveOcrBusy ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:8px;background:#eff6ff;border:1px solid #93c5fd;font-size:12.5px;color:#1e40af;font-weight:700"><span>⏳ 사진 읽는 중…</span><button type="button" class="btn small" data-act="live-ocr-abort" style="padding:3px 10px;min-height:28px;font-weight:800;background:#fff;color:#dc2626;border-color:#fca5a5">✕ 취소</button></div>` : ""}
         <div style="position:relative;border-radius:10px;border:1.5px solid #cbd5e1;overflow:hidden;background:#f8fafc;margin-bottom:10px">
@@ -10123,16 +10119,15 @@ async function openBurstCamera(mode, mediaType = "photo") {
     return `${location.origin}${location.pathname}?sbroom=${encodeURIComponent(coop ? coop.code : "")}`;
   }
   function updateBar(){
+    const bar = document.getElementById("sb-coop-bar");
     const st = document.getElementById("sb-coop-status");
-    const sb = document.getElementById("sb-coop-sync-btn");
-    if (!st) return;
+    if (!bar || !st) return;
     if (coop && coop.code){
       const rl = coop.role === "main" ? "👑 메인" : (coop.role === "guest" ? "👥 동반자" : "👀 보기전용");
       st.innerHTML = `<span style="background:#facc15;color:#0f172a;padding:1px 6px;border-radius:6px;margin-right:4px">${rl}</span><b>${coop.code}</b> 연결됨`;
-      if (sb) sb.style.display = "inline-block";
+      bar.style.display = "flex";
     } else {
-      st.textContent = "👥 동반자 함께 입력 · 연결번호 / 홀 마감";
-      if (sb) sb.style.display = "none";
+      bar.style.display = "none";
     }
   }
   function openModal(){
