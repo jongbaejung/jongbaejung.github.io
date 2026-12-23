@@ -64,6 +64,18 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-
 .p-sky{background:#e0f2fe;border-color:#7dd3fc;color:#075985}
 .p-peach{background:#fef3c7;border-color:#fcd34d;color:#92400e}
 
+.p-peach{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+
+/* Quick 18-hole PAR Grid */
+.par-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:8px}
+.par-tile{border-radius:8px;padding:6px 0;text-align:center;cursor:pointer;border:1.5px solid transparent;line-height:1.2;user-select:none}
+.par-tile .ph{font-size:10px;font-weight:700;opacity:.75}
+.par-tile .pv{font-size:14px;font-weight:900;margin-top:1px}
+.par-tile.p3{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
+.par-tile.p4{background:#dcfce7;border-color:#86efac;color:#166534}
+.par-tile.p5{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.par-tile:active{transform:scale(.95)}
+
 /* Main Scorecard Blue/White Table */
 .sc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:2px 2px 8px;border-bottom:2px solid var(--blue);margin-bottom:8px;flex-wrap:wrap}
 .sc-club{font-size:17.5px;font-weight:900;color:#0f172a;letter-spacing:-.02em}
@@ -191,8 +203,18 @@ table.sc td.par-cell{cursor:pointer}
           </div>
         </div>
       </div>
+      <!-- Quick 18-hole PAR Batch Setup inside Setup -->
+      <div style="margin-bottom:10px;padding:9px 10px;border-radius:11px;background:#f0fdf4;border:1.5px solid #86efac">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+          <b style="font-size:13px;color:#065f46">⛳ 홀별 파(3·4·5) 한 번에 설정</b>
+          <span style="font-size:12px;color:#047857;font-weight:800" id="par-setup-sum">총 파 72 (전 36 / 후 36)</span>
+        </div>
+        <div style="font-size:11.5px;color:#475569;margin-top:2px">아래 홀 번호를 눌러 <b>3 → 4 → 5</b> 순으로 바꿀 수 있어요</div>
+        <div class="par-grid" id="par-grid-box"></div>
+      </div>
+
       <div style="display:flex;justify-content:flex-end;gap:6px">
-        <button type="button" class="btn small primary" id="btn-apply-setup">적용하기</button>
+        <button type="button" class="btn small primary" id="btn-apply-setup" style="width:100%">✓ 설정 완료 · 적용하기</button>
       </div>
     </div>
   </section>
@@ -776,6 +798,20 @@ table.sc td.par-cell{cursor:pointer}
     }).join("");
   }
 
+  function renderParGrid(){
+    const front = state.pars.slice(0,9).reduce((a,b)=>a+Number(b||4),0);
+    const back = state.pars.slice(9,18).reduce((a,b)=>a+Number(b||4),0);
+    const sumEl = $("par-setup-sum");
+    if (sumEl) sumEl.textContent = `총 파 ${front+back} (전 ${front} / 후 ${back})`;
+    const box = $("par-grid-box");
+    if (!box) return;
+    box.innerHTML = Array.from({length:18}, (_, i) => {
+      const pv = Number(state.pars[i] || 4);
+      const cls = pv === 3 ? "p3" : (pv === 5 ? "p5" : "p4");
+      return `<button type="button" class="par-tile ${cls}" data-par-h="${i}"><div class="ph">${i+1}H</div><div class="pv">${pv}</div></button>`;
+    }).join("");
+  }
+
   function render(){
     renderSyncBar();
     $("disp-club").textContent = state.club || "골프장 미입력";
@@ -783,6 +819,7 @@ table.sc td.par-cell{cursor:pointer}
     $("setup-summary").textContent = `${state.players.length}명 · ${state.club || "설정 열기"}`;
     $("mode-sym").classList.toggle("on", state.mode === "sym");
     $("mode-gross").classList.toggle("on", state.mode === "gross");
+    renderParGrid();
     renderRanking();
     renderHalf("tbl-front", 0, state.courses[0] || "HOLE");
     renderHalf("tbl-back", 9, state.courses[1] || "HOLE");
