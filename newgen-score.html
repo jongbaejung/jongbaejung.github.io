@@ -58,11 +58,14 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-
 .lock-tag{font-size:10px;margin-left:1px}
 .lock-banner{background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:900;text-align:center}
 
-.top-act-row{display:flex;gap:6px;margin-bottom:10px}
-.pastel-btn{flex:1;min-height:42px;border-radius:12px;font-size:13px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1.5px solid transparent}
+.top-act-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.pastel-btn{min-height:54px;border-radius:12px;font-size:11.5px;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px solid transparent;padding:5px 2px;line-height:1.15;text-align:center}
+.pastel-btn .p-ic{font-size:17px;line-height:1}
 .p-mint{background:#dcfce7;border-color:#86efac;color:#166534}
 .p-sky{background:#e0f2fe;border-color:#7dd3fc;color:#075985}
 .p-peach{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.p-lav{background:#ede9fe;border-color:#c4b5fd;color:#5b21b6}
+.p-lav.on{background:#ddd6fe;border-color:#7c3aed;box-shadow:0 0 0 2px rgba(124,58,237,.2)}
 
 .p-peach{background:#fef3c7;border-color:#fcd34d;color:#92400e}
 
@@ -178,20 +181,24 @@ table.sc td.par-cell{cursor:pointer}
 </header>
 
 <main class="wrap">
-  <!-- Prominent Pastel Top Actions -->
+  <!-- Compact 4-Button Pastel Top Row -->
   <div class="top-act-row">
-    <button type="button" class="pastel-btn p-peach" id="btn-new-round">➕ 새 라운드</button>
-    <button type="button" class="pastel-btn p-mint" id="btn-save-round">💾 폰에 저장</button>
-    <button type="button" class="pastel-btn p-sky" id="btn-copy-promo">📋 카톡 문구</button>
+    <button type="button" class="pastel-btn p-peach" id="btn-new-round"><span class="p-ic">➕</span><span>새 라운드</span></button>
+    <button type="button" class="pastel-btn p-mint" id="btn-save-round"><span class="p-ic">💾</span><span>폰에 저장</span></button>
+    <button type="button" class="pastel-btn p-sky" id="btn-copy-promo"><span class="p-ic">📋</span><span>카톡 문구</span></button>
+    <button type="button" class="pastel-btn p-lav" id="setup-toggle"><span class="p-ic">⚙️</span><span>설정</span></button>
   </div>
 
-  <!-- Collapsible Setup -->
-  <section class="card" style="padding:10px 12px">
-    <button type="button" class="fold-btn" id="setup-toggle">
-      <b style="font-size:14px;color:#074f7e" id="setup-label">▸ ⚙️ 라운드 설정</b>
-      <span style="font-size:12px;color:var(--muted);font-weight:700" id="setup-summary">탭해서 열기</span>
-    </button>
-    <div id="setup-body" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0">
+  <!-- Collapsible Setup Card (zero space when closed) -->
+  <section class="card" id="setup-card" style="display:none;padding:12px;border:1.5px solid #93c5fd">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0">
+      <div style="display:flex;align-items:center;gap:6px;min-width:0">
+        <b style="font-size:15px;color:#0c2d48" id="setup-label">⚙️ 라운드 설정</b>
+        <span style="font-size:12px;color:var(--muted);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="setup-summary"></span>
+      </div>
+      <button type="button" class="btn small" id="setup-close-x" style="min-height:30px;padding:3px 10px;font-size:12px;font-weight:800">✕ 닫기</button>
+    </div>
+    <div id="setup-body" style="display:block">
       <div class="grid2" style="margin-bottom:8px">
         <div><label class="lbl">골프장 이름</label><input id="f-club" class="inp" placeholder="예: 카오께오 CC" onfocus="this.select()"></div>
         <div><label class="lbl">날짜</label><input id="f-date" type="date" class="inp"></div>
@@ -215,8 +222,9 @@ table.sc td.par-cell{cursor:pointer}
         <div class="par-grid" id="par-grid-box"></div>
       </div>
 
-      <div style="display:flex;justify-content:flex-end;gap:6px">
-        <button type="button" class="btn small primary" id="btn-apply-setup" style="width:100%">✓ 설정 완료 · 적용하기</button>
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:2px">
+        <button type="button" class="btn" id="btn-cancel-setup" style="min-height:48px;font-size:14px;font-weight:800;border-radius:12px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#334155">닫기</button>
+        <button type="button" id="btn-apply-setup" style="min-height:48px;font-size:15.5px;font-weight:900;border-radius:12px;border:0;background:linear-gradient(135deg,#059669,#047857);color:#fff;box-shadow:0 6px 16px rgba(5,150,105,.32);cursor:pointer;letter-spacing:-.01em">✓ 설정 적용하기</button>
       </div>
     </div>
   </section>
@@ -1048,12 +1056,17 @@ table.sc td.par-cell{cursor:pointer}
     save(); render();
   };
 
-  $("setup-toggle").onclick = () => {
-    setupOpen = !setupOpen;
-    $("setup-body").style.display = setupOpen ? "block" : "none";
-    $("setup-label").textContent = `${setupOpen?"▾":"▸"} ⚙️ 라운드 설정`;
+  function setSetupOpen(open){
+    setupOpen = !!open;
+    const card = $("setup-card");
+    if (card) card.style.display = setupOpen ? "block" : "none";
+    const tg = $("setup-toggle");
+    if (tg) tg.classList.toggle("on", setupOpen);
     if (setupOpen) syncSetupInputs();
-  };
+  }
+  $("setup-toggle").onclick = () => setSetupOpen(!setupOpen);
+  if ($("setup-close-x")) $("setup-close-x").onclick = () => setSetupOpen(false);
+  if ($("btn-cancel-setup")) $("btn-cancel-setup").onclick = () => setSetupOpen(false);
   $("history-toggle").onclick = () => {
     historyOpen = !historyOpen;
     renderHistory();
@@ -1065,9 +1078,7 @@ table.sc td.par-cell{cursor:pointer}
     state.tee = $("f-tee").value || "08:00";
     state.courses = [$("f-c1").value.trim() || "OUT", $("f-c2").value.trim() || "IN"];
     save();
-    setupOpen = false;
-    $("setup-body").style.display = "none";
-    $("setup-label").textContent = "▸ ⚙️ 라운드 설정";
+    setSetupOpen(false);
     render(); toast("설정을 적용했어요");
   };
 
@@ -1090,10 +1101,7 @@ table.sc td.par-cell{cursor:pointer}
     state.players = keepNames.map(nm => ({ name: nm, scores: Array(18).fill(null) }));
     state.club = "";
     save();
-    setupOpen = true;
-    $("setup-body").style.display = "block";
-    $("setup-label").textContent = "▾ ⚙️ 라운드 설정";
-    syncSetupInputs();
+    setSetupOpen(true);
     render();
     toast("새 라운드를 시작해요!");
     setTimeout(() => $("f-club")?.focus(), 80);
