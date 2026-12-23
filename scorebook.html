@@ -3256,6 +3256,9 @@ function viewLiveViewer() {
 function saveLiveDraft() {
   try { localStorage.setItem(LIVE_KEY, JSON.stringify(liveDraft)); } catch(_) {}
   scheduleLiveShareSync();
+  if (window.__sbCoop && window.__sbCoop.schedulePush && !window.__sbCoopPulling) {
+    window.__sbCoop.schedulePush();
+  }
 }
 /* 홀의 파를 3·4·5로 바꿔도 이미 입력한 '실제 타수'가 그대로 남도록 상대타수를 다시 계산한다.
    liveDraft.scores[선수][홀]은 파 대비 상대타수(파4에 5타면 "1")로 저장되므로, 파가 바뀌면 같이 옮겨 준다.
@@ -10160,9 +10163,14 @@ window.__sbBridge = {
       d.holeMemos = Object.assign({}, d.holeMemos || {}, room.draft.holeMemos);
     }
     if (b.setTab) b.setTab("live");
-    if (b.saveLiveDraft) b.saveLiveDraft();
-    if (b.render) b.render();
-    if (b.updateLiveScorecardPreview) try { b.updateLiveScorecardPreview(); } catch(_) {}
+    window.__sbCoopPulling = true;
+    try {
+      if (b.saveLiveDraft) b.saveLiveDraft();
+      if (b.render) b.render();
+      if (b.updateLiveScorecardPreview) try { b.updateLiveScorecardPreview(); } catch(_) {}
+    } finally {
+      window.__sbCoopPulling = false;
+    }
     updateBar();
     if (!silent && b.toast) b.toast("🔄 최신 스코어를 불러왔어요");
     return true;
@@ -10313,21 +10321,36 @@ window.__sbBridge = {
     else if (b.dataset.act === "sb-coop-sync") pullRoom(false);
   }, true);
   // Sync bar after any render & handle ?sbroom= URL param
-  // Push immediately when a guest uploads/edits something, and pull on interval
+  let pushTimer = null;
+  let lastPushAt = 0;
+  function schedulePush(){
+    if (!coop || !coop.code || coop.role === "view") return;
+    if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = setTimeout(async () => {
+      pushTimer = null;
+      lastPushAt = Date.now();
+      const ok = await pushRoom();
+      if (ok) lastPushAt = Date.now();
+    }, 150);
+  }
+  window.__sbCoop = { schedulePush, push: pushRoom, pull: pullRoom };
   let lastLocalPhotoCount = 0;
   function countMedia(){
-    if (typeof liveDraft === "undefined" || !liveDraft) return 0;
+    const d = window.__sbBridge && window.__sbBridge.getDraft ? window.__sbBridge.getDraft() : null;
+    if (!d) return 0;
     let c = 0;
-    Object.values(liveDraft.holePhotos || {}).forEach(a => c += Array.isArray(a) ? a.length : 0);
-    Object.values(liveDraft.holeVideos || {}).forEach(a => c += Array.isArray(a) ? a.length : 0);
+    Object.values(d.holePhotos || {}).forEach(a => c += Array.isArray(a) ? a.length : 0);
+    Object.values(d.holeVideos || {}).forEach(a => c += Array.isArray(a) ? a.length : 0);
     return c;
   }
   setInterval(async () => {
     updateBar();
     if (!coop || !coop.code || document.hidden) return;
+    if (pushTimer || Date.now() - lastPushAt < 2500) return;
     const mc = countMedia();
-    if (coop.role === "main" || (coop.role === "guest" && mc > lastLocalPhotoCount)){
+    if (coop.role !== "view" && mc > lastLocalPhotoCount){
       lastLocalPhotoCount = mc;
+      lastPushAt = Date.now();
       await pushRoom();
     } else {
       await pullRoom(true);
