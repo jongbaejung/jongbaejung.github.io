@@ -1474,7 +1474,10 @@ table.sc td.par-cell{cursor:pointer}
       return;
     }
     const opener = t.closest("[data-act='live-hole-pop'],[data-act='sb-coop-open'],[data-act='open-auth'],[data-act='open-auth-signup'],[data-act='view-photo'],[data-act='view-video'],#btn-coop-open,#btn-share-img,[data-edit-p],[data-hole-tap]");
-    if (opener) pushPopupGuard();
+    if (opener) {
+      const alreadyOpen = !!(window.__livePopOpen || document.querySelector(".ov.open") || ((document.getElementById("sb-coop-ov")||{}).style||{}).display === "flex");
+      if (!alreadyOpen) pushPopupGuard();
+    }
   }, true);
   function exitNow() {
     leaving = true;
