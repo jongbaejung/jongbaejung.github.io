@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>뉴젠365 무료 라이브 스코어카드 | 태국·해외 골프</title>
-<meta name="description" content="설치·로그인 없이 휴대폰으로 바로 입력하는 무료 라이브 골프 스코어카드. 태국·해외 골프장 등 스마트스코어가 없는 라운딩에서 간편하게 쓰고 카톡으로 공유하세요. 회계프로그램 구매문의: 1661-4632 / 010-8637-8684">
-<meta property="og:title" content="뉴젠365 무료 라이브 스코어카드">
-<meta property="og:description" content="설치·로그인 없이 바로 쓰는 태국·해외 골프 무료 스코어카드! 회계프로그램(세무사랑) 구매문의: 1661-4632 / 010-8637-8684">
+<title>뉴젠365 라이브 스코어카드</title>
+<meta name="description" content="설치·로그인 없이 휴대폰으로 바로 입력하는 라이브 골프 스코어카드. 태국·해외 골프장 등 스마트스코어가 없는 라운딩에서 간편하게 쓰고 카톡으로 공유하세요. 회계프로그램 구매문의: 1661-4632 / 010-8637-8684">
+<meta property="og:title" content="뉴젠365 라이브 스코어카드">
+<meta property="og:description" content="설치·로그인 없이 바로 쓰는 라이브 골프 스코어카드! 회계프로그램(세무사랑) 구매문의: 1661-4632 / 010-8637-8684">
 <meta property="og:type" content="website">
 <style>
 :root{
-  --blue:#0966a0;--blue-d:#074f7e;--sky:#4f8ec7;--blue-soft:#eff6ff;--line:#9db8ce;
-  --ink:#0f172a;--muted:#64748b;--bg:#f1f5f9;--card:#fff;--danger:#dc2626;--accent:#ea580c;
+  --blue:#0966a0;--blue-d:#074f7e;--sky:#4f8ec7;--line:#9db8ce;
+  --ink:#0f172a;--muted:#64748b;--bg:#f1f5f9;--card:#fff;--danger:#dc2626;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif}
 .hdr{background:linear-gradient(135deg,#074f7e,#0966a0 60%,#1d7ec0);color:#fff;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(7,79,126,.22)}
-.hdr-title{font-size:15px;font-weight:900;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
+.hdr-title{font-size:15.5px;font-weight:900;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
 .hdr-sub{font-size:11px;opacity:.9;font-weight:600;margin-top:1px}
 .hdr-link{background:rgba(255,255,255,.18);color:#fff;text-decoration:none;font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:999px;white-space:nowrap;border:1px solid rgba(255,255,255,.32)}
 .wrap{max-width:780px;margin:0 auto;padding:10px 10px 108px}
@@ -69,7 +69,6 @@ table.sc th.s-col,table.sc td.s-col{width:44px;font-weight:900;background:#e0eff
 table.sc td.par-tot{background:#3a79b2;color:#fff;font-weight:900}
 table.sc td.cell{cursor:pointer;background:#fff;vertical-align:middle}
 table.sc td.cell:active{background:#dbeafe}
-table.sc td.cell.active{outline:2.5px solid #f59e0b;outline-offset:-2.5px;background:#fef9c3}
 table.sc td.par-cell{cursor:pointer}
 
 /* Score symbols matching reference screenshot */
@@ -95,21 +94,35 @@ table.sc td.par-cell{cursor:pointer}
 .promo-fixed a{background:#facc15;color:#0f172a;text-decoration:none;font-size:11.5px;font-weight:900;padding:7px 10px;border-radius:8px;white-space:nowrap}
 .promo-fixed a.call{background:#fff;color:#074f7e}
 
-/* Modal */
-.ov{position:fixed;inset:0;z-index:900;background:rgba(15,23,42,.52);display:none;align-items:flex-end;justify-content:center}
+/* Personal-Hub-Matched Live Hole Input Modal */
+.ov{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;padding:12px}
 .ov.open{display:flex}
-.sheet{width:100%;max-width:480px;background:#fff;border-radius:20px 20px 0 0;padding:15px 15px 22px;box-shadow:0 -10px 35px rgba(0,0,0,.25);color:#0f172a}
+.live-pop{width:100%;max-width:480px;max-height:92vh;overflow-y:auto;background:#0c2d48;color:#f1f5f9;border:2px solid #facc15;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:9px}
+.live-pop-hd{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:8px}
+.all-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.all-btn{min-height:38px;border-radius:999px;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;border:1.5px solid transparent}
+.all-birdie{background:#fee2e2;border-color:#f87171;color:#991b1b}
+.all-par{background:#dcfce7;border-color:#4ade80;color:#166534}
+.all-bogey{background:#dbeafe;border-color:#60a5fa;color:#1d4ed8}
+.all-dbl{background:#e0e7ff;border-color:#818cf8;color:#3730a3}
+.all-clr{background:#f1f5f9;border-color:#cbd5e1;color:#475569;grid-column:span 2;min-height:34px;font-size:12.5px}
+
+.pcard{background:#fff;color:#0f172a;border-radius:12px;padding:9px 10px;border:1.5px solid #cbd5e1}
+.pcard-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.pcard-name{font-size:14.5px;font-weight:900;color:#0f172a}
+.pcard-score{font-size:13.5px;font-weight:900;color:#0966a0}
+.pcard-step{display:flex;align-items:center;gap:4px}
+.sbtn{width:34px;height:32px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:17px;font-weight:900;cursor:pointer;line-height:1}
+.qrow{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.qbtn{min-height:35px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:12.5px;font-weight:900;cursor:pointer;padding:0}
+.qbtn.on{background:#0966a0;border-color:#0966a0;color:#fff}
+.qbtn.qb-birdie{color:#dc2626}
+.qbtn.qb-birdie.on{background:#dc2626;border-color:#dc2626;color:#fff}
+.qbtn.qb-par{color:#0f766e}
+.qbtn.qb-par.on{background:#0f766e;border-color:#0f766e;color:#fff}
+
+.sheet{width:100%;max-width:480px;background:#fff;border-radius:16px;padding:15px;box-shadow:0 18px 50px rgba(0,0,0,.35);color:#0f172a;max-height:92vh;overflow:auto}
 .sheet-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.kgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.kbtn{min-height:50px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:16px;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
-.kbtn small{font-size:10.5px;color:#64748b;font-weight:700}
-.kbtn:active{background:#dbeafe;border-color:var(--blue)}
-.kbtn.k-birdie{color:#dc2626;background:#fef2f2;border-color:#fecaca}
-.kbtn.k-par{color:#0f766e;background:#f0fdfa;border-color:#99f6e4}
-.kbtn.k-clr{color:#475569;background:#f1f5f9}
-.p-tabs{display:flex;gap:5px;margin-bottom:10px;overflow-x:auto}
-.ptab{flex:1;min-width:64px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:8px;padding:6px 4px;font-size:12px;font-weight:800;cursor:pointer;text-align:center;white-space:nowrap}
-.ptab.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(15,23,42,.92);color:#fff;padding:9px 15px;border-radius:999px;font-size:13px;font-weight:700;z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
 .toast.show{opacity:1}
 </style>
@@ -118,7 +131,7 @@ table.sc td.par-cell{cursor:pointer}
 
 <header class="hdr">
   <div>
-    <div class="hdr-title">⛳ 뉴젠365 무료 라이브 스코어카드</div>
+    <div class="hdr-title">⛳ 뉴젠365 라이브 스코어카드</div>
     <div class="hdr-sub">로그인·설치 없이 폰에 바로 저장 · 태국/해외 골프 전용</div>
   </div>
   <a class="hdr-link" href="https://newgen365.co.kr" target="_blank" rel="noopener">뉴젠365 ↗</a>
@@ -170,7 +183,7 @@ table.sc td.par-cell{cursor:pointer}
 
     <div class="sc-head">
       <div>
-        <div class="sc-badge">FREE LIVE SCORECARD · NEWGEN365</div>
+        <div class="sc-badge">LIVE SCORECARD · NEWGEN365</div>
         <div class="sc-club" id="disp-club">골프장 미입력</div>
         <div class="sc-meta" id="disp-meta">DATE - · TEE OFF -</div>
       </div>
@@ -184,10 +197,10 @@ table.sc td.par-cell{cursor:pointer}
     <div class="hole-bar">
       <div style="display:flex;align-items:center;gap:5px">
         <button type="button" class="btn small" id="nav-prev">◀</button>
-        <b style="font-size:13px;color:#074f7e" id="nav-label">1번 홀 (PAR 4)</b>
+        <b style="font-size:13px;color:#074f7e" id="nav-label">1번 홀 (PAR 5)</b>
         <button type="button" class="btn small" id="nav-next">▶</button>
       </div>
-      <button type="button" class="btn small primary" id="nav-open-kp">✏️ 현재 홀 입력</button>
+      <button type="button" class="btn small primary" id="nav-open-kp">⛳ 현재 홀 점수 입력</button>
     </div>
     <div class="hole-pills" id="hole-pills" style="margin-bottom:8px"></div>
 
@@ -210,7 +223,7 @@ table.sc td.par-cell{cursor:pointer}
     <!-- Sales Inquiry Box -->
     <div class="inquiry-box">
       <div>
-        <div class="it1">💼 뉴젠365 · 세무사랑 무료 제공</div>
+        <div class="it1">💼 뉴젠365 · 세무사랑</div>
         <div class="it2">회계프로그램 구매문의 : 1661-4632 · 010-8637-8684</div>
       </div>
       <div style="display:flex;gap:5px">
@@ -233,28 +246,35 @@ table.sc td.par-cell{cursor:pointer}
   </div>
 </div>
 
-<!-- Live Hole Keypad Modal (Multi-player fast entry) -->
+<!-- Personal-Hub-Style Live Hole Score Popup (All players + All Birdie/Par/Bogey/Double) -->
 <div class="ov" id="kp-ov">
-  <div class="sheet">
-    <div class="sheet-hd">
-      <div>
-        <div style="font-size:16px;font-weight:900" id="kp-title">1번 홀</div>
-        <div style="font-size:12px;color:#64748b;font-weight:700" id="kp-sub">PAR 4 · 플레이어</div>
-      </div>
-      <button type="button" class="btn small" id="kp-close">닫기</button>
+  <div class="live-pop">
+    <div class="live-pop-hd">
+      <b style="font-size:17.5px;color:#facc15" id="kp-title">⛳ 1번 홀 점수 입력 · PAR 5</b>
+      <button type="button" class="btn small" id="kp-close" style="background:#fff;color:#0f172a;font-weight:900">✕ 닫기</button>
     </div>
-    <div class="p-tabs" id="kp-ptabs"></div>
-    <div class="kgrid" id="kp-grid"></div>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      <button type="button" class="btn" style="flex:1" id="kp-prev">◀ 이전 홀</button>
-      <button type="button" class="btn" style="flex:1" id="kp-next">다음 홀 ▶</button>
+    <div style="display:flex;gap:7px">
+      <button type="button" class="btn small" id="kp-prev" style="flex:1;min-height:38px">◀ 이전 홀</button>
+      <button type="button" class="btn small" id="kp-cycle-par" style="min-height:38px;padding:0 12px;background:#dcfce7;color:#14532d;border-color:#4ade80;font-weight:900">PAR 5</button>
+      <button type="button" class="btn small" id="kp-next" style="flex:1;min-height:38px">다음 홀 ▶</button>
     </div>
+    <!-- All-player quick presets -->
+    <div class="all-grid">
+      <button type="button" class="all-btn all-birdie" data-all-diff="-1">🔴 전원 버디 (-1)</button>
+      <button type="button" class="all-btn all-par" data-all-diff="0">⭕ 전원 파 (0)</button>
+      <button type="button" class="all-btn all-bogey" data-all-diff="1">🟦 전원 보기 (+1)</button>
+      <button type="button" class="all-btn all-dbl" data-all-diff="2">🟦 전원 더블 (+2)</button>
+      <button type="button" class="all-btn all-clr" data-all-diff="CLR">⬜ 이 홀 전원 미입력으로 지우기</button>
+    </div>
+    <!-- Player Cards -->
+    <div id="kp-players" style="display:flex;flex-direction:column;gap:7px"></div>
+    <button type="button" class="btn" id="kp-done" style="min-height:44px;font-weight:900;font-size:15px;background:#facc15;color:#0f172a;border-color:#facc15">✓ 완료 · 스코어카드 보기</button>
   </div>
 </div>
 
 <!-- Share Image Preview Modal -->
-<div class="ov" id="share-ov" style="align-items:center;padding:16px">
-  <div class="sheet" style="border-radius:16px;max-height:92vh;overflow:auto">
+<div class="ov" id="share-ov">
+  <div class="sheet">
     <div class="sheet-hd">
       <b style="font-size:15.5px">🖼️ 공유용 스코어카드 이미지</b>
       <button type="button" class="btn small" id="share-close">닫기</button>
@@ -266,8 +286,8 @@ table.sc td.par-cell{cursor:pointer}
 </div>
 
 <!-- OCR Photo Modal -->
-<div class="ov" id="ocr-ov" style="align-items:center;padding:16px">
-  <div class="sheet" style="border-radius:16px;max-height:92vh;overflow:auto">
+<div class="ov" id="ocr-ov">
+  <div class="sheet">
     <div class="sheet-hd">
       <b style="font-size:15.5px" id="ocr-title">📸 사진 불러오기</b>
       <button type="button" class="btn small" id="ocr-close">닫기</button>
@@ -285,7 +305,7 @@ table.sc td.par-cell{cursor:pointer}
 
 <script>
 (() => {
-  const STORE_KEY = "newgen365_free_score_v2";
+  const STORE_KEY = "newgen365_live_score_v3";
   const OCR_KEY_STORE = "newgen365_ocr_key";
   const DEFAULT_PARS = [5,4,4,3,4,5,4,3,4, 4,4,3,5,3,4,4,5,4];
   function todayStr(){
@@ -299,7 +319,7 @@ table.sc td.par-cell{cursor:pointer}
       tee: "08:00",
       courses: ["OUT", "IN"],
       pars: DEFAULT_PARS.slice(),
-      mode: "sym", // "sym" (박스/원 표기) | "gross" (실타수)
+      mode: "sym",
       curHole: 0,
       players: [
         { name: "플레이어1", scores: Array(18).fill(null) },
@@ -311,7 +331,7 @@ table.sc td.par-cell{cursor:pointer}
   }
   let state = (() => {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
+      const raw = localStorage.getItem(STORE_KEY) || localStorage.getItem("newgen365_free_score_v2");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.players) && parsed.players.length) return parsed;
@@ -320,9 +340,9 @@ table.sc td.par-cell{cursor:pointer}
     return defaultState();
   })();
   let undoStack = [];
-  let active = null; // { type: "score", pIdx, hIdx } | { type: "par", hIdx }
+  let popOpen = false;
   let setupOpen = false;
-  let pendingOcr = null; // { kind: "setup"|"score", dataUrl, mime }
+  let pendingOcr = null;
 
   const $ = id => document.getElementById(id);
   function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {} }
@@ -335,7 +355,7 @@ table.sc td.par-cell{cursor:pointer}
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove("show"), 2300);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2200);
   }
   function esc(s){
     return String(s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
@@ -407,24 +427,18 @@ table.sc td.par-cell{cursor:pointer}
     html += `<th class="t-col">T</th><th class="s-col">타수</th>`;
     html += `</tr></thead><tbody>`;
 
-    // PAR row
     html += `<tr class="par-row"><td class="name-col">PAR</td>`;
     for (let i=0;i<9;i++){
       const hi = startIdx+i;
-      const isAct = active && active.type==="par" && active.hIdx===hi;
-      html += `<td class="par-cell ${isAct?"active":""}" data-par-h="${hi}">${state.pars[hi]}</td>`;
+      html += `<td class="par-cell" data-par-h="${hi}">${state.pars[hi]}</td>`;
     }
     html += `<td class="par-tot">${parSum}</td><td class="par-tot">${parSum}</td></tr>`;
 
-    // Players
     state.players.forEach((p, pi) => {
       html += `<tr><td class="name-col">${esc(p.name)}</td>`;
       for (let i=0;i<9;i++){
         const hi = startIdx+i;
-        const g = p.scores[hi];
-        const par = state.pars[hi];
-        const isAct = active && active.type==="score" && active.pIdx===pi && active.hIdx===hi;
-        html += `<td class="cell ${isAct?"active":""}" data-p="${pi}" data-h="${hi}">${cellHtml(g, par)}</td>`;
+        html += `<td class="cell" data-open-h="${hi}">${cellHtml(p.scores[hi], state.pars[hi])}</td>`;
       }
       const sub = sumHalf(p.scores, startIdx, startIdx+9);
       html += `<td class="t-col">${sub.cnt ? fmtDiff(sub.diff) : ""}</td>`;
@@ -433,6 +447,44 @@ table.sc td.par-cell{cursor:pointer}
     });
     html += `</tbody></table>`;
     $(containerId).innerHTML = html;
+  }
+
+  function renderLivePop(){
+    if (!popOpen) return;
+    const h = Number(state.curHole || 0);
+    const par = Number(state.pars[h] || 4);
+    $("kp-title").textContent = `⛳ ${h+1}번 홀 점수 입력 · PAR ${par}`;
+    $("kp-cycle-par").textContent = `PAR ${par}`;
+    $("kp-prev").disabled = h <= 0;
+    $("kp-next").disabled = h >= 17;
+
+    const quickDiffs = [-1, 0, 1, 2, 3, 4];
+    $("kp-players").innerHTML = state.players.map((p, pi) => {
+      const g = p.scores[h];
+      const has = g !== null && g !== undefined && Number(g) > 0;
+      const diff = has ? Number(g) - par : null;
+      const scoreTxt = has ? `${g}타 (${fmtDiff(diff)})` : "미입력";
+      return `<div class="pcard">
+        <div class="pcard-top">
+          <div>
+            <span class="pcard-name">${esc(p.name)}</span>
+            <span class="pcard-score" style="margin-left:6px">${scoreTxt}</span>
+          </div>
+          <div class="pcard-step">
+            <button type="button" class="sbtn" data-step="${pi}" data-d="-1">−</button>
+            <button type="button" class="sbtn" data-step="${pi}" data-d="1">+</button>
+          </div>
+        </div>
+        <div class="qrow">
+          ${quickDiffs.map(d => {
+            const label = d === 0 ? "파" : (d > 0 ? `+${d}` : `${d}`);
+            const cls = d < 0 ? "qb-birdie" : (d === 0 ? "qb-par" : "");
+            const on = has && diff === d ? "on" : "";
+            return `<button type="button" class="qbtn ${cls} ${on}" data-set-p="${pi}" data-set-diff="${d}">${label}</button>`;
+          }).join("")}
+        </div>
+      </div>`;
+    }).join("");
   }
 
   function render(){
@@ -445,6 +497,19 @@ table.sc td.par-cell{cursor:pointer}
     renderHoleNav();
     renderHalf("tbl-front", 0, state.courses[0] || "HOLE");
     renderHalf("tbl-back", 9, state.courses[1] || "HOLE");
+    renderLivePop();
+  }
+
+  function openPop(h){
+    state.curHole = Math.max(0, Math.min(17, Number(h || 0)));
+    popOpen = true;
+    $("kp-ov").classList.add("open");
+    render();
+  }
+  function closePop(){
+    popOpen = false;
+    $("kp-ov").classList.remove("open");
+    render();
   }
 
   function syncSetupInputs(){
@@ -457,108 +522,80 @@ table.sc td.par-cell{cursor:pointer}
     try { $("f-ocr-key").value = localStorage.getItem(OCR_KEY_STORE) || ""; } catch(_) {}
   }
 
-  function openKeypad(){
-    if (!active) return;
-    const h = active.hIdx;
-    state.curHole = h;
-    const par = Number(state.pars[h] || 4);
-    const grid = $("kp-grid");
-    const ptabs = $("kp-ptabs");
-    if (active.type === "par"){
-      ptabs.innerHTML = "";
-      $("kp-title").textContent = `${h+1}번 홀 PAR 수정`;
-      $("kp-sub").textContent = `현재 PAR ${par}`;
-      grid.innerHTML = [3,4,5,6].map(v =>
-        `<button type="button" class="kbtn ${v===par?"k-par":""}" data-kval="${v}">PAR ${v}</button>`
-      ).join("");
-    } else {
-      const p = state.players[active.pIdx];
-      ptabs.innerHTML = state.players.map((pl, pi) =>
-        `<button type="button" class="ptab ${pi===active.pIdx?"on":""}" data-kp-p="${pi}">${esc(pl.name)}</button>`
-      ).join("");
-      $("kp-title").textContent = `${h+1}번 홀 · ${p.name}`;
-      $("kp-sub").textContent = `PAR ${par} · 선택하면 다음 플레이어로 자동 이동`;
-      const diffs = [-2,-1,0,1,2,3,4,5,6];
-      let html = diffs.map(d => {
-        const g = Math.max(1, par + d);
-        const label = d === 0 ? "0 (파)" : (d > 0 ? `+${d}` : `${d}`);
-        const cls = d < 0 ? "k-birdie" : (d === 0 ? "k-par" : "");
-        return `<button type="button" class="kbtn ${cls}" data-kval="${g}"><span>${label}</span><small>${g}타</small></button>`;
-      }).join("");
-      html += `<button type="button" class="kbtn k-clr" style="grid-column:span 3;min-height:42px" data-kval="CLR">⬜ 미입력으로 지우기</button>`;
-      grid.innerHTML = html;
-    }
-    $("kp-ov").classList.add("open");
-    render();
-  }
-  function closeKeypad(){
-    active = null;
-    $("kp-ov").classList.remove("open");
-    render();
-  }
-
   document.addEventListener("click", (e) => {
     const jh = e.target.closest("[data-jump-h]");
-    if (jh){
-      state.curHole = Number(jh.dataset.jumpH);
+    if (jh){ openPop(Number(jh.dataset.jumpH)); return; }
+    const cell = e.target.closest("[data-open-h]");
+    if (cell){ openPop(Number(cell.dataset.openH)); return; }
+    const pcell = e.target.closest("[data-par-h]");
+    if (pcell){
+      pushUndo();
+      const hi = Number(pcell.dataset.parH);
+      const cur = Number(state.pars[hi] || 4);
+      state.pars[hi] = cur >= 5 ? 3 : cur + 1;
+      save(); render(); toast(`${hi+1}번 홀 PAR ${state.pars[hi]} 변경`);
+      return;
+    }
+    const allB = e.target.closest("[data-all-diff]");
+    if (allB){
+      pushUndo();
+      const h = Number(state.curHole || 0);
+      const par = Number(state.pars[h] || 4);
+      const raw = allB.dataset.allDiff;
+      if (raw === "CLR"){
+        state.players.forEach(p => p.scores[h] = null);
+        toast(`${h+1}번 홀 전원 미입력`);
+      } else {
+        const diff = Number(raw);
+        const val = Math.max(1, par + diff);
+        state.players.forEach(p => p.scores[h] = val);
+        const lbl = diff === -1 ? "전원 버디(-1)" : (diff === 0 ? "전원 파(0)" : (diff === 1 ? "전원 보기(+1)" : "전원 더블(+2)"));
+        toast(`${h+1}번 홀 ${lbl} 반영!`);
+      }
       save(); render();
       return;
     }
-    const td = e.target.closest("td.cell");
-    if (td){
-      active = { type: "score", pIdx: Number(td.dataset.p), hIdx: Number(td.dataset.h) };
-      openKeypad();
-      return;
-    }
-    const ptd = e.target.closest("td.par-cell");
-    if (ptd){
-      active = { type: "par", hIdx: Number(ptd.dataset.parH) };
-      openKeypad();
-      return;
-    }
-    const kpt = e.target.closest("[data-kp-p]");
-    if (kpt && active){
-      active.pIdx = Number(kpt.dataset.kpP);
-      openKeypad();
-      return;
-    }
-    const kb = e.target.closest("[data-kval]");
-    if (kb && active){
+    const qb = e.target.closest("[data-set-p]");
+    if (qb){
       pushUndo();
-      const raw = kb.dataset.kval;
-      if (active.type === "par"){
-        state.pars[active.hIdx] = Number(raw);
-        save(); toast(`${active.hIdx+1}번 홀 PAR ${raw} 저장`);
-        closeKeypad();
-      } else {
-        const val = raw === "CLR" ? null : Number(raw);
-        state.players[active.pIdx].scores[active.hIdx] = val;
-        save();
-        // Advance to next player on same hole, then next hole!
-        if (active.pIdx < state.players.length - 1){
-          active.pIdx += 1;
-          openKeypad();
-        } else if (active.hIdx < 17){
-          active.pIdx = 0;
-          active.hIdx += 1;
-          openKeypad();
-        } else {
-          closeKeypad();
-        }
-      }
+      const h = Number(state.curHole || 0);
+      const par = Number(state.pars[h] || 4);
+      const pi = Number(qb.dataset.setP);
+      const diff = Number(qb.dataset.setDiff);
+      state.players[pi].scores[h] = Math.max(1, par + diff);
+      save(); render();
+      return;
+    }
+    const sb = e.target.closest("[data-step]");
+    if (sb){
+      pushUndo();
+      const h = Number(state.curHole || 0);
+      const par = Number(state.pars[h] || 4);
+      const pi = Number(sb.dataset.step);
+      const d = Number(sb.dataset.d);
+      const cur = state.players[pi].scores[h];
+      const base = (cur !== null && cur !== undefined && Number(cur) > 0) ? Number(cur) : par;
+      state.players[pi].scores[h] = Math.max(1, base + d);
+      save(); render();
+      return;
     }
   });
 
   $("nav-prev").onclick = () => { if (state.curHole > 0){ state.curHole--; save(); render(); } };
   $("nav-next").onclick = () => { if (state.curHole < 17){ state.curHole++; save(); render(); } };
-  $("nav-open-kp").onclick = () => {
-    active = { type: "score", pIdx: 0, hIdx: Number(state.curHole || 0) };
-    openKeypad();
+  $("nav-open-kp").onclick = () => openPop(state.curHole || 0);
+  $("kp-close").onclick = closePop;
+  $("kp-done").onclick = closePop;
+  $("kp-ov").onclick = (e) => { if (e.target === $("kp-ov")) closePop(); };
+  $("kp-prev").onclick = () => { if (state.curHole > 0){ state.curHole--; save(); render(); } };
+  $("kp-next").onclick = () => { if (state.curHole < 17){ state.curHole++; save(); render(); } };
+  $("kp-cycle-par").onclick = () => {
+    pushUndo();
+    const h = Number(state.curHole || 0);
+    const cur = Number(state.pars[h] || 4);
+    state.pars[h] = cur >= 5 ? 3 : cur + 1;
+    save(); render();
   };
-  $("kp-close").onclick = closeKeypad;
-  $("kp-ov").onclick = (e) => { if (e.target === $("kp-ov")) closeKeypad(); };
-  $("kp-prev").onclick = () => { if (active && active.hIdx > 0){ active.hIdx--; openKeypad(); } };
-  $("kp-next").onclick = () => { if (active && active.hIdx < 17){ active.hIdx++; openKeypad(); } };
 
   $("setup-toggle").onclick = () => {
     setupOpen = !setupOpen;
@@ -588,8 +625,7 @@ table.sc td.par-cell{cursor:pointer}
     setupOpen = false;
     $("setup-body").style.display = "none";
     $("setup-label").textContent = "▸ ⚙️ 라운드·동반자 설정 (사진 기초입력)";
-    render();
-    toast("설정을 적용했어요");
+    render(); toast("설정을 적용했어요");
   };
 
   $("mode-sym").onclick = () => { state.mode = "sym"; save(); render(); };
@@ -607,7 +643,7 @@ table.sc td.par-cell{cursor:pointer}
   };
   $("btn-copy-promo").onclick = async () => {
     const url = location.href.split("?")[0];
-    const txt = `⛳ ${state.club || "오늘 라운딩"} 스코어 입력 링크\n설치·로그인 없이 바로 쓰는 무료 라이브 스코어카드!\n${url}\n\n회계프로그램 구매문의 : 1661-4632 / 010-8637-8684\n뉴젠365 (세무사랑) · https://newgen365.co.kr`;
+    const txt = `⛳ ${state.club || "오늘 라운딩"} 스코어 입력 링크\n설치·로그인 없이 바로 쓰는 라이브 스코어카드!\n${url}\n\n회계프로그램 구매문의 : 1661-4632 / 010-8637-8684\n뉴젠365 (세무사랑) · https://newgen365.co.kr`;
     try { await navigator.clipboard.writeText(txt); toast("단톡방 공유 문구를 복사했어요!"); }
     catch(_) { prompt("복사해서 단톡방에 붙여 넣어 주세요:", txt); }
   };
@@ -624,7 +660,7 @@ table.sc td.par-cell{cursor:pointer}
       try { hasKey = !!(localStorage.getItem(OCR_KEY_STORE) || "").trim(); } catch(_) {}
       $("ocr-status").innerHTML = hasKey
         ? "사진이 준비됐어요. <b>자동 인식 실행</b>을 누르면 구장·코스·플레이어·점수를 자동으로 채웁니다."
-        : "공개 무료판은 보안상 개인 API 키가 내장되어 있지 않습니다.<br>자동 인식을 쓰려면 <b>설정 열기</b>에서 본인 Gemini API 키를 입력하거나(기기에만 저장), 사진을 보면서 바로 입력해 주세요.";
+        : "공개 페이지 보안상 개인 API 키가 내장되어 있지 않습니다.<br>자동 인식을 쓰려면 <b>설정 열기</b>에서 Gemini API 키를 입력하거나(기기에만 저장), 사진을 보면서 바로 입력해 주세요.";
       $("ocr-ov").classList.add("open");
     };
     reader.readAsDataURL(file);
@@ -643,10 +679,7 @@ table.sc td.par-cell{cursor:pointer}
     if (!pendingOcr) return;
     let key = "";
     try { key = (localStorage.getItem(OCR_KEY_STORE) || "").trim(); } catch(_) {}
-    if (!key){
-      toast("먼저 설정에서 API 키를 입력해 주세요");
-      return;
-    }
+    if (!key){ toast("먼저 설정에서 API 키를 입력해 주세요"); return; }
     $("ocr-status").textContent = "⏳ AI가 스코어카드 사진을 분석 중이에요...";
     try {
       const b64 = pendingOcr.dataUrl.split(",")[1];
@@ -691,7 +724,7 @@ table.sc td.par-cell{cursor:pointer}
     }
   };
 
-  // High-res PNG Renderer (Blue/White + Ranking Pills + Classic Symbols + Sales Contact Footer)
+  // High-res PNG Renderer
   function renderScorecardPNG(){
     const W = 1080, pad = 34, rowH = 50, hdrH = 44, parH = 40;
     const pCnt = state.players.length;
@@ -705,10 +738,9 @@ table.sc td.par-cell{cursor:pointer}
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, W, H);
 
-    // Header
     ctx.fillStyle = "#0966a0";
     ctx.font = "bold 18px sans-serif";
-    ctx.fillText("FREE LIVE SCORECARD · NEWGEN365", pad, 44);
+    ctx.fillText("LIVE SCORECARD · NEWGEN365", pad, 44);
     ctx.fillStyle = "#0f172a";
     ctx.font = "bold 38px sans-serif";
     ctx.fillText(state.club || "GOLF ROUND", pad, 94);
@@ -721,7 +753,6 @@ table.sc td.par-cell{cursor:pointer}
     ctx.fillStyle = "#0966a0";
     ctx.fillRect(pad, 114, W - pad*2, 4);
 
-    // Top ranking pills
     const ranked = state.players.map((p, idx) => {
       const tot = sumHalf(p.scores, 0, 18);
       return { name: p.name, sum: tot.sum, diff: tot.diff, cnt: tot.cnt, idx };
@@ -759,7 +790,6 @@ table.sc td.par-cell{cursor:pointer}
       const nameW = 136, tW = 74, sW = 82;
       const holeW = (tableW - nameW - tW - sW) / 9;
 
-      // Header row
       ctx.fillStyle = "#0966a0";
       ctx.fillRect(pad, y0, tableW, hdrH);
       ctx.fillStyle = "#fff";
@@ -770,7 +800,6 @@ table.sc td.par-cell{cursor:pointer}
       ctx.fillText("T", pad + nameW + holeW*9 + tW/2, y0 + hdrH/2);
       ctx.fillText("타수", pad + nameW + holeW*9 + tW + sW/2, y0 + hdrH/2);
 
-      // PAR row
       const py = y0 + hdrH;
       ctx.fillStyle = "#4f8ec7";
       ctx.fillRect(pad, py, tableW, parH);
@@ -786,7 +815,6 @@ table.sc td.par-cell{cursor:pointer}
       ctx.fillText(String(pSum), pad + nameW + holeW*9 + tW/2, py + parH/2);
       ctx.fillText(String(pSum), pad + nameW + holeW*9 + tW + sW/2, py + parH/2);
 
-      // Players
       state.players.forEach((p, pi) => {
         const ry = py + parH + pi * rowH;
         ctx.fillStyle = "#fff";
@@ -843,7 +871,6 @@ table.sc td.par-cell{cursor:pointer}
         if (sub.cnt) ctx.fillText(String(sub.sum), pad + nameW + holeW*9 + tW + sW/2, ry + rowH/2);
       });
 
-      // Grid lines
       ctx.strokeStyle = "#9db8ce"; ctx.lineWidth = 1.5;
       for (let i=0;i<=9;i++){
         const x = pad + nameW + holeW*i;
@@ -862,7 +889,6 @@ table.sc td.par-cell{cursor:pointer}
     drawBlock(topH + rankH - 12, 0, state.courses[0] || "OUT");
     drawBlock(topH + rankH - 12 + blockH + gapH, 9, state.courses[1] || "IN");
 
-    // Branded Inquiry Footer Bar
     const fy = H - botH;
     ctx.fillStyle = "#074f7e";
     ctx.fillRect(0, fy, W, botH);
@@ -872,7 +898,7 @@ table.sc td.par-cell{cursor:pointer}
     ctx.fillText("회계프로그램 구매문의 : 1661-4632 · 010-8637-8684", pad, fy + 34);
     ctx.fillStyle = "#e0f2fe";
     ctx.font = "bold 19px sans-serif";
-    ctx.fillText("뉴젠365 · 세무사랑 무료 제공", pad, fy + 66);
+    ctx.fillText("뉴젠365 · 세무사랑", pad, fy + 66);
     ctx.textAlign = "right";
     ctx.fillStyle = "#fff";
     ctx.font = "bold 21px sans-serif";
@@ -893,7 +919,7 @@ table.sc td.par-cell{cursor:pointer}
         await navigator.share({
           files: [file],
           title: `${state.club} 스코어카드`,
-          text: "뉴젠365 무료 라이브 스코어카드 · 회계프로그램 구매문의 1661-4632 / 010-8637-8684"
+          text: "뉴젠365 라이브 스코어카드 · 회계프로그램 구매문의 1661-4632 / 010-8637-8684"
         });
         return;
       }
