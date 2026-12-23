@@ -137,13 +137,14 @@ table.sc td.par-cell{cursor:pointer}
 .ov.open{display:flex}
 .live-pop{width:100%;max-width:480px;max-height:92vh;overflow-y:auto;background:#0c2d48;color:#f1f5f9;border:2px solid #facc15;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:9px}
 .live-pop-hd{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:8px}
-.all-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.all-btn{min-height:38px;border-radius:999px;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;border:1.5px solid transparent}
-.all-birdie{background:#fee2e2;border-color:#f87171;color:#991b1b}
+.all-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.all-btn{min-height:54px;border-radius:12px;font-size:12px;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px solid transparent;line-height:1.15;padding:4px 2px}
+.all-btn .bi{font-size:15px;line-height:1}
 .all-par{background:#dcfce7;border-color:#4ade80;color:#166534}
 .all-bogey{background:#dbeafe;border-color:#60a5fa;color:#1d4ed8}
 .all-dbl{background:#e0e7ff;border-color:#818cf8;color:#3730a3}
-.all-clr{background:#f1f5f9;border-color:#cbd5e1;color:#475569;grid-column:span 2;min-height:34px;font-size:12.5px}
+.all-lock{background:#fff7ed;border-color:#fb923c;color:#9a3412}
+.all-lock.locked{background:#fef3c7;border-color:#f59e0b;color:#92400e}
 
 .pcard{background:#fff;color:#0f172a;border-radius:12px;padding:9px 10px;border:1.5px solid #cbd5e1}
 .pcard-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
@@ -302,13 +303,7 @@ table.sc td.par-cell{cursor:pointer}
       <button type="button" class="btn small" id="kp-next" style="flex:1;min-height:38px">다음 홀 ▶</button>
     </div>
     <div id="kp-lock-area"></div>
-    <div class="all-grid" id="kp-all-grid">
-      <button type="button" class="all-btn all-birdie" data-all-diff="-1">🔴 전원 버디 (-1)</button>
-      <button type="button" class="all-btn all-par" data-all-diff="0">⭕ 전원 파 (0)</button>
-      <button type="button" class="all-btn all-bogey" data-all-diff="1">🟦 전원 보기 (+1)</button>
-      <button type="button" class="all-btn all-dbl" data-all-diff="2">🟦 전원 더블 (+2)</button>
-      <button type="button" class="all-btn all-clr" data-all-diff="CLR">⬜ 이 홀 전원 미입력으로 지우기</button>
-    </div>
+    <div class="all-grid" id="kp-all-grid"></div>
     <div id="kp-players" style="display:flex;flex-direction:column;gap:7px"></div>
     <button type="button" class="btn" id="kp-done" style="min-height:44px;font-weight:900;font-size:15px;background:#facc15;color:#0f172a;border-color:#facc15">✓ 완료 · 스코어카드 보기</button>
   </div>
@@ -746,25 +741,33 @@ table.sc td.par-cell{cursor:pointer}
     $("kp-next").disabled = h >= 17;
 
     let lockHtml = "";
-    if (isMain){
-      lockHtml = locked
-        ? `<button type="button" class="btn small" id="kp-toggle-lock" style="width:100%;background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;font-weight:900">🔒 이 홀 마감됨 · 탭해서 마감 해제 (동반자 수정 불가)</button>`
-        : `<button type="button" class="btn small" id="kp-toggle-lock" style="width:100%;background:#fff7ed;border:1.5px solid #fb923c;color:#9a3412;font-weight:900">🔓 이 홀 마감하기 (마감 후 동반자 수정 불가)</button>`;
-    } else if (locked){
+    if (!isMain && locked){
       lockHtml = `<div class="lock-banner">🔒 메인이 마감한 홀입니다 — 수정할 수 없어요</div>`;
-    } else if (coop && coop.role === "view"){
+    } else if (!isMain && coop && coop.role === "view"){
       lockHtml = `<div class="lock-banner">👀 보기 전용 모드입니다 — 입력하려면 비번으로 입장해 주세요</div>`;
     }
     $("kp-lock-area").innerHTML = lockHtml;
-    const tgl = $("kp-toggle-lock");
-    if (tgl) tgl.onclick = () => {
-      if (!Array.isArray(state.lockedHoles)) state.lockedHoles = Array(18).fill(false);
-      state.lockedHoles[h] = !state.lockedHoles[h];
-      save(); render();
-      toast(state.lockedHoles[h] ? `🔒 ${h+1}번 홀을 마감했어요` : `🔓 ${h+1}번 홀 마감을 해제했어요`);
-    };
 
-    $("kp-all-grid").style.display = editable ? "grid" : "none";
+    const allGrid = $("kp-all-grid");
+    if (editable){
+      allGrid.style.display = "grid";
+      allGrid.style.gridTemplateColumns = isMain ? "repeat(4,1fr)" : "repeat(3,1fr)";
+      allGrid.innerHTML = `
+        <button type="button" class="all-btn all-par" data-all-diff="0"><span class="bi">⭕</span><span>전원 파</span></button>
+        <button type="button" class="all-btn all-bogey" data-all-diff="1"><span class="bi">🟦</span><span>전원 보기</span></button>
+        <button type="button" class="all-btn all-dbl" data-all-diff="2"><span class="bi">🟦</span><span>전원 더블</span></button>
+        ${isMain ? `<button type="button" class="all-btn all-lock ${locked?"locked":""}" id="kp-toggle-lock"><span class="bi">${locked?"🔒":"🔓"}</span><span>${locked?"마감됨":"홀 마감"}</span></button>` : ""}
+      `;
+      const tgl = $("kp-toggle-lock");
+      if (tgl) tgl.onclick = () => {
+        if (!Array.isArray(state.lockedHoles)) state.lockedHoles = Array(18).fill(false);
+        state.lockedHoles[h] = !state.lockedHoles[h];
+        save(); render();
+        toast(state.lockedHoles[h] ? `🔒 ${h+1}번 홀을 마감했어요` : `🔓 ${h+1}번 홀 마감을 해제했어요`);
+      };
+    } else {
+      allGrid.style.display = "none";
+    }
 
     const quickDiffs = [-1, 0, 1, 2, 3, 4];
     $("kp-players").innerHTML = state.players.map((p, pi) => {
