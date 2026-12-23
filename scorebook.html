@@ -5708,9 +5708,7 @@ function renderScorecardToCanvas(r){
           if (v > 0) {
             const pVal = Number(parArr[i] || 4);
             const diff = v - pVal;
-            ctx.fillStyle = diff < 0 ? BLUE_DARK : TEXT_DARK;
-            ctx.font = "600 21px 'Pretendard', -apple-system, sans-serif";
-            ctx.fillText(String(diff), x + colHoleW / 2, curY + 31);
+            drawScoreCell(ctx, x + colHoleW / 2, curY + 25, String(diff), diff);
           }
           x += colHoleW;
         }
