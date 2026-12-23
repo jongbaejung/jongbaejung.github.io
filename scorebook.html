@@ -4134,8 +4134,9 @@ function viewLiveInput() {
           `).join("")}
         </div>
       ` : ""}
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn" data-act="live-share-viewer" style="flex:1 1 100%;min-height:44px;justify-content:center;border-color:#dc2626;color:#b91c1c;background:#fff5f5;font-weight:700">🔴 동반자 실시간 보기 링크 초대/복사</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn" data-act="live-share-kakao" style="flex:1.15;min-height:44px;justify-content:center;background:#fee500;border:1.5px solid #e5ce00;color:#191919;font-weight:900">💬 카톡/공유</button>
+        <button class="btn primary" data-act="live-share-copy" style="flex:1;min-height:44px;justify-content:center;font-weight:800">📋 링크 복사</button>
       </div>
       ${liveDraft.liveShareEnabled && currentUser && liveDraft.liveShareId ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:11.5px;color:#475569;word-break:break-all">
         <b>공유 링크:</b> ${esc(`${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(liveDraft.liveShareId)}`)}
@@ -8151,26 +8152,40 @@ document.addEventListener("click", async e=>{
     if(r) openShareCardModal(r);
     return;
   }
-  if(a==="live-share-viewer"){
+  if(a==="live-share-kakao" || a==="live-share-copy" || a==="live-share-viewer"){
     if(!currentUser){ authModalOpen = true; toast("로그인해야 실시간 공유 링크를 만들 수 있어요."); render(); return; }
     const sid = ensureLiveShareId();
     liveDraft.liveShareEnabled = true;
     saveLiveDraft();
     render();
-    const shareUrlNow = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`; if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(shareUrlNow).catch(()=>{}); if(navigator.share) navigator.share({ title: `⛳ ${liveDraft.course || "실시간"} 스코어카드`, text: "실시간 스코어카드 같이 보세요!", url: shareUrlNow }).catch(()=>{}); toast("🔴 실시간 공유 링크를 만들었어요! 아래 링크를 보내세요."); pushLiveShareNow().then(ok => {
-      const shareUrl = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`;
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(shareUrl).catch(()=>{});
+    const shareUrl = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`;
+    const shareTitle = `⛳ ${liveDraft.course || "실시간"} 스코어카드`;
+    const shareTxt = `⛳ ${liveDraft.course || "오늘 라운딩"} 실시간 스코어카드 같이 보세요!\n${shareUrl}`;
+    pushLiveShareNow().catch(()=>{});
+    if(a==="live-share-copy"){
+      try {
+        if(navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(shareUrl);
+        else throw new Error("no clip");
+        toast("📋 실시간 공유 링크를 복사했어요!");
+      } catch(_) {
+        prompt("복사해서 단톡방에 공유해 주세요:", shareUrl);
       }
-      if(navigator.share){
-        navigator.share({
-          title: `⛳ ${liveDraft.course || "실시간"} 스코어카드`,
-          text: `실시간 스코어카드 같이 보세요!`,
-          url: shareUrl
-        }).catch(()=>{});
+      return;
+    }
+    if(navigator.share){
+      try {
+        await navigator.share({ title: shareTitle, text: shareTxt, url: shareUrl });
+        return;
+      } catch(err) {
+        if(err && err.name === "AbortError") return;
       }
-      toast(ok ? "🔴 실시간 공유 링크가 복사됐어요! 동반자분께 보내세요." : "링크를 복사했어요! (인터넷 연결 시 자동 동기화)");
-    });
+    }
+    try {
+      if(navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(shareTxt);
+      toast("공유 창이 안 열려 문구와 링크를 복사했어요!");
+    } catch(_) {
+      prompt("복사해서 단톡방에 공유해 주세요:", shareTxt);
+    }
     return;
   }
   if(a==="lv-viewer-unlock"){
