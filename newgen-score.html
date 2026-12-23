@@ -316,7 +316,8 @@ table.sc td.par-cell{cursor:pointer}
       <div style="font-weight:900;color:#074f7e;margin-bottom:4px" id="coop-active-title">방 연결됨</div>
       <div style="color:#1e3a8a;margin-bottom:8px" id="coop-active-desc"></div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">
-        <button type="button" class="btn small primary" style="flex:1" id="coop-copy-invite">📋 초대 링크 복사</button>
+        <button type="button" class="btn small" style="flex:1.15;background:#fee500;border-color:#e5ce00;color:#191919;font-weight:900" id="coop-share-invite">💬 카톡/공유</button>
+        <button type="button" class="btn small primary" style="flex:1" id="coop-copy-invite">📋 링크 복사</button>
         <button type="button" class="btn small danger" id="coop-leave">방 나가기</button>
       </div>
     </div>
@@ -1303,13 +1304,36 @@ table.sc td.par-cell{cursor:pointer}
     $("coop-ov").classList.remove("open");
     render(); toast("혼자 기록 모드로 돌아왔어요");
   };
-  $("coop-copy-invite").onclick = async () => {
-    if (!coop || !coop.code) return;
+  function buildCoopInviteText(){
+    if (!coop || !coop.code) return { link: "", txt: "" };
     const base = location.href.split("?")[0];
     const link = `${base}?room=${encodeURIComponent(coop.code)}`;
     const pwNote = coop.guestPwHint ? `\n동반자 입력 비번: ${coop.guestPwHint}` : "";
-    const txt = `⛳ ${state.club || "오늘 라운딩"} 함께 입력 링크\n연결번호: ${coop.code}${pwNote}\n${link}\n\n뉴젠365 · 회계/ERP/그룹웨어/인사관리 1661-4632`;
-    try { await navigator.clipboard.writeText(txt); toast("초대 링크를 복사했어요!"); }
+    const txt = `⛳ ${state.club || "오늘 라운딩"} 함께 입력 초대\n연결번호: ${coop.code}${pwNote}\n${link}\n\n뉴젠365 · 회계/ERP/그룹웨어/인사관리 1661-4632`;
+    return { link, txt };
+  }
+  $("coop-share-invite").onclick = async () => {
+    const { link, txt } = buildCoopInviteText();
+    if (!link) return;
+    if (navigator.share){
+      try {
+        await navigator.share({
+          title: `⛳ ${state.club || "뉴젠365"} 함께 입력 초대`,
+          text: txt,
+          url: link
+        });
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    try { await navigator.clipboard.writeText(txt); toast("공유 창이 안 열려 초대 문구를 복사했어요! 카톡에 붙여 넣어 주세요"); }
+    catch(_) { prompt("복사해서 단톡방에 공유해 주세요:", txt); }
+  };
+  $("coop-copy-invite").onclick = async () => {
+    const { txt } = buildCoopInviteText();
+    if (!txt) return;
+    try { await navigator.clipboard.writeText(txt); toast("초대 링크와 연결번호를 복사했어요!"); }
     catch(_) { prompt("복사해서 단톡방에 공유해 주세요:", txt); }
   };
   $("coop-btn-create").onclick = async () => {
