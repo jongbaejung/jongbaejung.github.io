@@ -5421,10 +5421,10 @@ function drawScoreCell(ctx, cx, cy, val, diff){
     ctx.fillStyle = "#111827";
     ctx.font = "800 17.5px 'Pretendard', -apple-system, sans-serif";
     ctx.fillText(String(val), cx, cy + 6);
-  } else if(diff === 0){ // 파
+  } else if(diff === 0){ // 파 (약간 더 큰 동글한 O 표시)
     ctx.fillStyle = "#111827";
-    ctx.font = "800 19.5px 'Pretendard', -apple-system, sans-serif";
-    ctx.fillText(String(val), cx, cy + 6.5);
+    ctx.font = "800 25px 'Pretendard', -apple-system, sans-serif";
+    ctx.fillText(String(val) === "0" ? "O" : String(val), cx, cy + 8.5);
   } else if(diff === 1){ // 보기 (파란 단선 사각형)
     ctx.strokeStyle = "#3b6eb5";
     ctx.lineWidth = 1.8;
