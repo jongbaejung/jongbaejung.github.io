@@ -742,9 +742,82 @@ textarea.inp{min-height:74px;resize:vertical}
       livePin: "",
       shareFamily: false,
       sharedWith: ["all"],
+      expenses: [],
       spotIdx: 0,
       spots: [{ id: newId("sp"), title: "첫 번째 장면", time: nowTimeStr(), place: "", note: "", photos: [], videos: [] }]
     };
+  }
+
+  const EXP_CATS = ["항공", "숙소", "렌터카", "골프", "식사", "교통", "쇼핑", "기타"];
+  function fmtWon(n) {
+    const num = Math.round(Number(n) || 0);
+    return num.toLocaleString("ko-KR") + "원";
+  }
+  function tripExpensesList(t) {
+    return Array.isArray(t?.expenses) ? t.expenses : [];
+  }
+  function tripExpenseTotal(t) {
+    return tripExpensesList(t).reduce((s, e) => s + (Number(e?.amount) || 0), 0);
+  }
+  function renderExpenseBlock(target, mode, tripId) {
+    const list = tripExpensesList(target);
+    const total = list.reduce((s, e) => s + (Number(e?.amount) || 0), 0);
+    if (mode === "family" && !list.length) return "";
+    const catMap = {};
+    list.forEach(e => {
+      const c = String(e?.category || "기타");
+      catMap[c] = (catMap[c] || 0) + (Number(e?.amount) || 0);
+    });
+    const catChips = Object.entries(catMap).map(([c, amt]) =>
+      `<span style="background:#fff;border:1px solid #fed7aa;color:#9a3412;border-radius:999px;padding:2px 8px;font-size:11.5px;font-weight:800">${esc(c)} ${fmtWon(amt)}</span>`
+    ).join("");
+    const prefix = mode === "live" ? "exp-live" : `exp-saved-${esc(tripId)}`;
+    const addAct = mode === "live" ? "exp-add-live" : "exp-add-saved";
+    const delAct = mode === "live" ? "exp-del-live" : "exp-del-saved";
+    const canEdit = mode !== "family";
+    const rowsHtml = list.length ? list.map((e, i) => `
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 9px;background:#fff;border:1px solid #e2e8f0;border-radius:9px;font-size:12.5px">
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:2px">
+            <span style="background:#ffedd5;color:#9a3412;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:800">${esc(e.category || "기타")}</span>
+            ${e.date ? `<span style="color:#64748b;font-size:11.5px">${esc(e.date)}</span>` : ""}
+            ${e.method ? `<span style="color:#64748b;font-size:11px">· ${esc(e.method)}</span>` : ""}
+          </div>
+          <div style="color:#0f172a;font-weight:700;word-break:break-word">${esc(e.item || "(항목 없음)")}</div>
+          ${e.memo ? `<div style="color:#64748b;font-size:11.5px;margin-top:1px">${esc(e.memo)}</div>` : ""}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          <b style="color:#c2410c;font-size:13px;white-space:nowrap">${fmtWon(e.amount)}</b>
+          ${canEdit ? `<button type="button" data-act="${delAct}" data-id="${esc(tripId)}" data-eid="${esc(e.id)}" data-idx="${i}" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:800;cursor:pointer" title="삭제">✕</button>` : ""}
+        </div>
+      </div>`).join("") : `<div style="font-size:12.5px;color:#64748b;padding:4px 2px">아직 입력된 경비가 없어요. 아래에서 바로 추가할 수 있어요.</div>`;
+    const formHtml = canEdit ? `
+      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #fdba74;display:flex;flex-direction:column;gap:6px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <input id="${prefix}-date" type="date" class="inp" value="${todayStr()}" style="font-size:12.5px;padding:7px 8px">
+          <select id="${prefix}-cat" class="inp" style="font-size:12.5px;padding:7px 8px;font-weight:700">
+            ${EXP_CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}
+          </select>
+        </div>
+        <input id="${prefix}-item" class="inp" placeholder="항목명 (예: 진에어 항공권, 흑돼지, 숙소)" style="font-size:13px;padding:7px 9px">
+        <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:6px">
+          <input id="${prefix}-amt" type="number" inputmode="numeric" class="inp" placeholder="금액 (원)" style="font-size:13px;padding:7px 9px">
+          <input id="${prefix}-method" class="inp" placeholder="결제수단 (선택)" style="font-size:12.5px;padding:7px 9px">
+        </div>
+        <button type="button" class="btn small primary" data-act="${addAct}" data-id="${esc(tripId)}" style="width:100%;min-height:38px;justify-content:center;font-weight:800;background:#ea580c;border-color:#ea580c">+ 경비 추가</button>
+      </div>` : "";
+    const wrapOpen = mode === "live"
+      ? `<div class="card" style="background:#fff7ed;border:1.5px solid #fdba74">`
+      : `<div style="margin:8px 0 10px;padding:10px 11px;border-radius:11px;background:#fff7ed;border:1.5px solid #fdba74">`;
+    return `${wrapOpen}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <b style="font-size:14.5px;color:#9a3412">💰 여행 경비 (${list.length}건)</b>
+        <b style="font-size:16px;color:#c2410c">총 ${fmtWon(total)}</b>
+      </div>
+      ${catChips ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">${catChips}</div>` : ""}
+      <div style="display:flex;flex-direction:column;gap:5px">${rowsHtml}</div>
+      ${formHtml}
+    </div>`;
   }
 
   function loadLiveDraft() {
@@ -1304,6 +1377,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         })() : `<div style="margin-top:8px;font-size:12.5px;color:var(--muted)">👤 개인 계정 모드: 내 여행·추억만 따로 보관됩니다.</div>`}
       </div>
 
+      ${renderExpenseBlock(liveDraft, "live", "")}
+
       <div class="card">
         <div class="spot-nav">
           <b style="font-size:15px;color:#166534">📍 장면 #${sIdx+1} / ${spots.length}</b>
@@ -1372,12 +1447,13 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const opened = openedTripId === t.id;
       const totalPhotos = (t.spots||[]).reduce((s,x)=>s+(x.photos?.length||0),0);
       const totalVideos = (t.spots||[]).reduce((s,x)=>s+(x.videos?.length||0),0);
+      const totalExp = tripExpenseTotal(t);
       return `<div class="trip-item">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
           <div style="cursor:pointer;flex:1" data-act="toggle-trip" data-id="${esc(t.id)}">
             <div style="font-size:12px;color:var(--muted);font-weight:700">${esc(t.category || "")} · ${esc(t.startDate || "")}${t.endDate && t.endDate!==t.startDate ? " ~ " + esc(t.endDate) : ""}</div>
             <b style="font-size:16px;display:block;margin:2px 0">${esc(t.title || "제목 없는 기록")}</b>
-            <div style="font-size:12.5px;color:var(--muted)">${t.place ? "📍 "+esc(t.place)+" · " : ""}장면 ${(t.spots||[]).length}개 · 📷 ${totalPhotos} · 🎬 ${totalVideos}</div>
+            <div style="font-size:12.5px;color:var(--muted)">${t.place ? "📍 "+esc(t.place)+" · " : ""}장면 ${(t.spots||[]).length}개 · 📷 ${totalPhotos} · 🎬 ${totalVideos}${totalExp ? " · 💰 " + fmtWon(totalExp) : ""}</div>
           </div>
           <button class="btn small" data-act="toggle-trip" data-id="${esc(t.id)}">${opened ? "접기" : "열기"}</button>
         </div>
@@ -1408,6 +1484,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
               <button class="btn small" data-act="edit-saved" data-id="${esc(t.id)}">✏️ 이어서 편집</button>
               <button class="btn small danger" data-act="del-saved" data-id="${esc(t.id)}">🗑️ 삭제</button>
             </div>
+            ${renderExpenseBlock(t, "saved", t.id)}
             ${(t.spots||[]).map((sp, i) => `
               <div class="spot-card">
                 <div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px">
@@ -1584,6 +1661,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
               <button class="btn small blue" data-act="share-family-trip" data-id="${esc(t.id)}" data-uid="${esc(t._ownerId)}">🔗 다른 사람에게 뷰어 링크 공유</button>
             </div>
+            ${renderExpenseBlock(t, "family", t.id)}
             ${(t.spots||[]).map((sp, i) => `
               <div class="spot-card">
                 <div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px">
@@ -2464,6 +2542,64 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (a === "toggle-trip") {
       openedTripId = openedTripId === t.dataset.id ? "" : t.dataset.id;
       render(); return;
+    }
+    if (a === "exp-add-live" && liveDraft) {
+      const date = String(document.getElementById("exp-live-date")?.value || todayStr()).trim();
+      const cat = String(document.getElementById("exp-live-cat")?.value || "기타").trim();
+      const item = String(document.getElementById("exp-live-item")?.value || "").trim();
+      const amtRaw = String(document.getElementById("exp-live-amt")?.value || "").replace(/[^\d.-]/g, "");
+      const amount = Math.round(Number(amtRaw) || 0);
+      const method = String(document.getElementById("exp-live-method")?.value || "").trim();
+      if (!item || !amount) { toast("항목명과 금액을 입력해 주세요."); return; }
+      if (!Array.isArray(liveDraft.expenses)) liveDraft.expenses = [];
+      liveDraft.expenses.push({ id: newId("exp"), date, category: cat, item, amount, method, memo: "" });
+      saveLiveDraft(); scheduleLivePush(); render();
+      toast(`경비 추가됨 (${fmtWon(amount)})`);
+      return;
+    }
+    if (a === "exp-del-live" && liveDraft) {
+      if (!confirm("이 경비 항목을 삭제할까요?")) return;
+      if (!Array.isArray(liveDraft.expenses)) liveDraft.expenses = [];
+      const eid = t.dataset.eid;
+      if (eid) liveDraft.expenses = liveDraft.expenses.filter(x => x.id !== eid);
+      else liveDraft.expenses.splice(Number(t.dataset.idx), 1);
+      saveLiveDraft(); scheduleLivePush(); render();
+      toast("경비 항목을 삭제했어요.");
+      return;
+    }
+    if (a === "exp-add-saved") {
+      const tid = t.dataset.id;
+      const found = trips.find(x => x.id === tid);
+      if (!found) return;
+      const prefix = `exp-saved-${tid}`;
+      const date = String(document.getElementById(`${prefix}-date`)?.value || todayStr()).trim();
+      const cat = String(document.getElementById(`${prefix}-cat`)?.value || "기타").trim();
+      const item = String(document.getElementById(`${prefix}-item`)?.value || "").trim();
+      const amtRaw = String(document.getElementById(`${prefix}-amt`)?.value || "").replace(/[^\d.-]/g, "");
+      const amount = Math.round(Number(amtRaw) || 0);
+      const method = String(document.getElementById(`${prefix}-method`)?.value || "").trim();
+      if (!item || !amount) { toast("항목명과 금액을 입력해 주세요."); return; }
+      if (!Array.isArray(found.expenses)) found.expenses = [];
+      found.expenses.push({ id: newId("exp"), date, category: cat, item, amount, method, memo: "" });
+      const ok = await saveTrips();
+      if (!ok) { toast("저장에 실패했어요. 다시 시도해 주세요."); return; }
+      render();
+      toast(`경비 추가됨 (${fmtWon(amount)})`);
+      return;
+    }
+    if (a === "exp-del-saved") {
+      const tid = t.dataset.id;
+      const found = trips.find(x => x.id === tid);
+      if (!found || !confirm("이 경비 항목을 삭제할까요?")) return;
+      if (!Array.isArray(found.expenses)) found.expenses = [];
+      const eid = t.dataset.eid;
+      if (eid) found.expenses = found.expenses.filter(x => x.id !== eid);
+      else found.expenses.splice(Number(t.dataset.idx), 1);
+      const ok = await saveTrips();
+      if (!ok) { toast("저장에 실패했어요. 다시 시도해 주세요."); return; }
+      render();
+      toast("경비 항목을 삭제했어요.");
+      return;
     }
     if (a === "edit-saved") {
       const found = trips.find(x => x.id === t.dataset.id);
