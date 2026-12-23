@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>뉴젠365 라이브 스코어카드</title>
-<meta name="description" content="설치·로그인 없이 휴대폰으로 바로 입력하는 라이브 골프 스코어카드. 태국·해외 골프장 등 스마트스코어가 없는 라운딩에서 간편하게 쓰고 카톡으로 공유하세요. 회계프로그램·ERP·그룹웨어·인사관리 구매문의: 1661-4632 / 010-8637-8684">
+<meta name="description" content="설치·로그인 없이 휴대폰으로 바로 입력·저장하는 라이브 골프 스코어카드. 태국·해외 골프장 등 스마트스코어가 없는 라운딩에서 간편하게 쓰고 카톡으로 공유하세요. 회계프로그램·ERP·그룹웨어·인사관리 구매문의: 1661-4632 / 010-8637-8684">
 <meta property="og:title" content="뉴젠365 라이브 스코어카드">
 <meta property="og:description" content="설치·로그인 없이 바로 쓰는 라이브 골프 스코어카드! 회계프로그램·ERP·그룹웨어·인사관리 구매문의: 1661-4632 / 010-8637-8684">
 <meta property="og:type" content="website">
@@ -29,7 +29,6 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:800;cursor:pointer;min-height:40px;text-decoration:none}
 .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
 .btn.green{background:#0f766e;border-color:#0f766e;color:#fff}
-.btn.amber{background:#fffbeb;border-color:#fcd34d;color:#92400e}
 .btn.danger{background:#fef2f2;border-color:#fecaca;color:var(--danger)}
 .btn.small{min-height:34px;padding:5px 10px;font-size:12px}
 .btn-row{display:flex;gap:6px;flex-wrap:wrap}
@@ -49,7 +48,7 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-
 .hpill.cur{background:var(--blue);border-color:var(--blue);color:#fff}
 .hpill.done{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}
 
-/* SmartScore Blue/White Table with Classic Symbols */
+/* SmartScore Blue/White Table */
 .sc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:2px 2px 8px;border-bottom:2px solid var(--blue);margin-bottom:8px;flex-wrap:wrap}
 .sc-club{font-size:17.5px;font-weight:900;color:#0f172a;letter-spacing:-.02em}
 .sc-meta{font-size:11.5px;color:#475569;font-weight:700}
@@ -63,25 +62,29 @@ table.sc{width:100%;border-collapse:collapse;min-width:540px;table-layout:fixed;
 table.sc th,table.sc td{border:1px solid var(--line);text-align:center;padding:0;height:40px;font-size:13px;color:#0f172a}
 table.sc thead th{background:var(--blue);color:#fff;font-size:12px;font-weight:900;height:34px;border-color:#0b5a8d}
 table.sc tr.par-row td{background:var(--sky);color:#fff;font-weight:800;font-size:12.5px;height:32px;border-color:#3f7eb7}
-table.sc th.name-col,table.sc td.name-col{width:74px;font-weight:900;font-size:12.5px;padding:0 4px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+table.sc th.name-col,table.sc td.name-col{width:78px;font-weight:900;font-size:12.5px;padding:0 4px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;cursor:pointer}
+table.sc td.name-col:active{background:#dbeafe}
+.p-edit-btn{display:inline-flex;align-items:center;justify-content:center;gap:2px;background:transparent;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+.p-edit-ic{font-size:10.5px;opacity:.55}
 table.sc th.t-col,table.sc td.t-col{width:40px;font-weight:900;background:#f0f7fc;color:#074f7e;font-size:12.5px}
 table.sc th.s-col,table.sc td.s-col{width:44px;font-weight:900;background:#e0effa;color:#074f7e;font-size:13px}
 table.sc td.par-tot{background:#3a79b2;color:#fff;font-weight:900}
 table.sc td.cell{cursor:pointer;background:#fff;vertical-align:middle}
 table.sc td.cell:active{background:#dbeafe}
-table.sc td.name-col{cursor:pointer}
-table.sc td.name-col:active{background:#dbeafe}
-.p-edit-btn{display:inline-flex;align-items:center;justify-content:center;gap:2px;background:transparent;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
-.p-edit-ic{font-size:10.5px;opacity:.55}
 table.sc td.par-cell{cursor:pointer}
 
-/* Score symbols matching reference screenshot */
+/* Classic SmartScore symbols */
 .mk{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;font-size:13px;font-weight:900;line-height:1}
 .mk-par{color:#0f172a;font-weight:800}
 .mk-birdie{border:1.8px solid #dc2626;border-radius:50%;color:#dc2626}
 .mk-eagle{border:3px double #b91c1c;border-radius:50%;color:#b91c1c;width:28px;height:28px}
 .mk-bogey{border:1.6px solid #2563eb;border-radius:2px;color:#1e3a8a}
 .mk-dbl{border:3.2px double #2563eb;border-radius:2px;color:#1e3a8a;width:28px;height:28px}
+
+/* Saved rounds list */
+.saved-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-top:6px}
+.saved-item .st1{font-size:13.5px;font-weight:900;color:#0f172a}
+.saved-item .st2{font-size:11.5px;color:#475569;margin-top:2px}
 
 /* Inquiry / Brand block */
 .inquiry-box{margin-top:8px;padding:10px 12px;border-radius:11px;background:#f0f7fc;border:1.5px solid #93c5fd;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -98,7 +101,7 @@ table.sc td.par-cell{cursor:pointer}
 .promo-fixed a{background:#facc15;color:#0f172a;text-decoration:none;font-size:11.5px;font-weight:900;padding:7px 10px;border-radius:8px;white-space:nowrap}
 .promo-fixed a.call{background:#fff;color:#074f7e}
 
-/* Personal-Hub-Matched Live Hole Input Modal */
+/* Live Hole Score Popup */
 .ov{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;padding:12px}
 .ov.open{display:flex}
 .live-pop{width:100%;max-width:480px;max-height:92vh;overflow-y:auto;background:#0c2d48;color:#f1f5f9;border:2px solid #facc15;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:9px}
@@ -142,27 +145,23 @@ table.sc td.par-cell{cursor:pointer}
 </header>
 
 <main class="wrap">
-  <!-- Collapsible Setup + Photo Setup Import -->
+  <!-- Collapsible Setup -->
   <section class="card" style="padding:10px 12px">
     <button type="button" class="fold-btn" id="setup-toggle">
-      <b style="font-size:14px;color:#074f7e" id="setup-label">▸ ⚙️ 라운드·동반자 설정 (사진 기초입력)</b>
+      <b style="font-size:14px;color:#074f7e" id="setup-label">▸ ⚙️ 라운드·동반자 설정</b>
       <span style="font-size:12px;color:var(--muted);font-weight:700" id="setup-summary">탭해서 열기</span>
     </button>
     <div id="setup-body" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0">
-      <div class="btn-row" style="margin-bottom:8px">
-        <button type="button" class="btn small amber" style="flex:1" id="btn-ocr-setup">📷 사진으로 기초정보 불러오기</button>
-        <input type="file" id="file-ocr-setup" accept="image/*" style="display:none">
-      </div>
       <div class="grid2" style="margin-bottom:8px">
-        <div><label class="lbl">골프장 이름</label><input id="f-club" class="inp" placeholder="예: 카오께오 CC"></div>
+        <div><label class="lbl">골프장 이름</label><input id="f-club" class="inp" placeholder="예: 카오께오 CC" onfocus="this.select()"></div>
         <div><label class="lbl">날짜</label><input id="f-date" type="date" class="inp"></div>
       </div>
       <div class="grid2" style="margin-bottom:8px">
         <div><label class="lbl">티오프 시간</label><input id="f-tee" type="time" class="inp"></div>
         <div><label class="lbl">전반 / 후반 코스명</label>
           <div style="display:flex;gap:4px">
-            <input id="f-c1" class="inp" placeholder="OUT">
-            <input id="f-c2" class="inp" placeholder="IN">
+            <input id="f-c1" class="inp" placeholder="OUT" onfocus="this.select()">
+            <input id="f-c2" class="inp" placeholder="IN" onfocus="this.select()">
           </div>
         </div>
       </div>
@@ -175,10 +174,6 @@ table.sc td.par-cell{cursor:pointer}
           <div style="display:flex;gap:3px"><input id="f-p3" class="inp f-pname" placeholder="플레이어 4 (선택)" onfocus="this.select()"><button type="button" class="btn small" data-voice-target="f-p3" style="padding:0 7px;min-width:32px" title="음성 입력">🎤</button></div>
         </div>
       </div>
-      <div style="margin-bottom:8px">
-        <label class="lbl">사진 자동인식(OCR) API 키 (선택 · 내 기기에만 저장)</label>
-        <input id="f-ocr-key" type="password" class="inp" placeholder="비워 두시면 사진 미리보기만 열립니다">
-      </div>
       <div style="display:flex;justify-content:flex-end;gap:6px">
         <button type="button" class="btn small primary" id="btn-apply-setup">적용하기</button>
       </div>
@@ -187,7 +182,6 @@ table.sc td.par-cell{cursor:pointer}
 
   <!-- Main Scorecard Card -->
   <section class="card" style="padding:11px 10px">
-    <!-- Top Ranking / Total Score Pills -->
     <div class="rank-row" id="rank-row"></div>
 
     <div class="sc-head">
@@ -202,7 +196,6 @@ table.sc td.par-cell{cursor:pointer}
       </div>
     </div>
 
-    <!-- Quick Live Hole Navigator -->
     <div class="hole-bar">
       <div style="display:flex;align-items:center;gap:5px">
         <button type="button" class="btn small" id="nav-prev">◀</button>
@@ -213,20 +206,30 @@ table.sc td.par-cell{cursor:pointer}
     </div>
     <div class="hole-pills" id="hole-pills" style="margin-bottom:8px"></div>
 
-    <!-- SmartScore Blue/White Tables -->
     <div class="tbl-wrap" id="tbl-front"></div>
     <div class="tbl-wrap" id="tbl-back"></div>
 
-    <!-- Action Buttons -->
+    <!-- Primary Save / New / Share Buttons -->
     <div class="btn-row" style="margin-top:8px">
-      <button type="button" class="btn amber" style="flex:1" id="btn-ocr-score">📸 스코어카드 · 사진으로 수정</button>
-      <input type="file" id="file-ocr-score" accept="image/*" style="display:none">
-      <button type="button" class="btn primary" style="flex:1" id="btn-share-img">📤 이미지 공유 / 저장</button>
+      <button type="button" class="btn green" style="flex:1" id="btn-save-round">💾 폰에 저장</button>
+      <button type="button" class="btn" style="flex:1" id="btn-new-round">➕ 새 라운드</button>
     </div>
     <div class="btn-row" style="margin-top:6px">
-      <button type="button" class="btn green small" style="flex:1" id="btn-copy-promo">📋 단톡방 공유 문구 복사</button>
-      <button type="button" class="btn small" id="btn-undo">↩️ 되돌리기</button>
-      <button type="button" class="btn small danger" id="btn-reset">🧹 초기화</button>
+      <button type="button" class="btn primary" style="flex:1.2" id="btn-share-img">📤 이미지 공유 / 저장</button>
+      <button type="button" class="btn" id="btn-undo">↩️ 되돌리기</button>
+      <button type="button" class="btn danger" id="btn-reset">🧹 비우기</button>
+    </div>
+    <div class="btn-row" style="margin-top:6px">
+      <button type="button" class="btn small" style="flex:1" id="btn-copy-promo">📋 단톡방 공유 문구 복사</button>
+    </div>
+
+    <!-- Saved Rounds Archive on Phone -->
+    <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1">
+      <button type="button" class="fold-btn" id="history-toggle">
+        <b style="font-size:13.5px;color:#074f7e" id="history-label">▸ 📂 폰에 저장된 라운드 (0건)</b>
+        <span style="font-size:11.5px;color:var(--muted);font-weight:700">불러오기 / 삭제</span>
+      </button>
+      <div id="history-body" style="display:none;margin-top:6px"></div>
     </div>
 
     <!-- Sales Inquiry Box -->
@@ -255,7 +258,7 @@ table.sc td.par-cell{cursor:pointer}
   </div>
 </div>
 
-<!-- Personal-Hub-Style Live Hole Score Popup (All players + All Birdie/Par/Bogey/Double) -->
+<!-- Live Hole Score Popup -->
 <div class="ov" id="kp-ov">
   <div class="live-pop">
     <div class="live-pop-hd">
@@ -267,7 +270,6 @@ table.sc td.par-cell{cursor:pointer}
       <button type="button" class="btn small" id="kp-cycle-par" style="min-height:38px;padding:0 12px;background:#dcfce7;color:#14532d;border-color:#4ade80;font-weight:900">PAR 5</button>
       <button type="button" class="btn small" id="kp-next" style="flex:1;min-height:38px">다음 홀 ▶</button>
     </div>
-    <!-- All-player quick presets -->
     <div class="all-grid">
       <button type="button" class="all-btn all-birdie" data-all-diff="-1">🔴 전원 버디 (-1)</button>
       <button type="button" class="all-btn all-par" data-all-diff="0">⭕ 전원 파 (0)</button>
@@ -275,7 +277,6 @@ table.sc td.par-cell{cursor:pointer}
       <button type="button" class="all-btn all-dbl" data-all-diff="2">🟦 전원 더블 (+2)</button>
       <button type="button" class="all-btn all-clr" data-all-diff="CLR">⬜ 이 홀 전원 미입력으로 지우기</button>
     </div>
-    <!-- Player Cards -->
     <div id="kp-players" style="display:flex;flex-direction:column;gap:7px"></div>
     <button type="button" class="btn" id="kp-done" style="min-height:44px;font-weight:900;font-size:15px;background:#facc15;color:#0f172a;border-color:#facc15">✓ 완료 · 스코어카드 보기</button>
   </div>
@@ -315,40 +316,24 @@ table.sc td.par-cell{cursor:pointer}
   </div>
 </div>
 
-<!-- OCR Photo Modal -->
-<div class="ov" id="ocr-ov">
-  <div class="sheet">
-    <div class="sheet-hd">
-      <b style="font-size:15.5px" id="ocr-title">📸 사진 불러오기</b>
-      <button type="button" class="btn small" id="ocr-close">닫기</button>
-    </div>
-    <img id="ocr-preview" alt="불러온 사진" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;display:block">
-    <div id="ocr-status" style="font-size:12.5px;color:#334155;margin:10px 0;line-height:1.45;background:#f8fafc;padding:9px 10px;border-radius:9px;border:1px solid #e2e8f0"></div>
-    <div id="ocr-progress-wrap" style="display:none;height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:8px">
-      <div id="ocr-progress-bar" style="height:100%;width:0%;background:#0966a0;transition:width .2s"></div>
-    </div>
-    <textarea id="ocr-raw-out" class="inp" style="display:none;height:90px;font-size:11.5px;margin-bottom:8px;font-family:monospace" readonly></textarea>
-    <div style="display:flex;gap:6px">
-      <button type="button" class="btn primary" style="flex:1" id="ocr-run">자동 인식 실행</button>
-      <button type="button" class="btn" id="ocr-open-setup">설정 열기</button>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast"></div>
 
 <script>
 (() => {
   const STORE_KEY = "newgen365_live_score_v3";
-  const OCR_KEY_STORE = "newgen365_ocr_key";
+  const ARCHIVE_KEY = "newgen365_saved_rounds_v1";
   const DEFAULT_PARS = [5,4,4,3,4,5,4,3,4, 4,4,3,5,3,4,4,5,4];
   function todayStr(){
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
   }
+  function makeRoundId(){
+    return "ng-" + Date.now() + "-" + Math.random().toString(36).slice(2,6);
+  }
   function defaultState(){
     return {
-      club: "태국 라운딩 (수정 가능)",
+      roundId: makeRoundId(),
+      club: "태국 라운딩",
       date: todayStr(),
       tee: "08:00",
       courses: ["OUT", "IN"],
@@ -365,22 +350,34 @@ table.sc td.par-cell{cursor:pointer}
   }
   let state = (() => {
     try {
-      const raw = localStorage.getItem(STORE_KEY) || localStorage.getItem("newgen365_free_score_v2");
+      const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.players) && parsed.players.length) return parsed;
+        if (parsed && Array.isArray(parsed.players) && parsed.players.length){
+          if (!parsed.roundId) parsed.roundId = makeRoundId();
+          return parsed;
+        }
       }
     } catch(_) {}
     return defaultState();
   })();
+  let archive = (() => {
+    try {
+      const raw = localStorage.getItem(ARCHIVE_KEY);
+      if (raw){ const arr = JSON.parse(raw); if (Array.isArray(arr)) return arr; }
+    } catch(_) {}
+    return [];
+  })();
+
   let undoStack = [];
   let popOpen = false;
   let setupOpen = false;
-  let pendingOcr = null;
+  let historyOpen = false;
   let editingPlayerIdx = null;
 
   const $ = id => document.getElementById(id);
   function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {} }
+  function saveArchive(){ try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); } catch(_) {} }
   function pushUndo(){
     undoStack.push(JSON.stringify(state));
     if (undoStack.length > 25) undoStack.shift();
@@ -395,14 +392,18 @@ table.sc td.par-cell{cursor:pointer}
   function esc(s){
     return String(s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
   }
-  function sumHalf(arr, s, e){
+  function hasAnyScore(st){
+    return (st.players || []).some(p => (p.scores || []).some(v => v !== null && v !== undefined && Number(v) > 0));
+  }
+  function sumHalf(arr, s, e, pars){
+    const ps = pars || state.pars;
     let sum = 0, cnt = 0, diff = 0;
     for (let i=s;i<e;i++){
       const v = arr[i];
       if (v !== null && v !== undefined && Number(v) > 0){
         const g = Number(v);
         sum += g;
-        diff += (g - Number(state.pars[i] || 4));
+        diff += (g - Number(ps[i] || 4));
         cnt++;
       }
     }
@@ -484,6 +485,33 @@ table.sc td.par-cell{cursor:pointer}
     $(containerId).innerHTML = html;
   }
 
+  function renderHistory(){
+    $("history-label").textContent = `${historyOpen?"▾":"▸"} 📂 폰에 저장된 라운드 (${archive.length}건)`;
+    const box = $("history-body");
+    if (!historyOpen){ box.style.display = "none"; return; }
+    box.style.display = "block";
+    if (!archive.length){
+      box.innerHTML = `<div style="font-size:12.5px;color:#64748b;padding:8px 4px">아직 저장된 라운드가 없어요. <b>💾 폰에 저장</b>을 누르면 이 폰에 영구 보관됩니다.</div>`;
+      return;
+    }
+    box.innerHTML = archive.map((item, idx) => {
+      const summary = (item.players || []).map(p => {
+        const t = sumHalf(p.scores || [], 0, 18, item.pars);
+        return t.cnt ? `${p.name} ${t.sum}` : p.name;
+      }).join(" · ");
+      return `<div class="saved-item">
+        <div style="min-width:0">
+          <div class="st1">${esc(item.club || "골프장 미입력")} <span style="font-weight:700;color:#64748b;font-size:11.5px">(${esc(item.date || "")})</span></div>
+          <div class="st2">${esc(summary || "-")}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0">
+          <button type="button" class="btn small primary" data-load-arc="${idx}">불러오기</button>
+          <button type="button" class="btn small danger" data-del-arc="${idx}">삭제</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
   function renderLivePop(){
     if (!popOpen) return;
     const h = Number(state.curHole || 0);
@@ -535,7 +563,21 @@ table.sc td.par-cell{cursor:pointer}
     renderHoleNav();
     renderHalf("tbl-front", 0, state.courses[0] || "HOLE");
     renderHalf("tbl-back", 9, state.courses[1] || "HOLE");
+    renderHistory();
     renderLivePop();
+  }
+
+  function saveCurrentToArchive(showMsg){
+    const copy = JSON.parse(JSON.stringify(state));
+    if (!copy.roundId) copy.roundId = makeRoundId();
+    copy.savedAt = new Date().toISOString();
+    const existIdx = archive.findIndex(x => x.roundId === copy.roundId);
+    if (existIdx >= 0) archive[existIdx] = copy;
+    else archive.unshift(copy);
+    if (archive.length > 100) archive = archive.slice(0, 100);
+    saveArchive();
+    renderHistory();
+    if (showMsg) toast("💾 이 폰에 저장했어요!");
   }
 
   function openPop(h){
@@ -560,7 +602,6 @@ table.sc td.par-cell{cursor:pointer}
       const el = $("f-p"+i);
       if (el) el.value = (state.players[i] && state.players[i].name) ? state.players[i].name : "";
     }
-    try { $("f-ocr-key").value = localStorage.getItem(OCR_KEY_STORE) || ""; } catch(_) {}
   }
 
   function openPlayerEdit(pi){
@@ -580,6 +621,7 @@ table.sc td.par-cell{cursor:pointer}
   }
   $("pe-close").onclick = closePlayerEdit;
   $("pe-ov").onclick = (e) => { if (e.target === $("pe-ov")) closePlayerEdit(); };
+  $("pe-clear").onclick = () => { $("pe-input").value = ""; $("pe-input").focus(); };
   $("pe-save").onclick = () => {
     if (editingPlayerIdx === null) return;
     const nm = $("pe-input").value.trim();
@@ -626,19 +668,31 @@ table.sc td.par-cell{cursor:pointer}
       rec.start();
     } catch(_) { toast("음성 입력을 시작할 수 없어요"); }
   }
-  $("pe-clear").onclick = () => { $("pe-input").value = ""; $("pe-input").focus(); };
 
   document.addEventListener("click", (e) => {
     const vb = e.target.closest("[data-voice-target]");
-    if (vb){
-      e.stopPropagation();
-      startVoiceFill(vb.dataset.voiceTarget);
+    if (vb){ e.stopPropagation(); startVoiceFill(vb.dataset.voiceTarget); return; }
+    const ep = e.target.closest("[data-edit-p]");
+    if (ep){ e.stopPropagation(); openPlayerEdit(Number(ep.dataset.editP)); return; }
+    const la = e.target.closest("[data-load-arc]");
+    if (la){
+      const idx = Number(la.dataset.loadArc);
+      if (!archive[idx]) return;
+      pushUndo();
+      state = JSON.parse(JSON.stringify(archive[idx]));
+      save(); render();
+      toast(`'${state.club}' 라운드를 불러왔어요`);
       return;
     }
-    const ep = e.target.closest("[data-edit-p]");
-    if (ep){
-      e.stopPropagation();
-      openPlayerEdit(Number(ep.dataset.editP));
+    const da = e.target.closest("[data-del-arc]");
+    if (da){
+      const idx = Number(da.dataset.delArc);
+      const item = archive[idx];
+      if (!item) return;
+      if (!confirm(`'${item.club}' (${item.date}) 저장 기록을 삭제할까요?`)) return;
+      archive.splice(idx, 1);
+      saveArchive(); renderHistory();
+      toast("저장 기록을 삭제했어요");
       return;
     }
     const jh = e.target.closest("[data-jump-h]");
@@ -678,9 +732,7 @@ table.sc td.par-cell{cursor:pointer}
       pushUndo();
       const h = Number(state.curHole || 0);
       const par = Number(state.pars[h] || 4);
-      const pi = Number(qb.dataset.setP);
-      const diff = Number(qb.dataset.setDiff);
-      state.players[pi].scores[h] = Math.max(1, par + diff);
+      state.players[Number(qb.dataset.setP)].scores[h] = Math.max(1, par + Number(qb.dataset.setDiff));
       save(); render();
       return;
     }
@@ -690,12 +742,10 @@ table.sc td.par-cell{cursor:pointer}
       const h = Number(state.curHole || 0);
       const par = Number(state.pars[h] || 4);
       const pi = Number(sb.dataset.step);
-      const d = Number(sb.dataset.d);
       const cur = state.players[pi].scores[h];
       const base = (cur !== null && cur !== undefined && Number(cur) > 0) ? Number(cur) : par;
-      state.players[pi].scores[h] = Math.max(1, base + d);
+      state.players[pi].scores[h] = Math.max(1, base + Number(sb.dataset.d));
       save(); render();
-      return;
     }
   });
 
@@ -718,8 +768,12 @@ table.sc td.par-cell{cursor:pointer}
   $("setup-toggle").onclick = () => {
     setupOpen = !setupOpen;
     $("setup-body").style.display = setupOpen ? "block" : "none";
-    $("setup-label").textContent = `${setupOpen?"▾":"▸"} ⚙️ 라운드·동반자 설정 (사진 기초입력)`;
+    $("setup-label").textContent = `${setupOpen?"▾":"▸"} ⚙️ 라운드·동반자 설정`;
     if (setupOpen) syncSetupInputs();
+  };
+  $("history-toggle").onclick = () => {
+    historyOpen = !historyOpen;
+    renderHistory();
   };
   $("btn-apply-setup").onclick = () => {
     pushUndo();
@@ -734,16 +788,39 @@ table.sc td.par-cell{cursor:pointer}
         scores: (state.players[i] && Array.isArray(state.players[i].scores)) ? state.players[i].scores : Array(18).fill(null)
       }));
     }
-    const keyVal = $("f-ocr-key").value.trim();
-    try {
-      if (keyVal) localStorage.setItem(OCR_KEY_STORE, keyVal);
-      else localStorage.removeItem(OCR_KEY_STORE);
-    } catch(_) {}
     save();
     setupOpen = false;
     $("setup-body").style.display = "none";
-    $("setup-label").textContent = "▸ ⚙️ 라운드·동반자 설정 (사진 기초입력)";
+    $("setup-label").textContent = "▸ ⚙️ 라운드·동반자 설정";
     render(); toast("설정을 적용했어요");
+  };
+
+  $("btn-save-round").onclick = () => {
+    saveCurrentToArchive(true);
+    historyOpen = true;
+    renderHistory();
+  };
+  $("btn-new-round").onclick = () => {
+    if (hasAnyScore(state)){
+      if (confirm("현재 라운드를 폰에 저장하고 새 라운드를 시작할까요?\n(취소를 누르면 저장 없이 취소됩니다)")) {
+        saveCurrentToArchive(false);
+      } else {
+        return;
+      }
+    }
+    pushUndo();
+    const keepNames = state.players.map(p => p.name);
+    state = defaultState();
+    state.players = keepNames.map(nm => ({ name: nm, scores: Array(18).fill(null) }));
+    state.club = "";
+    save();
+    setupOpen = true;
+    $("setup-body").style.display = "block";
+    $("setup-label").textContent = "▾ ⚙️ 라운드·동반자 설정";
+    syncSetupInputs();
+    render();
+    toast("새 라운드를 시작해요!");
+    setTimeout(() => $("f-club")?.focus(), 80);
   };
 
   $("mode-sym").onclick = () => { state.mode = "sym"; save(); render(); };
@@ -754,10 +831,10 @@ table.sc td.par-cell{cursor:pointer}
     save(); render(); toast("이전 상태로 되돌렸어요");
   };
   $("btn-reset").onclick = () => {
-    if (!confirm("입력한 스코어를 모두 초기화할까요?")) return;
+    if (!confirm("현재 라운드의 점수만 모두 비울까요?")) return;
     pushUndo();
     state.players.forEach(p => p.scores = Array(18).fill(null));
-    save(); render(); toast("스코어를 초기화했어요");
+    save(); render(); toast("점수를 모두 비웠어요");
   };
   $("btn-copy-promo").onclick = async () => {
     const url = location.href.split("?")[0];
@@ -766,198 +843,6 @@ table.sc td.par-cell{cursor:pointer}
     catch(_) { prompt("복사해서 단톡방에 붙여 넣어 주세요:", txt); }
   };
 
-  // Photo OCR (Setup & Score import)
-  function handlePhotoPick(file, kind){
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      pendingOcr = { kind, dataUrl: String(reader.result || ""), mime: file.type || "image/jpeg" };
-      $("ocr-preview").src = pendingOcr.dataUrl;
-      $("ocr-title").textContent = kind === "setup" ? "📷 사진으로 기초정보 불러오기" : "📸 스코어카드 · 사진으로 수정";
-      let hasKey = false;
-      try { hasKey = !!(localStorage.getItem(OCR_KEY_STORE) || "").trim(); } catch(_) {}
-      $("ocr-progress-wrap").style.display = "none";
-      $("ocr-raw-out").style.display = "none";
-      $("ocr-raw-out").value = "";
-      $("ocr-status").innerHTML = hasKey
-        ? "사진이 준비됐어요. <b>자동 인식 실행</b>을 누르면 Gemini AI로 정밀 인식합니다."
-        : "사진이 준비됐어요! <b>API 키 없이 바로 무료 내장 OCR(Tesseract.js)</b>로 글자·숫자를 읽어옵니다.<br><span style='font-size:11px;color:#64748b'>※ 인쇄된 스코어카드 권장 (손글씨는 설정에서 Gemini 키 입력 시 더 정확해요)</span>";
-      $("ocr-ov").classList.add("open");
-    };
-    reader.readAsDataURL(file);
-  }
-  $("btn-ocr-setup").onclick = () => $("file-ocr-setup").click();
-  $("file-ocr-setup").onchange = (e) => { handlePhotoPick(e.target.files?.[0], "setup"); e.target.value = ""; };
-  $("btn-ocr-score").onclick = () => $("file-ocr-score").click();
-  $("file-ocr-score").onchange = (e) => { handlePhotoPick(e.target.files?.[0], "score"); e.target.value = ""; };
-  $("ocr-close").onclick = () => $("ocr-ov").classList.remove("open");
-  $("ocr-open-setup").onclick = () => {
-    $("ocr-ov").classList.remove("open");
-    if (!setupOpen) $("setup-toggle").click();
-    setTimeout(() => $("f-ocr-key")?.focus(), 80);
-  };
-  function loadTesseract(){
-    if (window.Tesseract) return Promise.resolve(window.Tesseract);
-    return new Promise((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-      s.onload = () => resolve(window.Tesseract);
-      s.onerror = () => reject(new Error("OCR 엔진을 불러오지 못했어요 (네트워크 확인)"));
-      document.head.appendChild(s);
-    });
-  }
-
-  function applyTesseractText(rawText, kind){
-    const lines = String(rawText || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    let updated = 0;
-    pushUndo();
-
-    // 1. Date & Tee-off detection
-    const dateM = rawText.match(/(20\d{2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,2})/);
-    if (dateM){
-      state.date = `${dateM[1]}-${String(dateM[2]).padStart(2,"0")}-${String(dateM[3]).padStart(2,"0")}`;
-      updated++;
-    }
-    const teeM = rawText.match(/(?:TEE|티오프|출발)?\s*(\d{1,2})\s*:\s*(\d{2})/i);
-    if (teeM && Number(teeM[1]) <= 23 && Number(teeM[2]) <= 59){
-      state.tee = `${String(teeM[1]).padStart(2,"0")}:${teeM[2]}`;
-      updated++;
-    }
-
-    // 2. Club name heuristic (first line mentioning CC/GC/GOLF/COUNTRY/골프)
-    const clubLine = lines.find(l => /(?:CC|GC|C\.C|G\.C|GOLF|CLUB|COUNTRY|골프|컨트리)/i.test(l) && l.length <= 36);
-    if (clubLine){
-      state.club = clubLine.replace(/[|_=~]+/g, " ").trim();
-      updated++;
-    }
-
-    // 3. Score rows heuristic (lines with >= 6 hole numbers in range 1..12)
-    if (kind !== "setup"){
-      const parLines = lines.filter(l => /\bPAR\b/i.test(l));
-      if (parLines.length){
-        const pNums = (parLines.join(" ").match(/\b[3-5]\b/g) || []).map(Number);
-        if (pNums.length >= 9){
-          for (let i=0;i<Math.min(18,pNums.length);i++) state.pars[i] = pNums[i];
-          updated++;
-        }
-      }
-      const candidateRows = [];
-      for (const l of lines){
-        if (/\b(?:HOLE|PAR|DATE|TEE|TOTAL|OUT|IN)\b/i.test(l)) continue;
-        const nums = (l.match(/\b(?:1[0-2]|[1-9])\b/g) || []).map(Number);
-        if (nums.length >= 9){
-          candidateRows.push({ line: l, nums });
-        }
-      }
-      if (candidateRows.length){
-        const maxRows = Math.min(4, candidateRows.length);
-        let filled = 0;
-        for (let r=0; r<maxRows; r++){
-          const row = candidateRows[r];
-          if (!state.players[r]) state.players[r] = { name: `플레이어${r+1}`, scores: Array(18).fill(null) };
-          const namePart = row.line.replace(/[\d\s|()+-]+/g, " ").trim().split(/\s+/)[0];
-          if (namePart && namePart.length >= 2 && namePart.length <= 10 && !/[0-9]/.test(namePart)){
-            state.players[r].name = namePart;
-          }
-          const isAllGross = row.nums.slice(0,9).every(n => n >= 2);
-          for (let h=0; h<Math.min(18, row.nums.length); h++){
-            const val = row.nums[h];
-            state.players[r].scores[h] = isAllGross ? val : Math.max(1, Number(state.pars[h] || 4) + val);
-          }
-          filled++;
-        }
-        if (filled) updated += filled;
-      }
-    }
-    save(); render();
-    return updated;
-  }
-
-  $("ocr-run").onclick = async () => {
-    if (!pendingOcr) return;
-    let key = "";
-    try { key = (localStorage.getItem(OCR_KEY_STORE) || "").trim(); } catch(_) {}
-    if (!key){
-      // Fallback to free in-browser Tesseract.js OCR (Zero API key!)
-      const pWrap = $("ocr-progress-wrap");
-      const pBar = $("ocr-progress-bar");
-      const rawOut = $("ocr-raw-out");
-      pWrap.style.display = "block";
-      pBar.style.width = "8%";
-      rawOut.style.display = "none";
-      $("ocr-status").textContent = "⏳ 무료 내장 OCR 엔진(Tesseract.js) 준비 중...";
-      try {
-        const Tess = await loadTesseract();
-        const res = await Tess.recognize(pendingOcr.dataUrl, "kor+eng", {
-          logger: m => {
-            if (m && typeof m.progress === "number"){
-              const pct = Math.max(8, Math.round(m.progress * 100));
-              pBar.style.width = pct + "%";
-              $("ocr-status").textContent = `⏳ 사진 읽는 중... ${pct}% (${m.status === "recognizing text" ? "문자 인식" : "모델 로딩"})`;
-            }
-          }
-        });
-        const text = res?.data?.text || "";
-        rawOut.value = text.trim() || "(인식된 텍스트가 없습니다)";
-        rawOut.style.display = "block";
-        pBar.style.width = "100%";
-        const cnt = applyTesseractText(text, pendingOcr.kind);
-        if (cnt > 0){
-          $("ocr-status").innerHTML = `✅ 무료 OCR 인식 완료! <b>${cnt}개 항목</b>을 자동 반영했어요.<br><span style="font-size:11px;color:#64748b">아래 원문과 스코어카드를 대조해 틀린 칸만 톡 눌러 고쳐 주세요.</span>`;
-          toast("무료 OCR 반영 완료! 오타만 확인해 주세요");
-        } else {
-          $("ocr-status").innerHTML = "⚠️ 텍스트는 읽었지만 스코어 패턴을 못 찾았어요.<br><span style='font-size:11px;color:#64748b'>선명한 정면 사진으로 다시 시도하거나, 설정에 Gemini 키를 넣으면 손글씨도 정확히 읽어요.</span>";
-        }
-      } catch (err) {
-        $("ocr-status").textContent = "무료 OCR 실행 실패: " + (err?.message || "오류");
-      }
-      return;
-    }
-    $("ocr-status").textContent = "⏳ AI가 스코어카드 사진을 분석 중이에요...";
-    try {
-      const b64 = pendingOcr.dataUrl.split(",")[1];
-      const promptTxt =
-        "골프 스코어카드 사진을 읽고 아래 JSON 형식만 정확히 반환하세요. 비어 있거나 안 친 홀은 절대 0으로 쓰지 말고 null로 넣으세요.\n" +
-        '{"club":"골프장명","date":"YYYY-MM-DD","tee":"HH:MM","courses":["OUT","IN"],"pars":[18개 숫자],"players":[{"name":"이름","scores":[18개 실타수 또는 null],"isGross":true}]}';
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: promptTxt }, { inline_data: { mime_type: pendingOcr.mime, data: b64 } }] }],
-          generationConfig: { responseMimeType: "application/json" }
-        })
-      });
-      const json = await resp.json();
-      const rawTxt = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const parsed = JSON.parse(rawTxt.replace(/^```json\s*|\s*```$/g, "").trim());
-      pushUndo();
-      if (parsed.club) state.club = String(parsed.club).trim();
-      if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) state.date = parsed.date;
-      if (parsed.tee) state.tee = String(parsed.tee).trim();
-      if (Array.isArray(parsed.courses) && parsed.courses.length >= 2) state.courses = [parsed.courses[0], parsed.courses[1]];
-      if (Array.isArray(parsed.pars) && parsed.pars.length === 18) state.pars = parsed.pars.map(x => Number(x) || 4);
-      if (Array.isArray(parsed.players) && parsed.players.length){
-        state.players = parsed.players.slice(0,4).map(p => {
-          const isGross = p.isGross !== false;
-          const sc = Array.from({length:18}, (_, i) => {
-            const v = Array.isArray(p.scores) ? p.scores[i] : null;
-            if (v === null || v === undefined || v === "" || v === "-") return null;
-            const num = Number(v);
-            if (!Number.isFinite(num) || (isGross && num <= 0)) return null;
-            return isGross ? Math.round(num) : Math.max(1, Number(state.pars[i] || 4) + Math.round(num));
-          });
-          return { name: String(p.name || "플레이어").trim(), scores: sc };
-        });
-      }
-      save(); render();
-      $("ocr-ov").classList.remove("open");
-      toast("사진에서 스코어카드를 불러왔어요!");
-    } catch (err) {
-      $("ocr-status").textContent = "인식에 실패했어요. API 키 또는 사진 선명도를 확인해 주세요. (" + (err?.message || "오류") + ")";
-    }
-  };
-
-  // High-res PNG Renderer
   function renderScorecardPNG(){
     const W = 1080, pad = 34, rowH = 50, hdrH = 44, parH = 40;
     const pCnt = state.players.length;
@@ -970,7 +855,6 @@ table.sc td.par-cell{cursor:pointer}
 
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, W, H);
-
     ctx.fillStyle = "#0966a0";
     ctx.font = "bold 18px sans-serif";
     ctx.fillText("LIVE SCORECARD · NEWGEN365", pad, 44);
@@ -1221,13 +1105,11 @@ table.sc td.par-cell{cursor:pointer}
     const pe = document.getElementById("pe-ov");
     const kp = document.getElementById("kp-ov");
     const sh = document.getElementById("share-ov");
-    const oc = document.getElementById("ocr-ov");
-    if ((pe && pe.classList.contains("open")) || (kp && kp.classList.contains("open")) || (sh && sh.classList.contains("open")) || (oc && oc.classList.contains("open"))) {
+    if ((pe && pe.classList.contains("open")) || (kp && kp.classList.contains("open")) || (sh && sh.classList.contains("open"))) {
       if (pe && pe.classList.contains("open")) { pe.classList.remove("open"); }
       else {
         if (kp) kp.classList.remove("open");
         if (sh) sh.classList.remove("open");
-        if (oc) oc.classList.remove("open");
       }
       armed = false; arm();
       return;
