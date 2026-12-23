@@ -69,6 +69,10 @@ table.sc th.s-col,table.sc td.s-col{width:44px;font-weight:900;background:#e0eff
 table.sc td.par-tot{background:#3a79b2;color:#fff;font-weight:900}
 table.sc td.cell{cursor:pointer;background:#fff;vertical-align:middle}
 table.sc td.cell:active{background:#dbeafe}
+table.sc td.name-col{cursor:pointer}
+table.sc td.name-col:active{background:#dbeafe}
+.p-edit-btn{display:inline-flex;align-items:center;justify-content:center;gap:2px;background:transparent;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+.p-edit-ic{font-size:10.5px;opacity:.55}
 table.sc td.par-cell{cursor:pointer}
 
 /* Score symbols matching reference screenshot */
@@ -285,6 +289,23 @@ table.sc td.par-cell{cursor:pointer}
   </div>
 </div>
 
+<!-- Quick Player Name Edit Modal -->
+<div class="ov" id="pe-ov" style="z-index:960">
+  <div class="sheet" style="max-width:360px">
+    <div class="sheet-hd">
+      <b style="font-size:15.5px" id="pe-title">✏️ 플레이어 이름 수정</b>
+      <button type="button" class="btn small" id="pe-close">닫기</button>
+    </div>
+    <label class="lbl" for="pe-input">이름</label>
+    <input id="pe-input" class="inp" placeholder="예: 정종배" maxlength="16" style="font-size:16px;padding:10px 12px;margin-bottom:10px">
+    <div style="display:flex;gap:6px;margin-bottom:8px">
+      <button type="button" class="btn primary" style="flex:1" id="pe-save">✓ 저장</button>
+      <button type="button" class="btn" id="pe-add">+ 인원 추가</button>
+    </div>
+    <button type="button" class="btn danger small" style="width:100%;display:none" id="pe-del">🗑️ 이 플레이어 삭제</button>
+  </div>
+</div>
+
 <!-- OCR Photo Modal -->
 <div class="ov" id="ocr-ov">
   <div class="sheet">
@@ -343,6 +364,7 @@ table.sc td.par-cell{cursor:pointer}
   let popOpen = false;
   let setupOpen = false;
   let pendingOcr = null;
+  let editingPlayerIdx = null;
 
   const $ = id => document.getElementById(id);
   function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {} }
@@ -435,7 +457,7 @@ table.sc td.par-cell{cursor:pointer}
     html += `<td class="par-tot">${parSum}</td><td class="par-tot">${parSum}</td></tr>`;
 
     state.players.forEach((p, pi) => {
-      html += `<tr><td class="name-col">${esc(p.name)}</td>`;
+      html += `<tr><td class="name-col" data-edit-p="${pi}" title="탭해서 이름 수정">${esc(p.name)} <span class="p-edit-ic">✎</span></td>`;
       for (let i=0;i<9;i++){
         const hi = startIdx+i;
         html += `<td class="cell" data-open-h="${hi}">${cellHtml(p.scores[hi], state.pars[hi])}</td>`;
@@ -467,7 +489,10 @@ table.sc td.par-cell{cursor:pointer}
       return `<div class="pcard">
         <div class="pcard-top">
           <div>
-            <span class="pcard-name">${esc(p.name)}</span>
+            <button type="button" class="p-edit-btn" data-edit-p="${pi}" title="탭해서 이름 수정">
+              <span class="pcard-name">${esc(p.name)}</span>
+              <span class="p-edit-ic" style="font-size:12px">✏️</span>
+            </button>
             <span class="pcard-score" style="margin-left:6px">${scoreTxt}</span>
           </div>
           <div class="pcard-step">
@@ -522,7 +547,57 @@ table.sc td.par-cell{cursor:pointer}
     try { $("f-ocr-key").value = localStorage.getItem(OCR_KEY_STORE) || ""; } catch(_) {}
   }
 
+  function openPlayerEdit(pi){
+    editingPlayerIdx = pi;
+    const p = state.players[pi];
+    if (!p) return;
+    $("pe-title").textContent = `✏️ 플레이어 ${pi+1} 이름 수정`;
+    $("pe-input").value = p.name || "";
+    $("pe-add").style.display = state.players.length < 4 ? "inline-flex" : "none";
+    $("pe-del").style.display = state.players.length > 1 ? "inline-flex" : "none";
+    $("pe-ov").classList.add("open");
+    setTimeout(() => { $("pe-input").focus(); $("pe-input").select(); }, 60);
+  }
+  function closePlayerEdit(){
+    editingPlayerIdx = null;
+    $("pe-ov").classList.remove("open");
+  }
+  $("pe-close").onclick = closePlayerEdit;
+  $("pe-ov").onclick = (e) => { if (e.target === $("pe-ov")) closePlayerEdit(); };
+  $("pe-save").onclick = () => {
+    if (editingPlayerIdx === null) return;
+    const nm = $("pe-input").value.trim();
+    if (!nm){ toast("이름을 입력해 주세요"); return; }
+    pushUndo();
+    state.players[editingPlayerIdx].name = nm;
+    save(); render(); closePlayerEdit();
+    toast(`'${nm}'(으)로 수정했어요`);
+  };
+  $("pe-input").onkeydown = (e) => { if (e.key === "Enter") $("pe-save").click(); };
+  $("pe-add").onclick = () => {
+    if (state.players.length >= 4){ toast("최대 4명까지 추가할 수 있어요"); return; }
+    pushUndo();
+    state.players.push({ name: `플레이어${state.players.length+1}`, scores: Array(18).fill(null) });
+    save(); render();
+    openPlayerEdit(state.players.length - 1);
+  };
+  $("pe-del").onclick = () => {
+    if (editingPlayerIdx === null || state.players.length <= 1) return;
+    const target = state.players[editingPlayerIdx].name;
+    if (!confirm(`'${target}' 플레이어를 삭제할까요?`)) return;
+    pushUndo();
+    state.players.splice(editingPlayerIdx, 1);
+    save(); render(); closePlayerEdit();
+    toast(`'${target}'을(를) 삭제했어요`);
+  };
+
   document.addEventListener("click", (e) => {
+    const ep = e.target.closest("[data-edit-p]");
+    if (ep){
+      e.stopPropagation();
+      openPlayerEdit(Number(ep.dataset.editP));
+      return;
+    }
     const jh = e.target.closest("[data-jump-h]");
     if (jh){ openPop(Number(jh.dataset.jumpH)); return; }
     const cell = e.target.closest("[data-open-h]");
@@ -985,13 +1060,17 @@ table.sc td.par-cell{cursor:pointer}
   }
   window.addEventListener("popstate", (ev) => {
     if (leaving) return;
+    const pe = document.getElementById("pe-ov");
     const kp = document.getElementById("kp-ov");
     const sh = document.getElementById("share-ov");
     const oc = document.getElementById("ocr-ov");
-    if ((kp && kp.classList.contains("open")) || (sh && sh.classList.contains("open")) || (oc && oc.classList.contains("open"))) {
-      if (kp) kp.classList.remove("open");
-      if (sh) sh.classList.remove("open");
-      if (oc) oc.classList.remove("open");
+    if ((pe && pe.classList.contains("open")) || (kp && kp.classList.contains("open")) || (sh && sh.classList.contains("open")) || (oc && oc.classList.contains("open"))) {
+      if (pe && pe.classList.contains("open")) { pe.classList.remove("open"); }
+      else {
+        if (kp) kp.classList.remove("open");
+        if (sh) sh.classList.remove("open");
+        if (oc) oc.classList.remove("open");
+      }
       armed = false; arm();
       return;
     }
