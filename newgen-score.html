@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>뉴젠365 라이브 스코어카드</title>
-<meta name="description" content="설치·로그인 없이 휴대폰으로 바로 입력하는 라이브 골프 스코어카드. 태국·해외 골프장 등 스마트스코어가 없는 라운딩에서 간편하게 쓰고 카톡으로 공유하세요. 회계프로그램 구매문의: 1661-4632 / 010-8637-8684">
+<meta name="description" content="설치·로그인 없이 휴대폰으로 바로 입력하는 라이브 골프 스코어카드. 태국·해외 골프장 등 스마트스코어가 없는 라운딩에서 간편하게 쓰고 카톡으로 공유하세요. 회계프로그램·ERP·그룹웨어·인사관리 구매문의: 1661-4632 / 010-8637-8684">
 <meta property="og:title" content="뉴젠365 라이브 스코어카드">
-<meta property="og:description" content="설치·로그인 없이 바로 쓰는 라이브 골프 스코어카드! 회계프로그램(세무사랑) 구매문의: 1661-4632 / 010-8637-8684">
+<meta property="og:description" content="설치·로그인 없이 바로 쓰는 라이브 골프 스코어카드! 회계프로그램·ERP·그룹웨어·인사관리 구매문의: 1661-4632 / 010-8637-8684">
 <meta property="og:type" content="website">
 <style>
 :root{
@@ -223,8 +223,8 @@ table.sc td.par-cell{cursor:pointer}
     <!-- Sales Inquiry Box -->
     <div class="inquiry-box">
       <div>
-        <div class="it1">💼 뉴젠365 · 세무사랑</div>
-        <div class="it2">회계프로그램 구매문의 : 1661-4632 · 010-8637-8684</div>
+        <div class="it1">💼 뉴젠365 · 세무사랑 · ERP · 그룹웨어 · 인사관리</div>
+        <div class="it2">구매문의 : 1661-4632 · 010-8637-8684</div>
       </div>
       <div style="display:flex;gap:5px">
         <a class="tel-btn" href="tel:1661-4632">📞 1661-4632</a>
@@ -237,7 +237,7 @@ table.sc td.par-cell{cursor:pointer}
 <!-- Bottom fixed Inquiry Bar -->
 <div class="promo-fixed">
   <div>
-    <div class="t1">회계프로그램 구매문의 (뉴젠365)</div>
+    <div class="t1">회계·ERP·그룹웨어·인사관리 문의</div>
     <div class="t2">1661-4632 · 010-8637-8684</div>
   </div>
   <div class="acts">
@@ -643,7 +643,7 @@ table.sc td.par-cell{cursor:pointer}
   };
   $("btn-copy-promo").onclick = async () => {
     const url = location.href.split("?")[0];
-    const txt = `⛳ ${state.club || "오늘 라운딩"} 스코어 입력 링크\n설치·로그인 없이 바로 쓰는 라이브 스코어카드!\n${url}\n\n회계프로그램 구매문의 : 1661-4632 / 010-8637-8684\n뉴젠365 (세무사랑) · https://newgen365.co.kr`;
+    const txt = `⛳ ${state.club || "오늘 라운딩"} 스코어 입력 링크\n설치·로그인 없이 바로 쓰는 라이브 스코어카드!\n${url}\n\n회계프로그램 · ERP · 그룹웨어 · 인사관리 구매문의\n1661-4632 / 010-8637-8684\n뉴젠365 (세무사랑) · https://newgen365.co.kr`;
     try { await navigator.clipboard.writeText(txt); toast("단톡방 공유 문구를 복사했어요!"); }
     catch(_) { prompt("복사해서 단톡방에 붙여 넣어 주세요:", txt); }
   };
@@ -895,10 +895,10 @@ table.sc td.par-cell{cursor:pointer}
     ctx.fillStyle = "#facc15";
     ctx.font = "bold 23px sans-serif";
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    ctx.fillText("회계프로그램 구매문의 : 1661-4632 · 010-8637-8684", pad, fy + 34);
+    ctx.fillText("회계프로그램 · ERP · 그룹웨어 · 인사관리", pad, fy + 32);
     ctx.fillStyle = "#e0f2fe";
     ctx.font = "bold 19px sans-serif";
-    ctx.fillText("뉴젠365 · 세무사랑", pad, fy + 66);
+    ctx.fillText("구매문의 : 1661-4632 · 010-8637-8684  |  뉴젠365 · 세무사랑", pad, fy + 66);
     ctx.textAlign = "right";
     ctx.fillStyle = "#fff";
     ctx.font = "bold 21px sans-serif";
@@ -919,7 +919,7 @@ table.sc td.par-cell{cursor:pointer}
         await navigator.share({
           files: [file],
           title: `${state.club} 스코어카드`,
-          text: "뉴젠365 라이브 스코어카드 · 회계프로그램 구매문의 1661-4632 / 010-8637-8684"
+          text: "뉴젠365 라이브 스코어카드 · 회계·ERP·그룹웨어·인사관리 구매문의 1661-4632 / 010-8637-8684"
         });
         return;
       }
