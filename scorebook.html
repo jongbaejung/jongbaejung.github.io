@@ -3941,9 +3941,16 @@ function viewLiveInput() {
       <input type="checkbox" id="lv-share-wife" ${liveDraft.shareWife?"checked":""} style="width:20px;height:20px;accent-color:#db2777;margin:0;">
       <span>👨‍👩‍👧‍👦 아내(조선희)에게 공유</span>
     </label>`:""}
-    <div class="live-actions">
-      <button class="btn primary" data-act="live-save">${liveDraft.editingId ? "💾 수정 저장하기" : (all18Done ? `💾 ${hc}홀 저장하기` : "💾 저장하기")}</button>
-      <button class="btn" data-act="live-cancel" style="flex:0 0 110px;color:#b91c1c;border-color:#fca5a5;background:#fef2f2">${liveDraft.editingId ? "↩️ 수정 취소" : "🗑️ 삭제하기"}</button>
+    <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr 0.85fr;gap:5px;margin-bottom:7px">
+      <button type="button" data-act="live-save" style="min-height:38px;border-radius:10px;border:1.5px solid #86efac;background:#dcfce7;color:#166534;font-size:12px;font-weight:900;cursor:pointer;padding:4px 2px">${liveDraft.editingId ? "💾 수정저장" : "💾 저장"}</button>
+      <button type="button" data-act="live-share-kakao" style="min-height:38px;border-radius:10px;border:1.5px solid #facc15;background:#fef9c3;color:#854d0e;font-size:12px;font-weight:900;cursor:pointer;padding:4px 2px">💬 카톡/공유</button>
+      <button type="button" data-act="live-share-copy" style="min-height:38px;border-radius:10px;border:1.5px solid #7dd3fc;background:#e0f2fe;color:#075985;font-size:12px;font-weight:900;cursor:pointer;padding:4px 2px">📋 링크복사</button>
+      <button type="button" data-act="live-cancel" style="min-height:38px;border-radius:10px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:12px;font-weight:900;cursor:pointer;padding:4px 2px">${liveDraft.editingId ? "↩️ 취소" : "🗑️ 삭제"}</button>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:7px 10px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd">
+      <span style="font-size:12px;font-weight:800;color:#074f7e">👥 동반자 함께 입력 · 연결번호 / 홀 마감</span>
+      <a href="./newgen-score.html?v=1223row7" style="text-decoration:none;background:#0966a0;color:#fff;font-size:11.5px;font-weight:900;padding:6px 10px;border-radius:8px;white-space:nowrap">🔗 방 만들기·입장</a>
     </div>
 
     <div class="live-topbar">
