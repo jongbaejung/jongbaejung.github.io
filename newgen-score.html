@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>뉴젠365 무료 라이브 스코어카드 | 태국·해외 골프</title>
+<meta name="description" content="설치·로그인 없이 휴대폰으로 바로 입력하는 무료 라이브 골프 스코어카드. 태국·해외 골프장 등 스마트스코어가 없는 라운딩에서 간편하게 쓰고 카톡으로 공유하세요. 제공: 뉴젠365 (세무사랑)">
+<meta property="og:title" content="뉴젠365 무료 라이브 스코어카드">
+<meta property="og:description" content="설치·로그인 없이 바로 쓰는 태국·해외 골프 무료 스코어카드! 제공: 뉴젠365 · 세무사랑">
+<meta property="og:type" content="website">
+<style>
+:root{
+  --blue:#0966a0;--sky:#4f8ec7;--blue-soft:#eff6ff;--line:#9db8ce;
+  --ink:#0f172a;--muted:#64748b;--bg:#f1f5f9;--card:#fff;--danger:#dc2626;--accent:#ea580c;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif}
+.hdr{background:linear-gradient(135deg,#074f7e,#0966a0 60%,#1d7ec0);color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(7,79,126,.22)}
+.hdr-title{font-size:15.5px;font-weight:900;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
+.hdr-sub{font-size:11px;opacity:.88;font-weight:600;margin-top:1px}
+.hdr-link{background:rgba(255,255,255,.18);color:#fff;text-decoration:none;font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:999px;white-space:nowrap;border:1px solid rgba(255,255,255,.3)}
+.wrap{max-width:760px;margin:0 auto;padding:10px 10px 92px}
+.card{background:var(--card);border:1px solid #dbe4ee;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.fold-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:transparent;border:0;padding:0;margin:0;cursor:pointer;text-align:left;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lbl{display:block;font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:3px}
+.inp{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:13.5px;background:#fff;color:var(--ink);font-family:inherit}
+.inp:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(9,102,160,.14)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:800;cursor:pointer;min-height:40px}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.green{background:#0f766e;border-color:#0f766e;color:#fff}
+.btn.danger{background:#fef2f2;border-color:#fecaca;color:var(--danger)}
+.btn.small{min-height:34px;padding:5px 10px;font-size:12px}
+.btn-row{display:flex;gap:6px;flex-wrap:wrap}
+.mode-toggle{display:inline-flex;background:#e2e8f0;border-radius:999px;padding:3px;gap:2px}
+.mode-toggle button{border:0;background:transparent;color:#475569;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;cursor:pointer}
+.mode-toggle button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+/* SmartScore Blue/White Table */
+.sc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:6px 4px 10px;border-bottom:2px solid var(--blue);margin-bottom:8px;flex-wrap:wrap}
+.sc-club{font-size:18px;font-weight:900;color:#0f172a;letter-spacing:-.02em}
+.sc-meta{font-size:11.5px;color:#475569;font-weight:700}
+.sc-badge{font-size:10.5px;font-weight:800;color:var(--blue);letter-spacing:.08em}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:10px;border:1.5px solid var(--sky);border-radius:8px;background:#fff}
+table.sc{width:100%;border-collapse:collapse;min-width:520px;table-layout:fixed;background:#fff}
+table.sc th,table.sc td{border:1px solid var(--line);text-align:center;padding:0;height:38px;font-size:13px;color:#0f172a}
+table.sc thead th{background:var(--blue);color:#fff;font-size:12px;font-weight:900;height:34px;border-color:#0b5a8d}
+table.sc tr.par-row td{background:var(--sky);color:#fff;font-weight:800;font-size:12.5px;height:32px;border-color:#3f7eb7}
+table.sc th.name-col,table.sc td.name-col{width:76px;font-weight:800;font-size:12px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding-left:7px}
+table.sc th.tot-col,table.sc td.tot-col{width:48px;font-weight:900;background:#f0f7fc;color:#074f7e}
+table.sc td.par-tot{background:#3a79b2;color:#fff}
+table.sc td.cell{cursor:pointer;font-weight:800;font-size:14px;background:#fff}
+table.sc td.cell:active{background:#dbeafe}
+table.sc td.cell.birdie{color:#dc2626}
+table.sc td.cell.eagle{color:#b91c1c;background:#fef2f2}
+table.sc td.cell.bogey{color:#1d4ed8}
+table.sc td.cell.dbl{color:#0f172a}
+table.sc td.cell.active{outline:2.5px solid #f59e0b;outline-offset:-2.5px;background:#fef9c3}
+table.sc td.par-cell{cursor:pointer}
+
+.brand-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:8px 10px;border-radius:10px;background:#f0f7fc;border:1px solid #bfdbfe;font-size:11.5px;color:#074f7e}
+.brand-bar a{color:#0966a0;font-weight:900;text-decoration:none}
+
+/* Bottom fixed promo banner */
+.promo-fixed{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#074f7e;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 -2px 12px rgba(7,79,126,.28)}
+.promo-fixed .t1{font-size:12.5px;font-weight:900}
+.promo-fixed .t2{font-size:11px;opacity:.88}
+.promo-fixed a{background:#facc15;color:#0f172a;text-decoration:none;font-size:12px;font-weight:900;padding:8px 12px;border-radius:9px;white-space:nowrap}
+
+/* Keypad Modal */
+.ov{position:fixed;inset:0;z-index:900;background:rgba(15,23,42,.52);display:none;align-items:flex-end;justify-content:center}
+.ov.open{display:flex}
+.sheet{width:100%;max-width:480px;background:#fff;border-radius:20px 20px 0 0;padding:16px 16px 22px;box-shadow:0 -10px 35px rgba(0,0,0,.25);color:#0f172a}
+.sheet-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.kgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kbtn{min-height:52px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:17px;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.kbtn small{font-size:11px;color:#64748b;font-weight:700}
+.kbtn:active{background:#dbeafe;border-color:var(--blue)}
+.kbtn.k-birdie{color:#dc2626;background:#fef2f2;border-color:#fecaca}
+.kbtn.k-par{color:#0f766e;background:#f0fdfa;border-color:#99f6e4}
+.kbtn.k-clr{color:#475569;background:#f1f5f9}
+.toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);background:rgba(15,23,42,.92);color:#fff;padding:9px 15px;border-radius:999px;font-size:13px;font-weight:700;z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div>
+    <div class="hdr-title">⛳ 뉴젠365 무료 라이브 스코어카드</div>
+    <div class="hdr-sub">로그인·설치 없이 폰에 바로 저장 · 태국/해외 골프 전용</div>
+  </div>
+  <a class="hdr-link" href="https://newgen365.co.kr" target="_blank" rel="noopener">뉴젠365 ↗</a>
+</header>
+
+<main class="wrap">
+  <!-- Collapsible Setup -->
+  <section class="card">
+    <button type="button" class="fold-btn" id="setup-toggle">
+      <b style="font-size:14.5px;color:#074f7e" id="setup-label">▸ ⚙️ 라운드·동반자 설정</b>
+      <span style="font-size:12px;color:var(--muted);font-weight:700" id="setup-summary">탭해서 수정</span>
+    </button>
+    <div id="setup-body" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0">
+      <div class="grid2" style="margin-bottom:8px">
+        <div><label class="lbl">골프장 이름</label><input id="f-club" class="inp" placeholder="예: 카오께오 CC"></div>
+        <div><label class="lbl">날짜</label><input id="f-date" type="date" class="inp"></div>
+      </div>
+      <div class="grid2" style="margin-bottom:8px">
+        <div><label class="lbl">티오프 시간</label><input id="f-tee" type="time" class="inp"></div>
+        <div><label class="lbl">전반 / 후반 코스명</label>
+          <div style="display:flex;gap:4px">
+            <input id="f-c1" class="inp" placeholder="OUT">
+            <input id="f-c2" class="inp" placeholder="IN">
+          </div>
+        </div>
+      </div>
+      <div style="margin-bottom:8px">
+        <label class="lbl">플레이어 (쉼표로 구분 · 최대 4명)</label>
+        <input id="f-players" class="inp" placeholder="예: 정종배, 홍길동, 김철수, 박영희">
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:6px">
+        <button type="button" class="btn small primary" id="btn-apply-setup">적용하기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scorecard -->
+  <section class="card" style="padding:11px 10px">
+    <div class="sc-head">
+      <div>
+        <div class="sc-badge">FREE LIVE SCORECARD · NEWGEN365</div>
+        <div class="sc-club" id="disp-club">골프장 미입력</div>
+        <div class="sc-meta" id="disp-meta">DATE - · TEE OFF -</div>
+      </div>
+      <div class="mode-toggle" aria-label="입력 모드">
+        <button type="button" id="mode-over" class="on">오버파 (±)</button>
+        <button type="button" id="mode-gross">실타수</button>
+      </div>
+    </div>
+
+    <div class="tbl-wrap" id="tbl-front"></div>
+    <div class="tbl-wrap" id="tbl-back"></div>
+
+    <div class="btn-row" style="margin-top:8px">
+      <button type="button" class="btn primary" style="flex:1.4" id="btn-share-img">📤 스코어카드 공유 / 저장</button>
+      <button type="button" class="btn" id="btn-undo">↩️ 되돌리기</button>
+      <button type="button" class="btn danger" id="btn-reset">🧹 초기화</button>
+    </div>
+    <div class="btn-row" style="margin-top:6px">
+      <button type="button" class="btn green small" style="flex:1" id="btn-copy-promo">📋 단톡방 공유 문구 복사</button>
+    </div>
+
+    <div class="brand-bar">
+      <span>무료 제공: <b>뉴젠365 · 세무사랑</b></span>
+      <a href="https://newgen365.co.kr" target="_blank" rel="noopener">newgen365.co.kr →</a>
+    </div>
+  </section>
+</main>
+
+<!-- Bottom fixed Newgen365 CTA -->
+<div class="promo-fixed">
+  <div>
+    <div class="t1">뉴젠365 · 세무사랑</div>
+    <div class="t2">세무·회계·ERP 상담이 필요하신 대표님께</div>
+  </div>
+  <a href="https://newgen365.co.kr" target="_blank" rel="noopener">바로가기</a>
+</div>
+
+<!-- Score Keypad Modal -->
+<div class="ov" id="kp-ov">
+  <div class="sheet">
+    <div class="sheet-hd">
+      <div>
+        <div style="font-size:16px;font-weight:900" id="kp-title">1번 홀</div>
+        <div style="font-size:12px;color:#64748b;font-weight:700" id="kp-sub">PAR 4 · 플레이어</div>
+      </div>
+      <button type="button" class="btn small" id="kp-close">닫기</button>
+    </div>
+    <div class="kgrid" id="kp-grid"></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button type="button" class="btn" style="flex:1" id="kp-prev">◀ 이전 홀</button>
+      <button type="button" class="btn" style="flex:1" id="kp-next">다음 홀 ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- Share Preview Modal (fallback if Web Share unavailable) -->
+<div class="ov" id="share-ov" style="align-items:center;padding:16px">
+  <div class="sheet" style="border-radius:16px;max-height:92vh;overflow:auto">
+    <div class="sheet-hd">
+      <b style="font-size:15.5px">🖼️ 공유용 스코어카드 이미지</b>
+      <button type="button" class="btn small" id="share-close">닫기</button>
+    </div>
+    <img id="share-img-preview" alt="스코어카드 미리보기" style="width:100%;border-radius:10px;border:1px solid #cbd5e1;display:block">
+    <div style="font-size:12px;color:#64748b;margin:8px 0 10px;text-align:center">길게 눌러 저장하거나 아래 버튼으로 내려받으세요.</div>
+    <a id="share-dl" class="btn primary" style="width:100%;text-decoration:none" download="newgen365-scorecard.png">💾 이미지 저장</a>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORE_KEY = "newgen365_free_score_v1";
+  const DEFAULT_PARS = [4,4,3,5,4,4,3,4,5, 4,5,4,3,4,4,3,5,4];
+  function todayStr(){
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  }
+  function defaultState(){
+    return {
+      club: "태국 라운딩 (수정 가능)",
+      date: todayStr(),
+      tee: "08:00",
+      courses: ["OUT", "IN"],
+      pars: DEFAULT_PARS.slice(),
+      mode: "over", // "over" | "gross"
+      players: [
+        { name: "플레이어1", scores: Array(18).fill(null) },
+        { name: "플레이어2", scores: Array(18).fill(null) },
+        { name: "플레이어3", scores: Array(18).fill(null) },
+        { name: "플레이어4", scores: Array(18).fill(null) }
+      ]
+    };
+  }
+  let state = (() => {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.players) && parsed.players.length) return parsed;
+      }
+    } catch(_) {}
+    return defaultState();
+  })();
+  let undoStack = [];
+  let active = null; // { type: "score", pIdx, hIdx } | { type: "par", hIdx }
+  let setupOpen = false;
+
+  const $ = id => document.getElementById(id);
+  function save(){
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {}
+  }
+  function pushUndo(){
+    undoStack.push(JSON.stringify(state));
+    if (undoStack.length > 25) undoStack.shift();
+  }
+  function toast(msg){
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+  function esc(s){
+    return String(s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+  }
+  function fmtCell(gross, par){
+    if (gross === null || gross === undefined || gross === "") return "";
+    const g = Number(gross);
+    if (!Number.isFinite(g) || g <= 0) return "";
+    if (state.mode === "gross") return String(g);
+    const diff = g - par;
+    return diff === 0 ? "0" : (diff > 0 ? `+${diff}` : String(diff));
+  }
+  function cellCls(gross, par){
+    if (gross === null || gross === undefined || gross === "") return "";
+    const diff = Number(gross) - par;
+    if (diff <= -2) return "eagle";
+    if (diff === -1) return "birdie";
+    if (diff === 1) return "bogey";
+    if (diff >= 2) return "dbl";
+    return "";
+  }
+  function sumRange(arr, s, e){
+    let sum = 0, cnt = 0;
+    for (let i=s;i<e;i++){
+      const v = arr[i];
+      if (v !== null && v !== undefined && Number(v) > 0){ sum += Number(v); cnt++; }
+    }
+    return { sum, cnt };
+  }
+
+  function renderHalf(containerId, startIdx, courseLabel, isBack){
+    const parSum = state.pars.slice(startIdx, startIdx+9).reduce((a,b)=>a+Number(b||4),0);
+    let html = `<table class="sc"><thead><tr>`;
+    html += `<th class="name-col">${esc(courseLabel)}</th>`;
+    for (let i=0;i<9;i++) html += `<th>${startIdx+i+1}</th>`;
+    html += `<th class="tot-col">${isBack?"IN":"OUT"}</th>`;
+    if (isBack) html += `<th class="tot-col">TOT</th>`;
+    html += `</tr></thead><tbody>`;
+
+    // PAR row
+    html += `<tr class="par-row"><td class="name-col">PAR</td>`;
+    for (let i=0;i<9;i++){
+      const hi = startIdx+i;
+      const isAct = active && active.type==="par" && active.hIdx===hi;
+      html += `<td class="par-cell ${isAct?"active":""}" data-par-h="${hi}">${state.pars[hi]}</td>`;
+    }
+    html += `<td class="par-tot">${parSum}</td>`;
+    if (isBack){
+      const allPar = state.pars.reduce((a,b)=>a+Number(b||4),0);
+      html += `<td class="par-tot">${allPar}</td>`;
+    }
+    html += `</tr>`;
+
+    // Player rows
+    state.players.forEach((p, pi) => {
+      html += `<tr><td class="name-col">${esc(p.name)}</td>`;
+      for (let i=0;i<9;i++){
+        const hi = startIdx+i;
+        const g = p.scores[hi];
+        const par = state.pars[hi];
+        const isAct = active && active.type==="score" && active.pIdx===pi && active.hIdx===hi;
+        html += `<td class="cell ${cellCls(g,par)} ${isAct?"active":""}" data-p="${pi}" data-h="${hi}">${fmtCell(g, par)}</td>`;
+      }
+      const sub = sumRange(p.scores, startIdx, startIdx+9);
+      html += `<td class="tot-col">${sub.cnt ? sub.sum : ""}</td>`;
+      if (isBack){
+        const tot = sumRange(p.scores, 0, 18);
+        html += `<td class="tot-col" style="background:#dbeafe">${tot.cnt ? tot.sum : ""}</td>`;
+      }
+      html += `</tr>`;
+    });
+    html += `</tbody></table>`;
+    $(containerId).innerHTML = html;
+  }
+
+  function render(){
+    $("disp-club").textContent = state.club || "골프장 미입력";
+    $("disp-meta").textContent = `DATE ${(state.date||"").replace(/-/g,"/")} · TEE OFF ${state.tee||"-"}`;
+    $("setup-summary").textContent = `${state.players.length}명 · ${state.club || "설정 열기"}`;
+    $("mode-over").classList.toggle("on", state.mode === "over");
+    $("mode-gross").classList.toggle("on", state.mode === "gross");
+    renderHalf("tbl-front", 0, state.courses[0] || "OUT", false);
+    renderHalf("tbl-back", 9, state.courses[1] || "IN", true);
+  }
+
+  function syncSetupInputs(){
+    $("f-club").value = state.club || "";
+    $("f-date").value = state.date || todayStr();
+    $("f-tee").value = state.tee || "08:00";
+    $("f-c1").value = state.courses[0] || "OUT";
+    $("f-c2").value = state.courses[1] || "IN";
+    $("f-players").value = state.players.map(p => p.name).join(", ");
+  }
+
+  function openKeypad(){
+    if (!active) return;
+    const h = active.hIdx;
+    const par = Number(state.pars[h] || 4);
+    const grid = $("kp-grid");
+    if (active.type === "par"){
+      $("kp-title").textContent = `${h+1}번 홀 PAR 수정`;
+      $("kp-sub").textContent = `현재 PAR ${par}`;
+      grid.innerHTML = [3,4,5,6].map(v =>
+        `<button type="button" class="kbtn ${v===par?"k-par":""}" data-kval="${v}">PAR ${v}</button>`
+      ).join("");
+    } else {
+      const p = state.players[active.pIdx];
+      $("kp-title").textContent = `${h+1}번 홀 · ${p.name}`;
+      $("kp-sub").textContent = `PAR ${par} · ${state.mode==="over"?"오버파 입력":"실타수 입력"}`;
+      const diffs = [-2,-1,0,1,2,3,4,5,6];
+      let html = diffs.map(d => {
+        const g = Math.max(1, par + d);
+        const label = d === 0 ? "0 (파)" : (d > 0 ? `+${d}` : `${d}`);
+        const cls = d < 0 ? "k-birdie" : (d === 0 ? "k-par" : "");
+        return `<button type="button" class="kbtn ${cls}" data-kval="${g}"><span>${state.mode==="over"?label:g}</span><small>${state.mode==="over"?g+"타":label}</small></button>`;
+      }).join("");
+      html += `<button type="button" class="kbtn k-clr" style="grid-column:span 3;min-height:44px" data-kval="CLR">⬜ 미입력으로 지우기</button>`;
+      grid.innerHTML = html;
+    }
+    $("kp-ov").classList.add("open");
+    render();
+  }
+  function closeKeypad(){
+    active = null;
+    $("kp-ov").classList.remove("open");
+    render();
+  }
+
+  document.addEventListener("click", (e) => {
+    const td = e.target.closest("td.cell");
+    if (td){
+      active = { type: "score", pIdx: Number(td.dataset.p), hIdx: Number(td.dataset.h) };
+      openKeypad();
+      return;
+    }
+    const ptd = e.target.closest("td.par-cell");
+    if (ptd){
+      active = { type: "par", hIdx: Number(ptd.dataset.parH) };
+      openKeypad();
+      return;
+    }
+    const kb = e.target.closest("[data-kval]");
+    if (kb && active){
+      pushUndo();
+      const raw = kb.dataset.kval;
+      if (active.type === "par"){
+        state.pars[active.hIdx] = Number(raw);
+        save();
+        toast(`${active.hIdx+1}번 홀 PAR ${raw} 저장`);
+        closeKeypad();
+      } else {
+        const val = raw === "CLR" ? null : Number(raw);
+        state.players[active.pIdx].scores[active.hIdx] = val;
+        save();
+        if (active.hIdx < 17) {
+          active.hIdx += 1;
+          openKeypad();
+        } else {
+          closeKeypad();
+        }
+      }
+      return;
+    }
+  });
+
+  $("kp-close").onclick = closeKeypad;
+  $("kp-ov").onclick = (e) => { if (e.target === $("kp-ov")) closeKeypad(); };
+  $("kp-prev").onclick = () => { if (active && active.hIdx > 0){ active.hIdx--; openKeypad(); } };
+  $("kp-next").onclick = () => { if (active && active.hIdx < 17){ active.hIdx++; openKeypad(); } };
+
+  $("setup-toggle").onclick = () => {
+    setupOpen = !setupOpen;
+    $("setup-body").style.display = setupOpen ? "block" : "none";
+    $("setup-label").textContent = `${setupOpen?"▾":"▸"} ⚙️ 라운드·동반자 설정`;
+    if (setupOpen) syncSetupInputs();
+  };
+  $("btn-apply-setup").onclick = () => {
+    pushUndo();
+    state.club = $("f-club").value.trim() || "골프장 미입력";
+    state.date = $("f-date").value || todayStr();
+    state.tee = $("f-tee").value || "08:00";
+    state.courses = [$("f-c1").value.trim() || "OUT", $("f-c2").value.trim() || "IN"];
+    const names = $("f-players").value.split(",").map(s=>s.trim()).filter(Boolean).slice(0,4);
+    if (names.length){
+      state.players = names.map((nm, i) => ({
+        name: nm,
+        scores: (state.players[i] && Array.isArray(state.players[i].scores)) ? state.players[i].scores : Array(18).fill(null)
+      }));
+    }
+    save();
+    setupOpen = false;
+    $("setup-body").style.display = "none";
+    $("setup-label").textContent = "▸ ⚙️ 라운드·동반자 설정";
+    render();
+    toast("설정을 적용했어요");
+  };
+
+  $("mode-over").onclick = () => { state.mode = "over"; save(); render(); };
+  $("mode-gross").onclick = () => { state.mode = "gross"; save(); render(); };
+
+  $("btn-undo").onclick = () => {
+    if (!undoStack.length){ toast("되돌릴 내역이 없어요"); return; }
+    state = JSON.parse(undoStack.pop());
+    save(); render();
+    toast("이전 상태로 되돌렸어요");
+  };
+  $("btn-reset").onclick = () => {
+    if (!confirm("입력한 스코어를 모두 초기화할까요?")) return;
+    pushUndo();
+    state.players.forEach(p => p.scores = Array(18).fill(null));
+    save(); render();
+    toast("스코어를 초기화했어요");
+  };
+  $("btn-copy-promo").onclick = async () => {
+    const url = location.href.split("?")[0];
+    const txt = `⛳ ${state.club || "오늘 라운딩"} 스코어 입력 링크\n설치·로그인 없이 바로 쓰는 무료 라이브 스코어카드!\n${url}\n\n제공: 뉴젠365 (세무사랑) · https://newgen365.co.kr`;
+    try { await navigator.clipboard.writeText(txt); toast("단톡방 공유 문구를 복사했어요!"); }
+    catch(_) { prompt("복사해서 단톡방에 붙여 넣어 주세요:", txt); }
+  };
+
+  function renderScorecardPNG(){
+    const W = 1080, pad = 36, rowH = 48, hdrH = 44, parH = 40;
+    const pCnt = state.players.length;
+    const blockH = hdrH + parH + pCnt * rowH;
+    const topH = 148, gapH = 22, botH = 82;
+    const H = topH + blockH + gapH + blockH + 24 + botH;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+
+    // White card background
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+
+    // Header
+    ctx.fillStyle = "#0966a0";
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText("FREE LIVE SCORECARD · NEWGEN365", pad, 46);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 38px sans-serif";
+    ctx.fillText(state.club || "GOLF ROUND", pad, 96);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(`DATE ${(state.date||"").replace(/-/g,"/")}`, W - pad, 62);
+    ctx.fillText(`TEE OFF ${state.tee||"-"}`, W - pad, 94);
+    ctx.textAlign = "left";
+
+    // Draw divider
+    ctx.fillStyle = "#0966a0";
+    ctx.fillRect(pad, 118, W - pad*2, 4);
+
+    function drawBlock(y0, startIdx, label, isBack){
+      const tableW = W - pad*2;
+      const nameW = 140;
+      const totW = isBack ? 78 : 88;
+      const numTotCols = isBack ? 2 : 1;
+      const holeW = (tableW - nameW - totW * numTotCols) / 9;
+
+      // Header row
+      ctx.fillStyle = "#0966a0";
+      ctx.fillRect(pad, y0, tableW, hdrH);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, pad + nameW/2, y0 + hdrH/2);
+      for (let i=0;i<9;i++){
+        ctx.fillText(String(startIdx+i+1), pad + nameW + holeW*(i+0.5), y0 + hdrH/2);
+      }
+      ctx.fillText(isBack?"IN":"OUT", pad + nameW + holeW*9 + totW*0.5, y0 + hdrH/2);
+      if (isBack) ctx.fillText("TOT", pad + nameW + holeW*9 + totW*1.5, y0 + hdrH/2);
+
+      // PAR row
+      const py = y0 + hdrH;
+      ctx.fillStyle = "#4f8ec7";
+      ctx.fillRect(pad, py, tableW, parH);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 19px sans-serif";
+      ctx.fillText("PAR", pad + nameW/2, py + parH/2);
+      let pSum = 0;
+      for (let i=0;i<9;i++){
+        const pv = Number(state.pars[startIdx+i]||4);
+        pSum += pv;
+        ctx.fillText(String(pv), pad + nameW + holeW*(i+0.5), py + parH/2);
+      }
+      ctx.fillText(String(pSum), pad + nameW + holeW*9 + totW*0.5, py + parH/2);
+      if (isBack){
+        const allPar = state.pars.reduce((a,b)=>a+Number(b||4),0);
+        ctx.fillText(String(allPar), pad + nameW + holeW*9 + totW*1.5, py + parH/2);
+      }
+
+      // Players
+      state.players.forEach((p, pi) => {
+        const ry = py + parH + pi * rowH;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(pad, ry, tableW, rowH);
+        ctx.fillStyle = "#f0f7fc";
+        ctx.fillRect(pad + nameW + holeW*9, ry, totW*numTotCols, rowH);
+
+        ctx.fillStyle = "#0f172a";
+        ctx.textAlign = "left";
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText(p.name.slice(0,6), pad + 14, ry + rowH/2);
+
+        ctx.textAlign = "center";
+        for (let i=0;i<9;i++){
+          const hi = startIdx+i;
+          const g = p.scores[hi];
+          const pv = Number(state.pars[hi]||4);
+          if (g !== null && g !== undefined && Number(g) > 0){
+            const diff = Number(g) - pv;
+            ctx.fillStyle = diff < 0 ? "#dc2626" : (diff === 1 ? "#1d4ed8" : "#0f172a");
+            ctx.font = "bold 22px sans-serif";
+            const txt = state.mode === "gross" ? String(g) : (diff===0?"0":(diff>0?`+${diff}`:String(diff)));
+            ctx.fillText(txt, pad + nameW + holeW*(i+0.5), ry + rowH/2);
+          }
+        }
+        const sub = sumRange(p.scores, startIdx, startIdx+9);
+        ctx.fillStyle = "#074f7e";
+        ctx.font = "bold 22px sans-serif";
+        if (sub.cnt) ctx.fillText(String(sub.sum), pad + nameW + holeW*9 + totW*0.5, ry + rowH/2);
+        if (isBack){
+          const tot = sumRange(p.scores, 0, 18);
+          if (tot.cnt) ctx.fillText(String(tot.sum), pad + nameW + holeW*9 + totW*1.5, ry + rowH/2);
+        }
+      });
+
+      // Grid lines
+      ctx.strokeStyle = "#9db8ce";
+      ctx.lineWidth = 1.5;
+      for (let i=0;i<=9;i++){
+        const x = pad + nameW + holeW*i;
+        ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + blockH); ctx.stroke();
+      }
+      if (isBack){
+        const x = pad + nameW + holeW*9 + totW;
+        ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + blockH); ctx.stroke();
+      }
+      for (let r=0;r<=pCnt;r++){
+        const y = py + parH + r*rowH;
+        ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(pad+tableW, y); ctx.stroke();
+      }
+      ctx.strokeStyle = "#4f8ec7";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(pad, y0, tableW, blockH);
+    }
+
+    drawBlock(topH, 0, state.courses[0] || "OUT", false);
+    drawBlock(topH + blockH + gapH, 9, state.courses[1] || "IN", true);
+
+    // Branded Newgen365 Footer Bar
+    const fy = H - botH;
+    ctx.fillStyle = "#074f7e";
+    ctx.fillRect(0, fy, W, botH);
+    ctx.fillStyle = "#facc15";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("뉴젠365 · 세무사랑", pad, fy + botH/2 - 2);
+    ctx.fillStyle = "#e0f2fe";
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("무료 스코어카드 제공 · newgen365.co.kr", W - pad, fy + botH/2 - 2);
+    ctx.textAlign = "left";
+    return c;
+  }
+
+  $("btn-share-img").onclick = async () => {
+    const canvas = renderScorecardPNG();
+    const dataUrl = canvas.toDataURL("image/png");
+    $("share-img-preview").src = dataUrl;
+    $("share-dl").href = dataUrl;
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], "newgen365-scorecard.png", { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })){
+        await navigator.share({
+          files: [file],
+          title: `${state.club} 스코어카드`,
+          text: "뉴젠365 무료 라이브 스코어카드 (https://newgen365.co.kr)"
+        });
+        return;
+      }
+    } catch(_) {}
+    $("share-ov").classList.add("open");
+  };
+  $("share-close").onclick = () => $("share-ov").classList.remove("open");
+  $("share-ov").onclick = (e) => { if (e.target === $("share-ov")) $("share-ov").classList.remove("open"); };
+
+  render();
+})();
+</script>
+
+<!-- Default Back-Button Exit Confirmation Guard -->
+<script>
+(function(){
+  if (window.__jjbExitGuard) return;
+  window.__jjbExitGuard = true;
+  let armed = false, leaving = false;
+  function arm() {
+    if (leaving) return;
+    try {
+      if (!history.state || !history.state.__jjbGuard) {
+        history.pushState({ ...(history.state || {}), __jjbGuard: true }, "");
+      }
+      armed = true;
+    } catch (_) {}
+  }
+  arm();
+  window.addEventListener("pointerdown", () => { if (!armed) arm(); }, { passive: true, capture: true });
+  window.addEventListener("touchstart", () => { if (!armed) arm(); }, { passive: true, capture: true });
+  document.addEventListener("click", (e) => {
+    const a = e.target && e.target.closest && e.target.closest("a[href]");
+    if (a && !a.target && !/^javascript:/i.test(a.getAttribute("href") || "")) {
+      leaving = true;
+      setTimeout(() => { leaving = false; }, 1500);
+    }
+  }, true);
+  function showExitModal() {
+    if (document.getElementById("jjb-exit-guard-ov")) return;
+    const ov = document.createElement("div");
+    ov.id = "jjb-exit-guard-ov";
+    ov.style.cssText = "position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box";
+    ov.innerHTML = `<div style="width:100%;max-width:320px;background:#fff;color:#0f172a;border-radius:16px;padding:20px 18px 16px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif">
+      <div style="font-size:17px;font-weight:800;margin-bottom:6px">정말 나가시겠습니까?</div>
+      <div style="font-size:13.5px;color:#475569;margin-bottom:16px">뒤로 가기를 눌러 현재 화면을 나가려고 해요.</div>
+      <div style="display:flex;gap:8px">
+        <button type="button" id="jjb-eg-stay" style="flex:1;min-height:44px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer">계속 있기</button>
+        <button type="button" id="jjb-eg-exit" style="flex:1;min-height:44px;border:1px solid #fecaca;border-radius:10px;background:#fef2f2;color:#dc2626;font-size:15px;font-weight:800;cursor:pointer">나가기</button>
+      </div>
+    </div>`;
+    document.body.appendChild(ov);
+    ov.querySelector("#jjb-eg-stay").onclick = () => {
+      ov.remove();
+      armed = false;
+      arm();
+    };
+    ov.querySelector("#jjb-eg-exit").onclick = () => {
+      leaving = true;
+      ov.remove();
+      history.go(-2);
+    };
+  }
+  window.addEventListener("popstate", (ev) => {
+    if (leaving) return;
+    const kp = document.getElementById("kp-ov");
+    const sh = document.getElementById("share-ov");
+    if ((kp && kp.classList.contains("open")) || (sh && sh.classList.contains("open"))) {
+      if (kp) kp.classList.remove("open");
+      if (sh) sh.classList.remove("open");
+      armed = false; arm();
+      return;
+    }
+    if (ev.state && ev.state.__jjbGuard) return;
+    armed = false;
+    arm();
+    showExitModal();
+  });
+})();
+</script>
+</body>
+</html>
