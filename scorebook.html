@@ -381,6 +381,17 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .live-pcur.par{background:#dcfce7;color:#15803d}
 .live-pcur.bgy{background:#dbeafe;color:#1d4ed8}
 .live-pcur.dbl{background:#e0e7ff;color:#1e3a8a}
+.live-pop-shell{width:100%;max-width:480px;max-height:92vh;overflow-y:auto;background:#0c2d48;color:#f1f5f9;border:2px solid #facc15;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:9px}
+.live-pop-shell .live-player{background:#fff;color:#0f172a;border-radius:12px;padding:9px 10px;border:1.5px solid #cbd5e1}
+.live-pop-shell .live-pname{font-size:14.5px;font-weight:900;color:#0f172a}
+.live-pop-shell .live-pstat{font-size:13px;font-weight:900;color:#0966a0}
+.live-pop-shell .live-sbtn{min-height:40px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-weight:900}
+.live-pop-shell .live-sbtn.step-btn{background:#f1f5f9;font-size:17px}
+.live-pop-shell .live-sbtn.par-btn{border-color:#cbd5e1;background:#f8fafc;color:#0f766e}
+.live-pop-shell .live-sbtn.on.brd{background:#dc2626;border-color:#dc2626;color:#fff}
+.live-pop-shell .live-sbtn.on.par{background:#0f766e;border-color:#0f766e;color:#fff}
+.live-pop-shell .live-sbtn.on.bgy,.live-pop-shell .live-sbtn.on.dbl{background:#0966a0;border-color:#0966a0;color:#fff}
+.live-pop-shell .live-sbtn.on.egl{background:#8a2b9e;border-color:#6b21a8;color:#fff}
 .live-btns{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .live-sbtn{min-height:40px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:2px 1px;font-family:var(--num)}
 .live-sbtn b{font-size:16px;font-weight:800}
@@ -2630,6 +2641,7 @@ async function pushMyLiveGroupTeam() {
     date: liveDraft.date || nowKst().slice(0, 10),
     holeCount: hc,
     par: Array.isArray(liveDraft.par) && liveDraft.par.length === 18 ? liveDraft.par.slice() : DEFAULT_PAR.slice(),
+    lockedHoles: Array.isArray(liveDraft.lockedHoles) && liveDraft.lockedHoles.length === 18 ? liveDraft.lockedHoles.slice() : Array(18).fill(false),
     players: (liveDraft.players || []).slice(),
     scores: JSON.parse(JSON.stringify(liveDraft.scores || {})),
     holeMemos: JSON.parse(JSON.stringify(liveDraft.holeMemos || {})),
@@ -3870,13 +3882,13 @@ function viewLiveInput() {
         </div>
       </div>
       <div class="live-btns">
-        <button class="live-sbtn${has && numVal <= -2 ? " on egl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="-1"><b>−</b><small>${has && numVal <= -2 ? numVal : ""}</small></button>
-        <button class="live-sbtn${has && numVal === -1 ? " on brd" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="-1"><b>-1</b><small>버디</small></button>
+        <button class="live-sbtn step-btn${has && numVal <= -2 ? " on egl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="-1"><b>−</b><small>${has && numVal <= -2 ? numVal : ""}</small></button>
+        <button class="live-sbtn${has && numVal === -1 ? " on brd" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="-1" style="${has && numVal === -1 ? "" : "color:#dc2626"}"><b>-1</b><small>버디</small></button>
         <button class="live-sbtn par-btn${has && numVal === 0 ? " on par" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="0"><b>0</b><small>파</small></button>
         <button class="live-sbtn${has && numVal === 1 ? " on bgy" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="1"><b>+1</b><small>보기</small></button>
         <button class="live-sbtn${has && numVal === 2 ? " on dbl" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="2"><b>+2</b><small>더블</small></button>
         <button class="live-sbtn${has && numVal === 3 ? " on dbl" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="3"><b>+3</b><small>트리플</small></button>
-        <button class="live-sbtn${has && numVal >= 4 ? " on dbl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="1"><b>+</b><small>${has && numVal >= 4 ? `+${numVal}` : ""}</small></button>
+        <button class="live-sbtn step-btn${has && numVal >= 4 ? " on dbl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="1"><b>+</b><small>${has && numVal >= 4 ? `+${numVal}` : ""}</small></button>
       </div>
     </div>`;
   }).join("");
@@ -4094,27 +4106,33 @@ function viewLiveInput() {
           </div>
         </div>`;
       })() : ""}
-      ${window.__livePopOpen ? `<div style="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:12px">
-        <div style="width:100%;max-width:480px;max-height:90vh;overflow-y:auto;background:#102318;color:#f1f5f9;border:2px solid #eab308;border-radius:16px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:10px">
-          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.15);padding-bottom:8px">
-            <b style="font-size:18px;color:#ffd666">⛳ ${h+1}번 홀 점수 입력 · PAR ${curPar}</b>
-            <button type="button" class="btn small" data-act="live-hole-pop-close" style="min-height:36px;padding:0 13px;font-weight:900;background:#fff;color:#12301f">✕ 닫기</button>
+      ${window.__livePopOpen ? (() => {
+        const isLocked = !!(Array.isArray(liveDraft.lockedHoles) && liveDraft.lockedHoles[h]);
+        return `<div style="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:12px">
+        <div class="live-pop-shell">
+          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:8px">
+            <b style="font-size:17px;color:#facc15">${isLocked?"🔒 ":""}⛳ ${h+1}번 홀 점수 입력 · PAR ${curPar}</b>
+            <button type="button" class="btn small" data-act="live-hole-pop-close" style="min-height:36px;padding:0 13px;font-weight:900;background:#fff;color:#0c2d48;border:0">✕ 닫기</button>
           </div>
           <div style="display:flex;gap:8px">
-            <button type="button" class="btn" data-act="live-hole-pop" data-h="${Math.max(0,h-1)}" ${h<=0?"disabled":""} style="flex:1;min-height:38px;justify-content:center;font-weight:800">◀ 이전 홀</button>
-            <button type="button" class="btn" data-act="live-cycle-par" style="min-height:38px;padding:0 12px;font-weight:800;background:#dcfce7;color:#14532d;border-color:#4ade80">PAR ${curPar}</button>
-            <button type="button" class="btn" data-act="live-hole-pop" data-h="${Math.min(hc-1,h+1)}" ${h>=hc-1?"disabled":""} style="flex:1;min-height:38px;justify-content:center;font-weight:800">다음 홀 ▶</button>
+            <button type="button" class="btn" data-act="live-hole-pop" data-h="${Math.max(0,h-1)}" ${h<=0?"disabled":""} style="flex:1;min-height:38px;justify-content:center;font-weight:800;background:#fff;color:#0f172a;border:0">◀ 이전 홀</button>
+            <button type="button" class="btn" data-act="live-cycle-par" style="min-height:38px;padding:0 12px;font-weight:900;background:#dcfce7;color:#14532d;border:1.5px solid #4ade80">PAR ${curPar}</button>
+            <button type="button" class="btn" data-act="live-hole-pop" data-h="${Math.min(hc-1,h+1)}" ${h>=hc-1?"disabled":""} style="flex:1;min-height:38px;justify-content:center;font-weight:800;background:#fff;color:#0f172a;border:0">다음 홀 ▶</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
             <button type="button" class="btn" data-act="live-all-par" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;padding:4px 2px"><span style="font-size:15px;line-height:1">⭕</span><span>전원 파</span></button>
             <button type="button" class="btn" data-act="live-all-bogey" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;padding:4px 2px"><span style="font-size:15px;line-height:1">🟦</span><span>전원 보기</span></button>
             <button type="button" class="btn" data-act="live-all-double" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#e0e7ff;border:1.5px solid #818cf8;color:#3730a3;padding:4px 2px"><span style="font-size:15px;line-height:1">🟦</span><span>전원 더블</span></button>
-            <button type="button" class="btn" data-act="live-hole-clear" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#f1f5f9;border:1.5px solid #cbd5e1;color:#475569;padding:4px 2px"><span style="font-size:15px;line-height:1">⬜</span><span>미입력</span></button>
+            <button type="button" class="btn" data-act="live-toggle-hole-lock" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:${isLocked?"#fef3c7":"#fff7ed"};border:1.5px solid ${isLocked?"#f59e0b":"#fb923c"};color:${isLocked?"#92400e":"#9a3412"};padding:4px 2px"><span style="font-size:15px;line-height:1">${isLocked?"🔒":"🔓"}</span><span>${isLocked?"마감됨":"홀 마감"}</span></button>
           </div>
           ${playerCards}
-          <button type="button" class="btn primary" data-act="live-hole-pop-close" style="min-height:46px;justify-content:center;font-weight:900;font-size:15.5px;background:#ffd666;color:#12301f;border-color:#ffd666">✓ 완료 · 스코어카드 보기</button>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn" data-act="live-hole-clear" style="min-height:46px;padding:0 12px;font-weight:800;font-size:12.5px;background:#f1f5f9;color:#475569;border:0;white-space:nowrap">⬜ 미입력</button>
+            <button type="button" class="btn primary" data-act="live-hole-pop-close" style="flex:1;min-height:46px;justify-content:center;font-weight:900;font-size:15.5px;background:#facc15;color:#0f172a;border-color:#facc15">✓ 완료 · 스코어카드 보기</button>
+          </div>
         </div>
-      </div>` : ""}
+      </div>`;
+      })() : ""}
       <button type="button" class="btn small" data-act="live-reset-scores" style="width:100%;min-height:38px;margin-bottom:8px;justify-content:center;font-size:13px;font-weight:800;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca">🧹 전체 스코어 초기화 (모든 홀 미입력으로)</button>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
         <span style="font-size:12px;font-weight:700;color:#475569;white-space:nowrap">🔐 동반자 업로드 비번</span>
@@ -8076,6 +8094,16 @@ document.addEventListener("click", async e=>{
     });
     saveLiveDraft(); render(); return;
   }
+  if(a==="live-toggle-hole-lock"){
+    const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
+    if(!Array.isArray(liveDraft.lockedHoles) || liveDraft.lockedHoles.length !== 18){
+      liveDraft.lockedHoles = Array(18).fill(false);
+    }
+    liveDraft.lockedHoles[h] = !liveDraft.lockedHoles[h];
+    saveLiveDraft(); render();
+    toast(liveDraft.lockedHoles[h] ? `🔒 ${h+1}번 홀 마감 — 동반자 수정 차단됨` : `🔓 ${h+1}번 홀 마감을 해제했어요`);
+    return;
+  }
   if(a==="live-set"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));
     setLiveScore(t.dataset.n, h, +t.dataset.v);
@@ -8244,6 +8272,10 @@ document.addEventListener("click", async e=>{
     const rq = liveScoreRequests.find(x => x.id === rid);
     if(!rq) return;
     const hIdx = Math.max(0, Math.min(17, Number(rq.hole) || 0));
+    if(Array.isArray(liveDraft.lockedHoles) && liveDraft.lockedHoles[hIdx]){
+      toast(`🔒 ${hIdx+1}번 홀은 마감되어 수정할 수 없어요 (먼저 마감 해제)`);
+      return;
+    }
     const parArr = liveDraft.par || DEFAULT_PAR;
     const hPar = Number(parArr[hIdx] || 4);
     if(!liveDraft.scores) liveDraft.scores = {};
