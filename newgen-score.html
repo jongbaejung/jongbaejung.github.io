@@ -469,9 +469,11 @@ table.sc td.par-cell{cursor:pointer}
   let setupOpen = false;
   let historyOpen = false;
   let editingPlayerIdx = null;
+  let lastLocalSaveAt = 0;
 
   const $ = id => document.getElementById(id);
   function save(){
+    lastLocalSaveAt = Date.now();
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(_) {}
     if (coop && coop.code && (coop.role === "main" || coop.role === "guest")){
       schedulePush();
@@ -536,11 +538,13 @@ table.sc td.par-cell{cursor:pointer}
   let pushDebounce = null;
   function schedulePush(){
     clearTimeout(pushDebounce);
-    pushDebounce = setTimeout(pushRoomNow, 320);
+    pushDebounce = setTimeout(pushRoomNow, 120);
   }
   async function pullRoom(silent){
     if (!coop || !coop.code || !navigator.onLine) return;
+    if (silent && (pushBusy || pushQueued || Date.now() - lastLocalSaveAt < 4000)) return;
     const room = await fetchRoom(coop.code);
+    if (silent && (pushBusy || pushQueued || Date.now() - lastLocalSaveAt < 4000)) return;
     if (!room || !room.state){
       if (!silent) toast("방 정보를 불러오지 못했어요");
       return;
@@ -562,7 +566,9 @@ table.sc td.par-cell{cursor:pointer}
   function startSyncLoop(){
     clearInterval(syncTimer);
     if (coop && coop.code){
-      syncTimer = setInterval(() => { if (!pushBusy) pullRoom(true); }, 5000);
+      syncTimer = setInterval(() => {
+        if (!pushBusy && !pushQueued && Date.now() - lastLocalSaveAt >= 4000) pullRoom(true);
+      }, 5000);
     }
   }
   function renderSyncBar(){
@@ -807,10 +813,11 @@ table.sc td.par-cell{cursor:pointer}
         ${editable?`<div class="qrow">
           <button type="button" class="qbtn step" data-step="${pi}" data-d="-1">−</button>
           ${quickDiffs.map(d => {
-            const label = d === 0 ? "파" : (d > 0 ? `+${d}` : `${d}`);
+            const top = d === 0 ? "0" : (d > 0 ? `+${d}` : `${d}`);
+            const sub = d === -1 ? "버디" : (d === 0 ? "파" : (d === 1 ? "보기" : (d === 2 ? "더블" : "트리플")));
             const cls = d < 0 ? "qb-birdie" : (d === 0 ? "qb-par" : "");
             const on = has && diff === d ? "on" : "";
-            return `<button type="button" class="qbtn ${cls} ${on}" data-set-p="${pi}" data-set-diff="${d}">${label}</button>`;
+            return `<button type="button" class="qbtn ${cls} ${on}" data-set-p="${pi}" data-set-diff="${d}" style="flex-direction:column;line-height:1.1;padding:5px 2px;height:44px;display:inline-flex;align-items:center;justify-content:center"><span style="font-size:13.5px;font-weight:900">${top}</span><span style="font-size:10px;font-weight:800;opacity:.88">${sub}</span></button>`;
           }).join("")}
           <button type="button" class="qbtn step" data-step="${pi}" data-d="1">+</button>
         </div>`:""}
