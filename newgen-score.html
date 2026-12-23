@@ -35,7 +35,8 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-
 
 /* Top Ranking / Total Score Pills */
 .rank-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:10px}
-.rank-pill{border-radius:11px;padding:8px 10px;font-size:12.5px;font-weight:900;text-align:center;border:1.5px solid #cbd5e1;background:#f8fafc;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-pill{border-radius:11px;padding:8px 10px;font-size:12.5px;font-weight:900;text-align:center;border:1.5px solid #cbd5e1;background:#f8fafc;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.rank-pill:active{transform:scale(.98);filter:brightness(.96)}
 .rank-pill.r1{background:#fef9c3;border-color:#facc15;color:#854d0e}
 .rank-pill.r2{background:#dcfce7;border-color:#86efac;color:#166534}
 .rank-pill.r3{background:#e0f2fe;border-color:#7dd3fc;color:#075985}
@@ -634,7 +635,7 @@ table.sc td.par-cell{cursor:pointer}
     $("rank-row").innerHTML = ranked.map((r, ri) => {
       const badge = ri === 0 ? "🏆 " : `${ri+1}위 `;
       const val = r.cnt ? `${r.sum}(${fmtDiff(r.diff)})` : `-`;
-      return `<div class="rank-pill ${clsArr[ri] || ""}">${badge}${esc(r.name)} ${val}</div>`;
+      return `<div class="rank-pill ${clsArr[ri] || ""}" data-edit-p="${r.idx}" title="탭해서 이름 수정">${badge}${esc(r.name)} ${val}</div>`;
     }).join("");
   }
 
