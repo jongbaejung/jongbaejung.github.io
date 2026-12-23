@@ -763,6 +763,12 @@ textarea.inp{min-height:74px;resize:vertical}
     const list = tripExpensesList(target);
     const total = list.reduce((s, e) => s + (Number(e?.amount) || 0), 0);
     if (mode === "family" && !list.length) return "";
+    window.__expOpenMap = window.__expOpenMap || {};
+    const expKey = mode === "live" ? "live" : `${mode}:${tripId}`;
+    const es = window.__expEditState;
+    const canEdit = mode !== "family";
+    const isEditingThis = canEdit && es && es.mode === mode && String(es.tripId || "") === String(tripId || "");
+    const isOpen = isEditingThis ? true : !!window.__expOpenMap[expKey];
     const catMap = {};
     list.forEach(e => {
       const c = String(e?.category || "기타");
@@ -775,9 +781,6 @@ textarea.inp{min-height:74px;resize:vertical}
     const addAct = mode === "live" ? "exp-add-live" : "exp-add-saved";
     const delAct = mode === "live" ? "exp-del-live" : "exp-del-saved";
     const editAct = mode === "live" ? "exp-edit-live" : "exp-edit-saved";
-    const canEdit = mode !== "family";
-    const es = window.__expEditState;
-    const isEditingThis = canEdit && es && es.mode === mode && String(es.tripId || "") === String(tripId || "");
     const editingItem = isEditingThis ? list.find((x, idx) => (es.eid && x.id === es.eid) || (!es.eid && idx === es.idx)) : null;
     const rowsHtml = list.length ? list.map((e, i) => {
       const isRowEditing = editingItem && ((es.eid && e.id === es.eid) || (!es.eid && i === es.idx));
@@ -825,17 +828,40 @@ textarea.inp{min-height:74px;resize:vertical}
         </div>
       </div>` : "";
     const wrapOpen = mode === "live"
-      ? `<div class="card" style="background:#fff7ed;border:1.5px solid #fdba74">`
-      : `<div style="margin:8px 0 10px;padding:10px 11px;border-radius:11px;background:#fff7ed;border:1.5px solid #fdba74">`;
+      ? `<div class="card" style="background:#fff7ed;border:1.5px solid #fdba74;padding:${isOpen?"14px":"10px 14px"}">`
+      : `<div style="margin:8px 0 10px;padding:${isOpen?"10px 11px":"8px 11px"};border-radius:11px;background:#fff7ed;border:1.5px solid #fdba74">`;
     return `${wrapOpen}
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-        <b style="font-size:14.5px;color:#9a3412">💰 여행 경비 (${list.length}건)</b>
-        <b style="font-size:16px;color:#c2410c">총 ${fmtWon(total)}</b>
-      </div>
-      ${catChips ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">${catChips}</div>` : ""}
-      <div style="display:flex;flex-direction:column;gap:5px">${rowsHtml}</div>
-      ${formHtml}
+      <button type="button" data-act="exp-toggle" data-key="${esc(expKey)}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:transparent;border:0;padding:0;margin:0;cursor:pointer;text-align:left;${isOpen?"margin-bottom:6px":""}">
+        <b style="font-size:14.5px;color:#9a3412">${isOpen?"▾":"▸"} 💰 여행 경비 (${list.length}건)</b>
+        <b style="font-size:15.5px;color:#c2410c;white-space:nowrap">총 ${fmtWon(total)}</b>
+      </button>
+      ${isOpen ? `
+        ${catChips ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">${catChips}</div>` : ""}
+        <div style="display:flex;flex-direction:column;gap:5px">${rowsHtml}</div>
+        ${formHtml}
+      ` : ""}
     </div>`;
+  }
+
+  function renderFoldableSpotCard(scope, tripId, sp, i) {
+    window.__spotOpenMap = window.__spotOpenMap || {};
+    const sk = `${scope}:${tripId}:${sp.id || i}`;
+    const isOpen = !!window.__spotOpenMap[sk];
+    const pc = (sp.photos || []).length;
+    const vc = (sp.videos || []).length;
+    const cnt = (pc || vc) ? `${pc ? "📷" + pc : ""}${pc && vc ? " " : ""}${vc ? "🎬" + vc : ""}` : "";
+    return `
+      <div class="spot-card" style="padding:${isOpen?"11px":"8px 11px"}">
+        <button type="button" data-act="spot-fold-toggle" data-key="${esc(sk)}" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;background:transparent;border:0;padding:0;margin:0;cursor:pointer;text-align:left;color:inherit">
+          <b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${isOpen?"▾":"▸"} #${i+1} ${esc(sp.title || "장면")}</b>
+          <span style="font-size:11.5px;color:var(--muted);white-space:nowrap;flex-shrink:0">${cnt ? cnt + " · " : ""}${esc(sp.time || "")}</span>
+        </button>
+        ${isOpen ? `
+          ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:6px">📍 ${esc(sp.place)}</div>` : ""}
+          ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
+          ${renderMediaGrid(sp, i, false, false)}
+        ` : ""}
+      </div>`;
   }
 
   function loadLiveDraft() {
@@ -1503,17 +1529,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
               <button class="btn small danger" data-act="del-saved" data-id="${esc(t.id)}">🗑️ 삭제</button>
             </div>
             ${renderExpenseBlock(t, "saved", t.id)}
-            ${(t.spots||[]).map((sp, i) => `
-              <div class="spot-card">
-                <div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px">
-                  <b>#${i+1} ${esc(sp.title || "장면")}</b>
-                  <span style="font-size:12px;color:var(--muted)">${esc(sp.time || "")}</span>
-                </div>
-                ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">📍 ${esc(sp.place)}</div>` : ""}
-                ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
-                ${renderMediaGrid(sp, i, false, false)}
-              </div>
-            `).join("")}
+            ${(t.spots||[]).map((sp, i) => renderFoldableSpotCard("saved", t.id, sp, i)).join("")}
           </div>
         ` : ""}
       </div>`;
@@ -1680,17 +1696,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
               <button class="btn small blue" data-act="share-family-trip" data-id="${esc(t.id)}" data-uid="${esc(t._ownerId)}">🔗 다른 사람에게 뷰어 링크 공유</button>
             </div>
             ${renderExpenseBlock(t, "family", t.id)}
-            ${(t.spots||[]).map((sp, i) => `
-              <div class="spot-card">
-                <div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px">
-                  <b>#${i+1} ${esc(sp.title || "장면")}</b>
-                  <span style="font-size:12px;color:var(--muted)">${esc(sp.time || "")}</span>
-                </div>
-                ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">📍 ${esc(sp.place)}</div>` : ""}
-                ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
-                ${renderMediaGrid(sp, i, false, false)}
-              </div>
-            `).join("")}
+            ${(t.spots||[]).map((sp, i) => renderFoldableSpotCard("family", t.id, sp, i)).join("")}
           </div>` : ""}
       </div>`;
     }).join("");
@@ -2560,6 +2566,20 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (a === "toggle-trip") {
       openedTripId = openedTripId === t.dataset.id ? "" : t.dataset.id;
       render(); return;
+    }
+    if (a === "exp-toggle") {
+      window.__expOpenMap = window.__expOpenMap || {};
+      const k = t.dataset.key || "";
+      window.__expOpenMap[k] = !window.__expOpenMap[k];
+      render();
+      return;
+    }
+    if (a === "spot-fold-toggle") {
+      window.__spotOpenMap = window.__spotOpenMap || {};
+      const k = t.dataset.key || "";
+      window.__spotOpenMap[k] = !window.__spotOpenMap[k];
+      render();
+      return;
     }
     if (a === "exp-edit-live" && liveDraft) {
       window.__expEditState = { mode: "live", tripId: "", eid: t.dataset.eid || "", idx: Number(t.dataset.idx) };
