@@ -381,8 +381,8 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .live-pcur.par{background:#dcfce7;color:#15803d}
 .live-pcur.bgy{background:#dbeafe;color:#1d4ed8}
 .live-pcur.dbl{background:#e0e7ff;color:#1e3a8a}
-.live-btns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-.live-sbtn{min-height:38px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:2px 1px;font-family:var(--num)}
+.live-btns{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.live-sbtn{min-height:40px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:2px 1px;font-family:var(--num)}
 .live-sbtn b{font-size:16px;font-weight:800}
 .live-sbtn small{font-size:10px;font-weight:600;opacity:.82;margin-top:0}
 .live-sbtn.par-btn{border-color:#86efac;background:#f0fdf4;color:#166534}
@@ -3550,12 +3550,13 @@ function viewGroupLiveEditor() {
         </div>
       </div>
       <div class="live-btns">
-        <button class="live-sbtn${has && numVal <= -2 ? " on egl" : ""}" data-act="glv-step" data-n="${esc(n)}" data-d="-1"><b>−</b><small>${has && numVal <= -2 ? numVal : "감소"}</small></button>
+        <button class="live-sbtn${has && numVal <= -2 ? " on egl" : ""}" data-act="glv-step" data-n="${esc(n)}" data-d="-1"><b>−</b><small>${has && numVal <= -2 ? numVal : ""}</small></button>
         <button class="live-sbtn${has && numVal === -1 ? " on brd" : ""}" data-act="glv-set" data-n="${esc(n)}" data-v="-1"><b>-1</b><small>버디</small></button>
         <button class="live-sbtn par-btn${has && numVal === 0 ? " on par" : ""}" data-act="glv-set" data-n="${esc(n)}" data-v="0"><b>0</b><small>파</small></button>
         <button class="live-sbtn${has && numVal === 1 ? " on bgy" : ""}" data-act="glv-set" data-n="${esc(n)}" data-v="1"><b>+1</b><small>보기</small></button>
         <button class="live-sbtn${has && numVal === 2 ? " on dbl" : ""}" data-act="glv-set" data-n="${esc(n)}" data-v="2"><b>+2</b><small>더블</small></button>
-        <button class="live-sbtn${has && numVal >= 3 ? " on dbl" : ""}" data-act="glv-step" data-n="${esc(n)}" data-d="1"><b>+</b><small>${has && numVal >= 3 ? `+${numVal}` : "추가"}</small></button>
+        <button class="live-sbtn${has && numVal === 3 ? " on dbl" : ""}" data-act="glv-set" data-n="${esc(n)}" data-v="3"><b>+3</b><small>트리플</small></button>
+        <button class="live-sbtn${has && numVal >= 4 ? " on dbl" : ""}" data-act="glv-step" data-n="${esc(n)}" data-d="1"><b>+</b><small>${has && numVal >= 4 ? `+${numVal}` : ""}</small></button>
       </div>
     </div>`;
   }).join("");
@@ -3869,12 +3870,13 @@ function viewLiveInput() {
         </div>
       </div>
       <div class="live-btns">
-        <button class="live-sbtn${has && numVal <= -2 ? " on egl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="-1"><b>−</b><small>${has && numVal <= -2 ? numVal : "감소"}</small></button>
+        <button class="live-sbtn${has && numVal <= -2 ? " on egl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="-1"><b>−</b><small>${has && numVal <= -2 ? numVal : ""}</small></button>
         <button class="live-sbtn${has && numVal === -1 ? " on brd" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="-1"><b>-1</b><small>버디</small></button>
         <button class="live-sbtn par-btn${has && numVal === 0 ? " on par" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="0"><b>0</b><small>파</small></button>
         <button class="live-sbtn${has && numVal === 1 ? " on bgy" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="1"><b>+1</b><small>보기</small></button>
         <button class="live-sbtn${has && numVal === 2 ? " on dbl" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="2"><b>+2</b><small>더블</small></button>
-        <button class="live-sbtn${has && numVal >= 3 ? " on dbl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="1"><b>+</b><small>${has && numVal >= 3 ? `+${numVal}` : "추가"}</small></button>
+        <button class="live-sbtn${has && numVal === 3 ? " on dbl" : ""}" data-act="live-set" data-n="${esc(n)}" data-v="3"><b>+3</b><small>트리플</small></button>
+        <button class="live-sbtn${has && numVal >= 4 ? " on dbl" : ""}" data-act="live-step" data-n="${esc(n)}" data-d="1"><b>+</b><small>${has && numVal >= 4 ? `+${numVal}` : ""}</small></button>
       </div>
     </div>`;
   }).join("");

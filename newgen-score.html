@@ -152,8 +152,9 @@ table.sc td.par-cell{cursor:pointer}
 .pcard-score{font-size:13.5px;font-weight:900;color:#0966a0}
 .pcard-step{display:flex;align-items:center;gap:4px}
 .sbtn{width:34px;height:32px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:17px;font-weight:900;cursor:pointer;line-height:1}
-.qrow{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
-.qbtn{min-height:35px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:12.5px;font-weight:900;cursor:pointer;padding:0}
+.qrow{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.qbtn{min-height:36px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:12px;font-weight:900;cursor:pointer;padding:0;line-height:1.1}
+.qbtn.step{font-size:16px;background:#f1f5f9}
 .qbtn.on{background:#0966a0;border-color:#0966a0;color:#fff}
 .qbtn.qb-birdie{color:#dc2626}
 .qbtn.qb-birdie.on{background:#dc2626;border-color:#dc2626;color:#fff}
@@ -769,7 +770,7 @@ table.sc td.par-cell{cursor:pointer}
       allGrid.style.display = "none";
     }
 
-    const quickDiffs = [-1, 0, 1, 2, 3, 4];
+    const quickDiffs = [-1, 0, 1, 2, 3];
     $("kp-players").innerHTML = state.players.map((p, pi) => {
       const g = p.scores[h];
       const has = g !== null && g !== undefined && Number(g) > 0;
@@ -784,18 +785,16 @@ table.sc td.par-cell{cursor:pointer}
             </button>
             <span class="pcard-score" style="margin-left:6px">${scoreTxt}</span>
           </div>
-          ${editable?`<div class="pcard-step">
-            <button type="button" class="sbtn" data-step="${pi}" data-d="-1">−</button>
-            <button type="button" class="sbtn" data-step="${pi}" data-d="1">+</button>
-          </div>`:""}
         </div>
         ${editable?`<div class="qrow">
+          <button type="button" class="qbtn step" data-step="${pi}" data-d="-1">−</button>
           ${quickDiffs.map(d => {
             const label = d === 0 ? "파" : (d > 0 ? `+${d}` : `${d}`);
             const cls = d < 0 ? "qb-birdie" : (d === 0 ? "qb-par" : "");
             const on = has && diff === d ? "on" : "";
             return `<button type="button" class="qbtn ${cls} ${on}" data-set-p="${pi}" data-set-diff="${d}">${label}</button>`;
           }).join("")}
+          <button type="button" class="qbtn step" data-step="${pi}" data-d="1">+</button>
         </div>`:""}
       </div>`;
     }).join("");
