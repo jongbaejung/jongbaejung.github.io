@@ -1451,12 +1451,24 @@ table.sc td.par-cell{cursor:pointer}
   arm();
   window.addEventListener("pointerdown", () => { if (!armed && !document.getElementById("jjb-exit-guard-ov")) arm(); }, { passive: true, capture: true });
   window.addEventListener("touchstart", () => { if (!armed && !document.getElementById("jjb-exit-guard-ov")) arm(); }, { passive: true, capture: true });
+  function pushPopupGuard() {
+    try {
+      history.pushState({ __jjbGuard: true, __jjbPopup: true }, "");
+      armed = true;
+    } catch (_) {}
+  }
+  // Push a fresh user-gesture history entry whenever a popup-opening trigger is tapped
   document.addEventListener("click", (e) => {
-    const a = e.target && e.target.closest && e.target.closest("a[href]");
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const a = t.closest("a[href]");
     if (a && !a.target && !/^javascript:/i.test(a.getAttribute("href") || "")) {
       leaving = true;
       setTimeout(() => { leaving = false; }, 1500);
+      return;
     }
+    const opener = t.closest("[data-act='live-hole-pop'],[data-act='sb-coop-open'],[data-act='open-auth'],[data-act='open-auth-signup'],[data-act='view-photo'],[data-act='view-video'],#btn-coop-open,#btn-share-img,[data-edit-p],[data-hole-tap]");
+    if (opener) pushPopupGuard();
   }, true);
   function exitNow() {
     leaving = true;
@@ -1502,38 +1514,32 @@ table.sc td.par-cell{cursor:pointer}
     };
   }
   function closeAnyOpenPopup() {
-    // 1. Lightbox / photo preview
     const lb = document.getElementById("sb-lightbox") || document.querySelector(".sb-lb,.lb-ov,[data-lightbox='1']");
     if (lb) {
       const btn = lb.querySelector("[data-act='close-lb'],.lb-close,button");
       if (btn && lb.id === "sb-lightbox") btn.click(); else lb.remove();
       return true;
     }
-    // 2. scorebook.html live hole score popup
     if (window.__livePopOpen) {
       window.__livePopOpen = false;
       if (typeof render === "function") render();
       return true;
     }
-    // 3. scorebook.html live OCR merge modal
     if (window.__liveOcrMerge) {
       window.__liveOcrMerge = null;
       if (typeof render === "function") render();
       return true;
     }
-    // 4. scorebook.html co-op room modal (#sb-coop-ov)
     const sbc = document.getElementById("sb-coop-ov");
     if (sbc && sbc.style.display !== "none" && getComputedStyle(sbc).display !== "none") {
       sbc.style.display = "none";
       return true;
     }
-    // 5. newgen-score.html .ov.open modals (#kp-ov, #coop-ov, #pe-ov, #share-ov)
     const openOv = document.querySelector(".ov.open");
     if (openOv) {
       openOv.classList.remove("open");
       return true;
     }
-    // 6. Any other scorebook modal overlay with close button
     const fixedClose = document.querySelector("[data-act='live-hole-pop-close'],[data-act='live-ocr-cancel'],[data-act='close-auth'],[data-act='close-modal']");
     if (fixedClose && fixedClose.offsetParent !== null) {
       fixedClose.click();
@@ -1543,12 +1549,12 @@ table.sc td.par-cell{cursor:pointer}
   }
   window.addEventListener("popstate", (ev) => {
     if (leaving) return;
-    if (ev.state && ev.state.__jjbGuard) return;
     if (closeAnyOpenPopup()) {
       armed = false;
       arm();
       return;
     }
+    if (ev.state && ev.state.__jjbGuard) return;
     armed = false;
     showExitModal();
   });
