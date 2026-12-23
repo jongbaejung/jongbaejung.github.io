@@ -58,11 +58,14 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-
 .lock-tag{font-size:10px;margin-left:1px}
 .lock-banner{background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:900;text-align:center}
 
-.top-act-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
-.pastel-btn{min-height:54px;border-radius:12px;font-size:11.5px;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px solid transparent;padding:5px 2px;line-height:1.15;text-align:center}
+.top-act-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:8px}
+.pastel-btn{min-height:54px;border-radius:12px;font-size:11px;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px solid transparent;padding:5px 2px;line-height:1.12;text-align:center;min-width:0}
 .pastel-btn .p-ic{font-size:17px;line-height:1}
+.pastel-btn .p-sub{font-size:9.5px;font-weight:900;opacity:.92;letter-spacing:-.02em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .p-mint{background:#dcfce7;border-color:#86efac;color:#166534}
 .p-sky{background:#e0f2fe;border-color:#7dd3fc;color:#075985}
+.p-blue{background:#dbeafe;border-color:#93c5fd;color:#1e40af}
+.p-blue.on{background:#bfdbfe;border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.18)}
 .p-peach{background:#fef3c7;border-color:#fcd34d;color:#92400e}
 .p-lav{background:#ede9fe;border-color:#c4b5fd;color:#5b21b6}
 .p-lav.on{background:#ddd6fe;border-color:#7c3aed;box-shadow:0 0 0 2px rgba(124,58,237,.2)}
@@ -181,9 +184,10 @@ table.sc td.par-cell{cursor:pointer}
 </header>
 
 <main class="wrap">
-  <!-- Compact 4-Button Pastel Top Row -->
+  <!-- Compact 5-Button Pastel Top Row -->
   <div class="top-act-row">
     <button type="button" class="pastel-btn p-peach" id="btn-new-round"><span class="p-ic">➕</span><span>새 라운드</span></button>
+    <button type="button" class="pastel-btn p-blue" id="btn-coop-open"><span class="p-ic" id="coop-btn-ic">🔗</span><span id="coop-btn-lbl">방 관리</span><span class="p-sub" id="coop-btn-sub" style="display:none"></span></button>
     <button type="button" class="pastel-btn p-mint" id="btn-save-round"><span class="p-ic">💾</span><span>폰에 저장</span></button>
     <button type="button" class="pastel-btn p-sky" id="btn-copy-promo"><span class="p-ic">📋</span><span>카톡 문구</span></button>
     <button type="button" class="pastel-btn p-lav" id="setup-toggle"><span class="p-ic">⚙️</span><span>설정</span></button>
@@ -231,15 +235,6 @@ table.sc td.par-cell{cursor:pointer}
 
   <!-- Main Scorecard Card -->
   <section class="card" style="padding:11px 10px">
-    <!-- Co-op Live Sync Bar -->
-    <div class="sync-bar" id="sync-bar">
-      <div id="sync-status"><b>👥 동반자 함께 입력</b> · 혼자 기록 중</div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap">
-        <button type="button" class="btn small primary" id="btn-coop-open" style="min-height:30px;padding:3px 9px;font-size:11.5px">🔗 함께 입력 설정</button>
-        <button type="button" class="btn small" id="btn-coop-refresh" style="display:none;min-height:30px;padding:3px 8px;font-size:11.5px">🔄</button>
-      </div>
-    </div>
-
     <div class="sc-head">
       <div>
         <div class="sc-badge">LIVE SCORECARD · NEWGEN365</div>
@@ -339,7 +334,10 @@ table.sc td.par-cell{cursor:pointer}
       <button type="button" class="btn small" id="coop-close">닫기</button>
     </div>
     <div id="coop-active-box" style="display:none;background:#eff6ff;border:1.5px solid #93c5fd;border-radius:11px;padding:10px;margin-bottom:10px;font-size:12.5px">
-      <div style="font-weight:900;color:#074f7e;margin-bottom:4px" id="coop-active-title">방 연결됨</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px">
+        <div style="font-weight:900;color:#074f7e" id="coop-active-title">방 연결됨</div>
+        <button type="button" class="btn small" id="btn-coop-refresh" style="min-height:28px;padding:2px 8px;font-size:11.5px">🔄 새로고침</button>
+      </div>
       <div style="color:#1e3a8a;margin-bottom:8px" id="coop-active-desc"></div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">
         <button type="button" class="btn small" style="flex:1.15;background:#fee500;border-color:#e5ce00;color:#191919;font-weight:900" id="coop-share-invite">💬 카톡/공유</button>
@@ -580,23 +578,26 @@ table.sc td.par-cell{cursor:pointer}
     }
   }
   function renderSyncBar(){
-    const bar = $("sync-bar");
-    const st = $("sync-status");
+    const btn = $("btn-coop-open");
+    const ic = $("coop-btn-ic");
+    const lbl = $("coop-btn-lbl");
+    const sub = $("coop-btn-sub");
     const btnRef = $("btn-coop-refresh");
+    if (!btn) return;
     if (!coop || !coop.code){
-      bar.classList.remove("on");
-      st.innerHTML = `<b>👥 동반자 함께 입력</b> · 혼자 기록 중`;
-      $("btn-coop-open").textContent = "🔗 함께 입력 설정";
-      btnRef.style.display = "none";
+      btn.classList.remove("on");
+      if (ic) ic.textContent = "🔗";
+      if (lbl) lbl.textContent = "방 관리";
+      if (sub){ sub.textContent = ""; sub.style.display = "none"; }
+      if (btnRef) btnRef.style.display = "none";
       return;
     }
-    bar.classList.add("on");
-    const rCls = coop.role === "main" ? "role-main" : (coop.role === "guest" ? "role-guest" : "role-view");
-    const rTxt = coop.role === "main" ? "👑 메인" : (coop.role === "guest" ? "👥 동반자" : "👀 보기");
-    const lockCnt = (state.lockedHoles || []).filter(Boolean).length;
-    st.innerHTML = `<span class="role-badge ${rCls}">${rTxt}</span> <b>${esc(coop.code)}</b>${lockCnt ? ` · 🔒 ${lockCnt}홀 마감` : ""}`;
-    $("btn-coop-open").textContent = "⚙️ 방 관리";
-    btnRef.style.display = "inline-flex";
+    btn.classList.add("on");
+    const rIc = coop.role === "main" ? "👑" : (coop.role === "guest" ? "👥" : "👀");
+    if (ic) ic.textContent = rIc;
+    if (lbl) lbl.textContent = "방 관리";
+    if (sub){ sub.textContent = coop.code; sub.style.display = "block"; }
+    if (btnRef) btnRef.style.display = "inline-flex";
   }
   function saveArchive(){ try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); } catch(_) {} }
   function pushUndo(){
