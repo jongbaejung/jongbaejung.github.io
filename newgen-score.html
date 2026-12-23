@@ -487,9 +487,10 @@ table.sc td.par-cell{cursor:pointer}
     return !!(Array.isArray(state.lockedHoles) && state.lockedHoles[h]);
   }
   function canEditHole(h){
+    if (isHoleLocked(h)) return false;
     if (!coop || !coop.code) return true;
     if (coop.role === "main") return true;
-    if (coop.role === "guest") return !isHoleLocked(h);
+    if (coop.role === "guest") return true;
     return false;
   }
   async function fetchRoom(code){
@@ -742,22 +743,33 @@ table.sc td.par-cell{cursor:pointer}
     $("kp-next").disabled = h >= 17;
 
     let lockHtml = "";
-    if (!isMain && locked){
-      lockHtml = `<div class="lock-banner">🔒 메인이 마감한 홀입니다 — 수정할 수 없어요</div>`;
+    const canToggleLock = isMain || (!coop || !coop.code);
+    if (locked){
+      lockHtml = `<div class="lock-banner" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <span>🔒 ${isMain?"마감된 홀입니다 — 해제 후 수정할 수 있어요":"마감된 홀입니다 — 수정할 수 없어요"}</span>
+        ${canToggleLock ? `<button type="button" id="kp-unlock-btn" style="border:1.5px solid #f59e0b;background:#fef3c7;color:#92400e;border-radius:8px;padding:5px 10px;font-weight:900;font-size:12.5px;cursor:pointer;white-space:nowrap">🔓 마감 해제</button>` : ""}
+      </div>`;
     } else if (!isMain && coop && coop.role === "view"){
       lockHtml = `<div class="lock-banner">👀 보기 전용 모드입니다 — 입력하려면 비번으로 입장해 주세요</div>`;
     }
     $("kp-lock-area").innerHTML = lockHtml;
+    const ulBtn = $("kp-unlock-btn");
+    if (ulBtn) ulBtn.onclick = () => {
+      if (!Array.isArray(state.lockedHoles)) state.lockedHoles = Array(18).fill(false);
+      state.lockedHoles[h] = false;
+      save(); render();
+      toast(`🔓 ${h+1}번 홀 마감만 해제했어요`);
+    };
 
     const allGrid = $("kp-all-grid");
     if (editable){
       allGrid.style.display = "grid";
-      allGrid.style.gridTemplateColumns = isMain ? "repeat(4,1fr)" : "repeat(3,1fr)";
+      allGrid.style.gridTemplateColumns = canToggleLock ? "repeat(4,1fr)" : "repeat(3,1fr)";
       allGrid.innerHTML = `
         <button type="button" class="all-btn all-par" data-all-diff="0"><span class="bi">⭕</span><span>전원 파</span></button>
         <button type="button" class="all-btn all-bogey" data-all-diff="1"><span class="bi">🟦</span><span>전원 보기</span></button>
         <button type="button" class="all-btn all-dbl" data-all-diff="2"><span class="bi">🟦</span><span>전원 더블</span></button>
-        ${isMain ? `<button type="button" class="all-btn all-lock ${locked?"locked":""}" id="kp-toggle-lock"><span class="bi">${locked?"🔒":"🔓"}</span><span>${locked?"마감됨":"홀 마감"}</span></button>` : ""}
+        ${canToggleLock ? `<button type="button" class="all-btn all-lock" id="kp-toggle-lock"><span class="bi">🔓</span><span>홀 마감</span></button>` : ""}
       `;
       const tgl = $("kp-toggle-lock");
       if (tgl) tgl.onclick = () => {
