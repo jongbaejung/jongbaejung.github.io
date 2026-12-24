@@ -912,7 +912,7 @@ table.sc td.par-cell{cursor:pointer}
     if (!p) return;
     $("pe-title").textContent = `✏️ 플레이어 ${pi+1} 이름 수정`;
     $("pe-input").value = p.name || "";
-    $("pe-add").style.display = state.players.length < 4 ? "inline-flex" : "none";
+    $("pe-add").style.display = state.players.length < 8 ? "inline-flex" : "none";
     $("pe-del").style.display = state.players.length > 1 ? "inline-flex" : "none";
     $("pe-ov").classList.add("open");
     setTimeout(() => { $("pe-input").focus(); $("pe-input").select(); }, 60);
@@ -935,7 +935,7 @@ table.sc td.par-cell{cursor:pointer}
   };
   $("pe-input").onkeydown = (e) => { if (e.key === "Enter") $("pe-save").click(); };
   $("pe-add").onclick = () => {
-    if (state.players.length >= 4){ toast("최대 4명까지 추가할 수 있어요"); return; }
+    if (state.players.length >= 8){ toast("최대 8명(2팀)까지 추가할 수 있어요"); return; }
     pushUndo();
     state.players.push({ name: `플레이어${state.players.length+1}`, scores: Array(18).fill(null) });
     save(); render();
