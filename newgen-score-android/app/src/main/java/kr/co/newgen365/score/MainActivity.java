@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,6 +22,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.webkit.DownloadListener;
 import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
@@ -53,7 +55,7 @@ public class MainActivity extends Activity {
 
     private static final String START_URL = "https://jongbaejung.github.io/newgen-score.html";
     private static final String INTERNAL_HOST = "jongbaejung.github.io";
-    private static final String APP_VERSION = "1.0.0";
+    private static final String APP_VERSION = "1.0.1";
 
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_WRITE_STORAGE = 1002;
@@ -72,15 +74,39 @@ public class MainActivity extends Activity {
         window.setStatusBarColor(Color.parseColor("#074f7e"));
         window.setNavigationBarColor(Color.parseColor("#074f7e"));
 
+        // Android 15(API 35)부터는 targetSdk 35+ 앱에 edge-to-edge가 강제된다(상태바·내비게이션바 뒤까지 그려짐).
+        // API 30+에서는 이전 버전도 똑같이 edge-to-edge로 두고, 아래 WindowInsets 리스너가
+        // 상태바·내비게이션바·디스플레이 컷아웃·키보드(IME) 높이만큼 루트 컨테이너에 패딩을 넣어
+        // 상단 메뉴가 상태바에, 하단 전화 버튼이 내비게이션바·키보드에 가리지 않게 한다.
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.setNavigationBarContrastEnforced(false);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
+            window.setStatusBarColor(Color.TRANSPARENT);
+            window.setNavigationBarColor(Color.TRANSPARENT);
+        }
+
         FrameLayout root = new FrameLayout(this);
         root.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.setBackgroundColor(Color.parseColor("#f1f5f9"));
+        // 바 뒤로 보이는 영역은 기존 상태바·내비게이션바와 같은 헤더 색(#074f7e)으로 채운다
+        root.setBackgroundColor(Color.parseColor("#074f7e"));
 
         webView = new WebView(this);
         webView.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         webView.setBackgroundColor(Color.parseColor("#f1f5f9"));
         root.addView(webView);
         setContentView(root);
+
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                return insets;
+            });
+            root.requestApplyInsets();
+        }
 
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
