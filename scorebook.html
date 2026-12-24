@@ -8631,9 +8631,20 @@ document.addEventListener("click", async e=>{
       }).catch(()=>{});
     }
     tab = "rounds";
-    if(wasEdit) openRound = r.id;
+    onlyStar = false;
+    openRound = r.id;
     render();
-    if(navigator.onLine) toast(wasEdit ? "수정 내용을 저장했어요!" : "라운드를 저장했어요!");
+    setTimeout(() => {
+      const btn = document.querySelector(`[data-act="open"][data-id="${r.id}"]`);
+      const card = btn?.closest(".round, .card") || btn;
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        const prevShadow = card.style.boxShadow;
+        card.style.boxShadow = "0 0 0 3px #f59e0b";
+        setTimeout(() => { card.style.boxShadow = prevShadow; }, 2800);
+      }
+    }, 90);
+    if(navigator.onLine) toast(wasEdit ? `${r.date} ${r.course} 수정 저장했어요!` : `${r.date} ${r.course} 저장 완료! 해당 날짜로 이동했어요`);
     return;
   }
 });
