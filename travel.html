@@ -2337,12 +2337,16 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
 
   let galleryModalOpen = false;
   window.addEventListener("popstate", () => {
-    if (galleryModalOpen) closeMediaModal(true);
+    if (galleryModalOpen) {
+      window.__trGalleryClosedAt = Date.now();
+      closeMediaModal(true);
+    }
   });
   function closeMediaModal(fromPop = false) {
     stopGalleryAuto();
     const wasOpen = galleryModalOpen;
     galleryModalOpen = false;
+    window.__trGalleryClosedAt = Date.now();
     const box = document.getElementById("modal-box");
     if (box) box.innerHTML = "";
     if (!fromPop && wasOpen && history.state?.trGallery) {
@@ -2474,7 +2478,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     galleryIdx = idx >= 0 ? idx : 0;
     galleryAuto = false;
     if (!galleryModalOpen) {
-      try { history.pushState({ trGallery: true }, ""); } catch(_) {}
+      try { history.pushState({ ...(history.state || {}), trGallery: true, __jjbGuard: true }, ""); } catch(_) {}
       galleryModalOpen = true;
     }
     renderMediaModal();
@@ -4073,6 +4077,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   }
   window.addEventListener("popstate", (ev) => {
     if (leaving) return;
+    if (Date.now() - (window.__trGalleryClosedAt || 0) < 600) {
+      armed = false;
+      arm();
+      return;
+    }
     if (closeAnyOpenPopup()) {
       armed = false;
       arm();
