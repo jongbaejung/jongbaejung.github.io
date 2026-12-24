@@ -1386,17 +1386,41 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     liveDraft.spotIdx = sIdx;
     const sp = spots[sIdx];
     const spotOpts = spots.map((s, i) => `<option value="${i}" ${i===sIdx?"selected":""}>#${i+1} ${esc(s.title || ("장면 " + (i+1)))}</option>`).join("");
+    window.__liveSection = window.__liveSection || "basic";
+    const liveSec = window.__liveSection;
+    if (liveSec === "exp") {
+      window.__expOpenMap = window.__expOpenMap || {};
+      window.__expOpenMap.live = true;
+    }
+    const expCnt = tripExpensesList(liveDraft).length;
+    const expTotal = tripExpenseTotal(liveDraft);
+    const hasUndo = !!(window.__trUndoStack && window.__trUndoStack.length);
+    const lsqBtn = (bg, bd, ink, active, dim) =>
+      `display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;background:${bg};border:${active ? "2.5px" : "1.5px"} solid ${active ? ink : bd};color:${ink};font-size:11.5px;font-weight:900;cursor:${dim?"default":"pointer"};opacity:${dim?"0.45":"1"};padding:6px 2px;box-sizing:border-box;width:100%;line-height:1.15;box-shadow:${active ? "0 2px 6px rgba(15,23,42,.12)" : "none"}`;
 
-    return `
-      ${renderScorePicker()}
+    const topMenuHtml = `
+      <div class="card" style="padding:10px 11px;margin-bottom:10px;background:#f8fafc;border:1.5px solid #cbd5e1">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <div style="min-width:0;flex:1">
+            <b style="font-size:14.5px;color:#0f172a;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(liveDraft.title || "새 여행·추억 기록")}</b>
+            <div style="font-size:11.5px;color:#64748b;font-weight:700">${esc(liveDraft.startDate || todayStr())}${liveDraft.place ? ` · ${esc(liveDraft.place)}` : ""}${expTotal ? ` · <span style="color:#c2410c">${fmtWon(expTotal)}</span>` : ""}</div>
+          </div>
+          <button type="button" class="btn small danger" data-act="cancel-live" style="padding:4px 9px;min-height:30px;font-size:11.5px;font-weight:800;flex-shrink:0">✕ 취소</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(6, minmax(0, 1fr));gap:6px">
+          <button type="button" data-act="live-sec" data-sec="basic" style="${lsqBtn("#dcfce7","#86efac","#166534",liveSec==="basic",false)}"><span style="font-size:18px;line-height:1">📝</span><span>기본</span></button>
+          <button type="button" data-act="live-sec" data-sec="exp" style="${lsqBtn("#ffedd5","#fdba74","#9a3412",liveSec==="exp",false)}"><span style="font-size:18px;line-height:1">💰</span><span>경비${expCnt?`(${expCnt})`:""}</span></button>
+          <button type="button" data-act="live-sec" data-sec="spots" style="${lsqBtn("#dbeafe","#93c5fd","#1d4ed8",liveSec==="spots",false)}"><span style="font-size:18px;line-height:1">📸</span><span>장면(${spots.length})</span></button>
+          <button type="button" data-act="share-live" style="${lsqBtn("#ede9fe","#c4b5fd","#6d28d9",false,false)}"><span style="font-size:18px;line-height:1">🔗</span><span>공유</span></button>
+          <button type="button" data-act="tr-undo" style="${lsqBtn("#fef3c7","#fcd34d","#92400e",false,!hasUndo)}" ${hasUndo?"":"disabled"}><span style="font-size:18px;line-height:1">↩️</span><span>되돌</span></button>
+          <button type="button" data-act="save-live" style="${lsqBtn("#bbf7d0","#16a34a","#14532d",false,false)}"><span style="font-size:18px;line-height:1">💾</span><span>저장</span></button>
+        </div>
+      </div>`;
+
+    const basicCardHtml = `
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
           <b style="font-size:16px">📝 여행·상황 기본 설정</b>
-          <div style="display:flex;gap:5px;flex-wrap:wrap">
-            <button type="button" class="btn small" data-act="tr-undo" style="${(window.__trUndoStack&&window.__trUndoStack.length)?"background:#fef3c7;color:#92400e;border-color:#f59e0b;font-weight:800":"color:#94a3b8"}" ${(window.__trUndoStack&&window.__trUndoStack.length)?"":"disabled"}>↩️ 되돌리기</button>
-            <button class="btn small blue" data-act="share-live">🔗 링크 복사</button>
-            <button class="btn small danger" data-act="cancel-live">✕ 취소</button>
-          </div>
         </div>
         <div style="background:#f0fdf4;border:1.5px solid #22c55e;border-radius:11px;padding:10px;margin-bottom:12px;display:flex;flex-direction:column;gap:7px">
           <div style="font-size:12.5px;font-weight:900;color:#14532d">✨ 문자 · 일정표 · 영수증 사진으로 자동 세팅</div>
@@ -1467,10 +1491,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             </div>` : `<div style="margin-top:6px;font-size:12px;color:var(--muted)">아직 승인된 다른 가족 계정이 없어요. 가족이 가입·승인되면 여기서 사람별로 골라 공개할 수 있어요.</div>`) : ""}
           </div>`;
         })() : `<div style="margin-top:8px;font-size:12.5px;color:var(--muted)">👤 개인 계정 모드: 내 여행·추억만 따로 보관됩니다.</div>`}
-      </div>
-
-      ${renderExpenseBlock(liveDraft, "live", "")}
-
+      </div>`;
+    const spotsCardHtml = `
       <div class="card">
         <div class="spot-nav">
           <b style="font-size:15px;color:#166534">📍 장면 #${sIdx+1} / ${spots.length}</b>
@@ -1525,9 +1547,14 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
 
         ${renderMediaGrid(sp, sIdx, true, false)}
         ${spots.length > 1 ? `<div style="margin-top:10px;text-align:right"><button class="btn small danger" data-act="spot-del">이 장면 삭제</button></div>` : ""}
-      </div>
-
-      <button class="btn primary" data-act="save-live" style="width:100%;min-height:48px;font-size:16px">💾 기록 완료 저장 (동반자 미디어 합치기)</button>
+      </div>`;
+    return `
+      ${renderScorePicker()}
+      ${topMenuHtml}
+      ${liveSec === "basic" ? basicCardHtml : ""}
+      ${liveSec === "exp" ? renderExpenseBlock(liveDraft, "live", "") : ""}
+      ${liveSec === "spots" ? spotsCardHtml : ""}
+      <button class="btn primary" data-act="save-live" style="width:100%;min-height:48px;font-size:16px;margin-top:8px">💾 기록 완료 저장 (동반자 미디어 합치기)</button>
     `;
   }
 
@@ -2826,6 +2853,16 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       window.__expEditState = { mode: "live", tripId: "", eid: t.dataset.eid || "", idx: Number(t.dataset.idx) };
       render();
       setTimeout(() => document.getElementById("exp-live-amt")?.focus(), 40);
+      return;
+    }
+    if (a === "live-sec") {
+      const sec = t.dataset.sec || "basic";
+      window.__liveSection = sec;
+      if (sec === "exp") {
+        window.__expOpenMap = window.__expOpenMap || {};
+        window.__expOpenMap.live = true;
+      }
+      render();
       return;
     }
     if (a === "trip-panel") {
