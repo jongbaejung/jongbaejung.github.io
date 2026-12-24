@@ -1,0 +1,68 @@
+name: Build Newgen365 Score APK
+
+on:
+  push:
+    paths:
+      - 'newgen-score-android/**'
+      - '.github/workflows/build-newgen-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: newgen-score-android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 34 and build-tools 34.0.0
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Build signed release APK
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          ls -lh "$APK"
+          "${ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "${ANDROID_SDK_ROOT}/build-tools/34.0.0/aapt2" dump badging "$APK" | head -12
+          python3 -m zipfile -t "$APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: newgen-score-v1.0.0
+          path: newgen-score-android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (newgen-apk-v1.0.0)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk newgen-score-v1.0.0.apk
+          if gh release view newgen-apk-v1.0.0 >/dev/null 2>&1; then
+            gh release upload newgen-apk-v1.0.0 newgen-score-v1.0.0.apk --clobber
+          else
+            gh release create newgen-apk-v1.0.0 newgen-score-v1.0.0.apk \
+              --title "뉴젠365 라이브 스코어 v1.0.0 APK" \
+              --notes "https://jongbaejung.github.io/newgen-score.html 를 전체 화면 WebView로 감싼 직접 설치용 Android APK입니다. 휴대폰에서 이 파일을 내려받아 설치하면 됩니다(출처를 알 수 없는 앱 설치 허용 필요)."
+          fi

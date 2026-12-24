@@ -40,12 +40,14 @@ export ANDROID_HOME=/path/to/android-sdk
 ./gradlew assembleRelease          # → app/build/outputs/apk/release/app-release.apk
 ```
 
-GitHub Actions(`.github/workflows/build-newgen-apk.yml`): 이 폴더(`newgen-score-android/`)를 푸시하거나 Actions 탭에서
-**Build Newgen365 Score APK**를 실행하면 서명된 APK를 빌드해 아티팩트(`newgen-score-v1.0.0`)와
-GitHub Release(`newgen-apk-v1.0.0`)에 올립니다.
-
 빌드된 APK는 이 폴더에 `newgen-score-v1.0.0.apk`로 함께 두며, GitHub Pages 주소
 `https://jongbaejung.github.io/newgen-score-android/newgen-score-v1.0.0.apk` 로도 바로 내려받을 수 있습니다.
+
+GitHub Actions 빌드 워크플로는 `docs/build-newgen-apk.yml`에 준비돼 있습니다.
+(GitHub 앱 연결 토큰에는 `workflows` 권한이 없어 이 저장소의 `.github/workflows/`로는 직접 올리지 못했습니다.
+GitHub 웹 화면에서 이 파일을 `.github/workflows/build-newgen-apk.yml`로 추가하거나 
+`workflows` 권한을 주면, `newgen-score-android/`를 고친 뒤 자동으로 APK를 빌드해 아티팩트(`newgen-score-v1.0.0`)와
+GitHub Release(`newgen-apk-v1.0.0`)에 올립니다.)
 
 > 서명 키(`keystore/newgen-score.jks`)는 업데이트 설치 시 같은 키여야 하므로 이 저장소에 함께 보관합니다.
 > 비밀번호를 바꾸려면 `app/build.gradle.kts`의 `signingConfigs.release`도 함께 수정하세요.
