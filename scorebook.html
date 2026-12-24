@@ -5619,7 +5619,7 @@ function renderScorecardToCanvas(r){
   const plH = 48;
   const blockH = hdrH + parH + hp.length * plH;
   const tableGap = 16;
-  const pillRowH = hp.length ? 52 : 0;
+  const pillRowH = hp.length ? 60 : 0;
 
   let H = headerH + topGap + pillRowH;
   if (hasHoles) {
@@ -5699,39 +5699,28 @@ function renderScorecardToCanvas(r){
   // DATE 행
   ctx.textAlign = "left";
   ctx.fillStyle = BLUE_DARK;
-  ctx.font = "600 18px 'Pretendard', -apple-system, sans-serif";
-  ctx.fillText("DATE", rxL, 36);
+  ctx.font = "700 20px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText("DATE", rxL, 54);
   ctx.textAlign = "right";
   ctx.fillStyle = TEXT_DARK;
-  ctx.font = "700 20px 'Pretendard', -apple-system, sans-serif";
-  ctx.fillText(fmtDateSlash(r.date) || "-", rxR, 36);
+  ctx.font = "800 22px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText(fmtDateSlash(r.date) || "-", rxR, 54);
 
   ctx.strokeStyle = BLUE_DARK;
   ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(rxL, 48); ctx.lineTo(rxR, 48); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(rxL, 68); ctx.lineTo(rxR, 68); ctx.stroke();
 
   // TEE OFF 행
   ctx.textAlign = "left";
   ctx.fillStyle = BLUE_DARK;
-  ctx.font = "600 18px 'Pretendard', -apple-system, sans-serif";
-  ctx.fillText("TEE OFF", rxL, 80);
-  ctx.textAlign = "right";
-  ctx.fillStyle = TEXT_DARK;
   ctx.font = "700 20px 'Pretendard', -apple-system, sans-serif";
-  ctx.fillText(fmtTeeAmPm(r.teeTime) || "-", rxR, 80);
-
-  ctx.beginPath(); ctx.moveTo(rxL, 92); ctx.lineTo(rxR, 92); ctx.stroke();
-
-  // 대표 플레이어 (정종배 우선, 없으면 첫 번째 선수) + 총타수
-  const mainPlayer = r.players.find(p => p.name === "정종배") || r.players[0];
-  const mainTot = mainPlayer ? playerTotal(mainPlayer) : 0;
-  ctx.textAlign = "left";
-  ctx.fillStyle = TEXT_DARK;
-  ctx.font = "800 28px 'Pretendard', -apple-system, sans-serif";
-  ctx.fillText(mainPlayer ? String(mainPlayer.name).slice(0, 6) : "", rxL, 130);
+  ctx.fillText("TEE OFF", rxL, 102);
   ctx.textAlign = "right";
-  ctx.font = "800 32px 'Pretendard', -apple-system, sans-serif";
-  ctx.fillText(mainTot > 0 ? String(mainTot) : "-", rxR, 131);
+  ctx.fillStyle = TEXT_DARK;
+  ctx.font = "800 22px 'Pretendard', -apple-system, sans-serif";
+  ctx.fillText(fmtTeeAmPm(r.teeTime) || "-", rxR, 102);
+
+  ctx.beginPath(); ctx.moveTo(rxL, 116); ctx.lineTo(rxR, 116); ctx.stroke();
 
   let curY = headerH + topGap;
 
@@ -5769,16 +5758,16 @@ function renderScorecardToCanvas(r){
       ctx.strokeStyle = st.bd;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(px, curY, pW, 38, 10); else ctx.rect(px, curY, pW, 38);
+      if (ctx.roundRect) ctx.roundRect(px, curY, pW, 46, 11); else ctx.rect(px, curY, pW, 46);
       ctx.fill();
       ctx.stroke();
       const bdg = i === 0 ? "🏆 " : `${i+1}위 `;
       const dfStr = item.sd === 0 ? "E" : (item.sd > 0 ? `+${item.sd}` : String(item.sd));
       const vStr = item.cnt ? `${item.sg}(${dfStr})` : "-";
       ctx.fillStyle = st.tx;
-      ctx.font = `800 ${nP >= 4 ? 14 : 16}px 'Pretendard', -apple-system, sans-serif`;
+      ctx.font = `800 ${nP >= 4 ? 17 : 19}px 'Pretendard', -apple-system, sans-serif`;
       ctx.textAlign = "center";
-      ctx.fillText(`${bdg}${item.name.slice(0, 5)} ${vStr}`, px + pW / 2, curY + 25, pW - 10);
+      ctx.fillText(`${bdg}${item.name.slice(0, 5)} ${vStr}`, px + pW / 2, curY + 30, pW - 10);
     }
     curY += pillRowH;
   }
