@@ -1535,49 +1535,79 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (!trips.length) {
       return `<div class="card" style="text-align:center;color:var(--muted);padding:28px 14px">아직 저장된 여행·추억 기록이 없어요.</div>`;
     }
-    return trips.slice().sort((a,b) => String(b.startDate||"").localeCompare(String(a.startDate||""))).map(t => {
+    window.__tripPanelMap = window.__tripPanelMap || {};
+    window.__expOpenMap = window.__expOpenMap || {};
+    const TRIP_PASTELS = [
+      { bg: "#f0fdf4", bd: "#86efac", bar: "#22c55e", ink: "#166534", chip: "#dcfce7" },
+      { bg: "#eff6ff", bd: "#93c5fd", bar: "#3b82f6", ink: "#1e40af", chip: "#dbeafe" },
+      { bg: "#fff7ed", bd: "#fdba74", bar: "#f97316", ink: "#9a3412", chip: "#ffedd5" },
+      { bg: "#f5f3ff", bd: "#c4b5fd", bar: "#8b5cf6", ink: "#5b21b6", chip: "#ede9fe" },
+      { bg: "#fefce8", bd: "#fde047", bar: "#eab308", ink: "#854d0e", chip: "#fef9c3" },
+      { bg: "#fff1f2", bd: "#fda4af", bar: "#f43f5e", ink: "#9f1239", chip: "#ffe4e6" }
+    ];
+    const sqBtn = (bg, bd, ink, active) =>
+      `display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;background:${bg};border:${active ? "2.5px" : "1.5px"} solid ${active ? ink : bd};color:${ink};font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;box-sizing:border-box;width:100%;line-height:1.15;box-shadow:${active ? "0 2px 6px rgba(15,23,42,.12)" : "none"}`;
+    const isPersonal = currentUser?.role === "personal";
+    const others = !isPersonal ? familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id && a.id !== currentUser?.id) : [];
+
+    return trips.slice().sort((a,b) => String(b.startDate||"").localeCompare(String(a.startDate||""))).map((t, idx) => {
+      const p = TRIP_PASTELS[idx % TRIP_PASTELS.length];
       const opened = openedTripId === t.id;
+      const activePanel = window.__tripPanelMap[t.id] || "";
       const totalPhotos = (t.spots||[]).reduce((s,x)=>s+(x.photos?.length||0),0);
       const totalVideos = (t.spots||[]).reduce((s,x)=>s+(x.videos?.length||0),0);
       const totalExp = tripExpenseTotal(t);
-      return `<div class="trip-item">
+      const expCount = tripExpensesList(t).length;
+      const sw = Array.isArray(t.sharedWith) ? t.sharedWith : ["all"];
+      const isAll = sw.includes("all") || sw.length === 0;
+      const shareBadge = !isPersonal
+        ? `<span style="display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;background:${t.shareFamily===true?"#dcfce7":"#f1f5f9"};color:${t.shareFamily===true?"#166534":"#64748b"};border:1px solid ${t.shareFamily===true?"#86efac":"#cbd5e1"}">${t.shareFamily===true ? (isAll ? "🌐 전체공개" : "👥 일부공개") : "🔒 나만보기"}</span>`
+        : "";
+      const shareBoxHtml = (!isPersonal && activePanel === "share") ? `
+        <div style="margin-top:8px;padding:9px 10px;border-radius:10px;background:${t.shareFamily===true?"#f0fdf4":"#f8fafc"};border:1.5px solid ${t.shareFamily===true?"#86efac":"#cbd5e1"}">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;cursor:pointer;color:${t.shareFamily===true?"#166534":"#64748b"}">
+            <input type="checkbox" data-act="toggle-saved-share" data-id="${esc(t.id)}" ${t.shareFamily===true?"checked":""} style="width:16px;height:16px;accent-color:var(--green)">
+            ${esc(shareTargetLabel(t, others))}
+          </label>
+          ${t.shareFamily === true ? (others.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">
+            <button type="button" class="btn small ${isAll?"primary":""}" data-act="toggle-saved-target" data-id="${esc(t.id)}" data-uid="all">${isAll?"☑":"☐"} 전체 가족</button>
+            ${others.map(o => {
+              const on = !isAll && sw.includes(o.id);
+              return `<button type="button" class="btn small ${on?"primary":""}" data-act="toggle-saved-target" data-id="${esc(t.id)}" data-uid="${esc(o.id)}">${on?"☑":"☐"} ${esc(o.name || o.username)}</button>`;
+            }).join("")}
+          </div>` : `<div style="margin-top:4px;font-size:11.5px;color:var(--muted)">승인된 다른 가족 계정이 생기면 사람별로 선택할 수 있어요.</div>`) : ""}
+        </div>` : "";
+      if (opened && activePanel === "exp") window.__expOpenMap[`saved:${t.id}`] = true;
+      const colCnt = isPersonal ? 5 : 6;
+      return `<div class="trip-item" style="background:${p.bg};border:1.5px solid ${p.bd};border-left:5px solid ${p.bar};padding:12px">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
-          <div style="cursor:pointer;flex:1" data-act="toggle-trip" data-id="${esc(t.id)}">
-            <div style="font-size:12px;color:var(--muted);font-weight:700">${esc(t.category || "")} · ${esc(t.startDate || "")}${t.endDate && t.endDate!==t.startDate ? " ~ " + esc(t.endDate) : ""}</div>
-            <b style="font-size:16px;display:block;margin:2px 0">${esc(t.title || "제목 없는 기록")}</b>
-            <div style="font-size:12.5px;color:var(--muted)">${t.place ? "📍 "+esc(t.place)+" · " : ""}장면 ${(t.spots||[]).length}개 · 📷 ${totalPhotos} · 🎬 ${totalVideos}${totalExp ? " · 💰 " + fmtWon(totalExp) : ""}</div>
-          </div>
-          <button class="btn small" data-act="toggle-trip" data-id="${esc(t.id)}">${opened ? "접기" : "열기"}</button>
-        </div>
-        ${currentUser?.role !== "personal" ? (() => {
-          const others = familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id && a.id !== currentUser?.id);
-          const sw = Array.isArray(t.sharedWith) ? t.sharedWith : ["all"];
-          const isAll = sw.includes("all") || sw.length === 0;
-          return `<div style="margin-top:8px;padding:8px 10px;border-radius:9px;background:${t.shareFamily===true?"#f0fdf4":"#f8fafc"};border:1px solid ${t.shareFamily===true?"#bbf7d0":"#e2e8f0"}">
-            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;cursor:pointer;color:${t.shareFamily===true?"#166534":"#64748b"}">
-              <input type="checkbox" data-act="toggle-saved-share" data-id="${esc(t.id)}" ${t.shareFamily===true?"checked":""} style="width:16px;height:16px;accent-color:var(--green)">
-              ${esc(shareTargetLabel(t, others))}
-            </label>
-            ${t.shareFamily === true ? (others.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">
-              <button type="button" class="btn small ${isAll?"primary":""}" data-act="toggle-saved-target" data-id="${esc(t.id)}" data-uid="all">${isAll?"☑":"☐"} 전체 가족</button>
-              ${others.map(o => {
-                const on = !isAll && sw.includes(o.id);
-                return `<button type="button" class="btn small ${on?"primary":""}" data-act="toggle-saved-target" data-id="${esc(t.id)}" data-uid="${esc(o.id)}">${on?"☑":"☐"} ${esc(o.name || o.username)}</button>`;
-              }).join("")}
-            </div>` : `<div style="margin-top:4px;font-size:11.5px;color:var(--muted)">승인된 다른 가족 계정이 생기면 사람별로 선택할 수 있어요.</div>`) : ""}
-          </div>`;
-        })() : ""}
-        ${opened ? `
-          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
-            ${t.companions ? `<div style="font-size:13px;margin-bottom:4px">👥 <b>함께한 사람:</b> ${esc(t.companions)}</div>` : ""}
-            ${t.memo ? `<div style="font-size:13px;margin-bottom:8px;color:#334155">📝 ${esc(t.memo)}</div>` : ""}
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
-              <button class="btn small blue" data-act="share-saved" data-id="${esc(t.id)}">🔗 동반자 보기 링크 공유</button>
-              <button class="btn small" data-act="edit-saved" data-id="${esc(t.id)}">✏️ 이어서 편집</button>
-              <button class="btn small danger" data-act="del-saved" data-id="${esc(t.id)}">🗑️ 삭제</button>
+          <div style="cursor:pointer;flex:1;min-width:0" data-act="toggle-trip" data-id="${esc(t.id)}">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:${p.ink};font-weight:800">
+              <span>${esc(t.category || "")} · ${esc(t.startDate || "")}${t.endDate && t.endDate!==t.startDate ? " ~ " + esc(t.endDate) : ""}</span>
+              ${shareBadge}
             </div>
-            ${renderExpenseBlock(t, "saved", t.id)}
-            ${(t.spots||[]).map((sp, i) => renderFoldableSpotCard("saved", t.id, sp, i)).join("")}
+            <b style="font-size:16px;display:block;margin:3px 0;color:#0f172a;word-break:break-word">${esc(t.title || "제목 없는 기록")}</b>
+            <div style="font-size:12.5px;color:#475569;font-weight:600">${t.place ? "📍 "+esc(t.place)+" · " : ""}장면 ${(t.spots||[]).length}개 · 📷 ${totalPhotos} · 🎬 ${totalVideos}${totalExp ? ` · <b style="color:#c2410c">💰 ${fmtWon(totalExp)}</b>` : ""}</div>
+          </div>
+          <button class="btn small" data-act="toggle-trip" data-id="${esc(t.id)}" style="background:#fff;border-color:${p.bd};color:${p.ink};font-weight:900;flex-shrink:0">${opened ? "접기" : "열기"}</button>
+        </div>
+        ${opened ? `
+          <div style="margin-top:10px;padding-top:10px;border-top:1.5px dashed ${p.bd}">
+            ${(t.companions || t.memo) ? `<div style="margin-bottom:8px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,0.75);border:1px solid ${p.bd};font-size:12.5px;color:#334155">
+              ${t.companions ? `<div>👥 <b>함께한 사람:</b> ${esc(t.companions)}</div>` : ""}
+              ${t.memo ? `<div style="margin-top:${t.companions?"2px":"0"}">📝 ${esc(t.memo)}</div>` : ""}
+            </div>` : ""}
+            <div style="display:grid;grid-template-columns:repeat(${colCnt}, minmax(0, 1fr));gap:6px">
+              ${!isPersonal ? `<button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="share" style="${sqBtn("#dcfce7","#86efac","#166534",activePanel==="share")}"><span style="font-size:18px;line-height:1">👥</span><span>공개</span></button>` : ""}
+              <button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="exp" style="${sqBtn("#ffedd5","#fdba74","#9a3412",activePanel==="exp")}"><span style="font-size:18px;line-height:1">💰</span><span>경비${expCount?`(${expCount})`:""}</span></button>
+              <button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="spots" style="${sqBtn("#dbeafe","#93c5fd","#1d4ed8",activePanel==="spots")}"><span style="font-size:18px;line-height:1">📸</span><span>장면(${(t.spots||[]).length})</span></button>
+              <button type="button" data-act="share-saved" data-id="${esc(t.id)}" style="${sqBtn("#ede9fe","#c4b5fd","#6d28d9",false)}"><span style="font-size:18px;line-height:1">🔗</span><span>공유</span></button>
+              <button type="button" data-act="edit-saved" data-id="${esc(t.id)}" style="${sqBtn("#fef3c7","#fcd34d","#92400e",false)}"><span style="font-size:18px;line-height:1">✏️</span><span>편집</span></button>
+              <button type="button" data-act="del-saved" data-id="${esc(t.id)}" style="${sqBtn("#fee2e2","#fca5a5","#b91c1c",false)}"><span style="font-size:18px;line-height:1">🗑️</span><span>삭제</span></button>
+            </div>
+            ${shareBoxHtml}
+            ${activePanel === "exp" ? `<div style="margin-top:8px">${renderExpenseBlock(t, "saved", t.id)}</div>` : ""}
+            ${activePanel === "spots" ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">${(t.spots||[]).map((sp, i) => renderFoldableSpotCard("saved", t.id, sp, i)).join("") || `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 장면이 없어요.</div>`}</div>` : ""}
           </div>
         ` : ""}
       </div>`;
@@ -2796,6 +2826,18 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       window.__expEditState = { mode: "live", tripId: "", eid: t.dataset.eid || "", idx: Number(t.dataset.idx) };
       render();
       setTimeout(() => document.getElementById("exp-live-amt")?.focus(), 40);
+      return;
+    }
+    if (a === "trip-panel") {
+      const tid = t.dataset.id || "";
+      const pnl = t.dataset.panel || "";
+      window.__tripPanelMap = window.__tripPanelMap || {};
+      window.__tripPanelMap[tid] = window.__tripPanelMap[tid] === pnl ? "" : pnl;
+      if (pnl === "exp" && window.__tripPanelMap[tid] === "exp") {
+        window.__expOpenMap = window.__expOpenMap || {};
+        window.__expOpenMap[`saved:${tid}`] = true;
+      }
+      render();
       return;
     }
     if (a === "exp-edit-saved") {
