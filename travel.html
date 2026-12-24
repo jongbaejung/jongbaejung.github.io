@@ -1634,7 +1634,29 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             </div>
             ${shareBoxHtml}
             ${activePanel === "exp" ? `<div style="margin-top:8px">${renderExpenseBlock(t, "saved", t.id)}</div>` : ""}
-            ${activePanel === "spots" ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">${(t.spots||[]).map((sp, i) => renderFoldableSpotCard("saved", t.id, sp, i)).join("") || `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 장면이 없어요.</div>`}</div>` : ""}
+            ${activePanel === "spots" ? (() => {
+              window.__tripSpotViewMap = window.__tripSpotViewMap || {};
+              const sView = window.__tripSpotViewMap[t.id] || "scenes";
+              const allP = [];
+              const allV = [];
+              (t.spots || []).forEach((sp, si) => {
+                (sp.photos || []).forEach(p => { const u = typeof p === "string" ? p : (p?.url || p?.previewUrl || ""); if (u) allP.push({ u, si, title: sp.title || (`장면 ${si+1}`) }); });
+                (sp.videos || []).forEach(v => { const u = typeof v === "string" ? v : (v?.url || ""); if (u) allV.push({ u, si, title: sp.title || (`장면 ${si+1}`) }); });
+              });
+              const pill = (on, bg, ink) => `flex:1;min-height:32px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;border:1.5px solid ${on?ink:"#cbd5e1"};background:${on?bg:"#fff"};color:${on?ink:"#475569"}`;
+              return `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+                <div style="display:flex;gap:5px">
+                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="scenes" style="${pill(sView==="scenes","#dbeafe","#1d4ed8")}">장면별 (${(t.spots||[]).length})</button>
+                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="photos" style="${pill(sView==="photos","#dcfce7","#166534")}">📷 전체 사진 (${allP.length})</button>
+                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="videos" style="${pill(sView==="videos","#ede9fe","#6d28d9")}">🎬 전체 동영상 (${allV.length})</button>
+                </div>
+                ${sView === "scenes"
+                  ? ((t.spots||[]).map((sp, i) => renderFoldableSpotCard("saved", t.id, sp, i)).join("") || `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 장면이 없어요.</div>`)
+                  : (sView === "photos"
+                    ? (allP.length ? `<div class="media-grid">${allP.map(x => `<div class="ph"><button class="open" data-act="open-photo" data-src="${esc(x.u)}"><img src="${esc(x.u)}" loading="lazy" alt="사진"></button><span class="badge-spot">#${x.si+1}</span></div>`).join("")}</div>` : `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 사진이 없어요.</div>`)
+                    : (allV.length ? `<div class="media-grid">${allV.map(x => `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.u)}" style="position:relative"><video src="${esc(x.u)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span></button><span class="badge-spot badge-vid">#${x.si+1} 🎬</span></div>`).join("")}</div>` : `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 동영상이 없어요.</div>`))}
+              </div>`;
+            })() : ""}
           </div>
         ` : ""}
       </div>`;
@@ -1845,6 +1867,65 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     `;
   }
 
+  function collectAllMediaItems() {
+    const out = [];
+    const sorted = trips.slice().sort((a,b) => String(b.startDate||"").localeCompare(String(a.startDate||"")));
+    sorted.forEach(t => {
+      (t.spots || []).forEach((sp, si) => {
+        const lbl = `${t.title || "기록"} · #${si+1} ${sp.title || ("장면 " + (si+1))}`;
+        (sp.photos || []).forEach(p => {
+          const u = typeof p === "string" ? p : (p?.url || p?.previewUrl || "");
+          if (u) out.push({ type: "photo", src: u, label: lbl, tripId: t.id, tripTitle: t.title || "기록", date: t.startDate || "", si });
+        });
+        (sp.videos || []).forEach(v => {
+          const u = typeof v === "string" ? v : (v?.url || "");
+          if (u) out.push({ type: "video", src: u, label: lbl, tripId: t.id, tripTitle: t.title || "기록", date: t.startDate || "", si });
+        });
+      });
+    });
+    return out;
+  }
+
+  function renderAllMediaTab() {
+    window.__mediaTypeFilter = window.__mediaTypeFilter || "all";
+    window.__mediaTripFilter = window.__mediaTripFilter || "all";
+    const mType = window.__mediaTypeFilter;
+    const mTrip = window.__mediaTripFilter;
+    const all = collectAllMediaItems();
+    const tripOpts = trips.slice().sort((a,b) => String(b.startDate||"").localeCompare(String(a.startDate||"")));
+    const byTrip = mTrip === "all" ? all : all.filter(x => x.tripId === mTrip);
+    const pCnt = byTrip.filter(x => x.type === "photo").length;
+    const vCnt = byTrip.filter(x => x.type === "video").length;
+    const shown = mType === "all" ? byTrip : byTrip.filter(x => x.type === (mType === "photo" ? "photo" : "video"));
+    const pill = (on, bg, ink) => `flex:1;min-height:36px;border-radius:10px;font-size:12.5px;font-weight:900;cursor:pointer;border:${on?"2px":"1.5px"} solid ${on?ink:"#cbd5e1"};background:${on?bg:"#fff"};color:${on?ink:"#475569"}`;
+    const gridHtml = shown.length
+      ? `<div class="media-grid">${shown.map(x => x.type === "photo"
+          ? `<div class="ph"><button class="open" data-act="open-photo" data-src="${esc(x.src)}"><img src="${esc(x.src)}" loading="lazy" alt="사진"></button><span class="badge-spot" style="max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tripTitle)} #${x.si+1}</span></div>`
+          : `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" style="position:relative"><video src="${esc(x.src)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span></button><span class="badge-spot badge-vid" style="max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tripTitle)} #${x.si+1} 🎬</span></div>`
+        ).join("")}</div>`
+      : `<div style="text-align:center;color:var(--muted);padding:28px 10px;font-size:13px">표시할 사진·동영상이 없어요.</div>`;
+    return `
+      <div class="card" style="background:#f8fafc;border:1.5px solid #cbd5e1">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <b style="font-size:15.5px;color:#0f172a">🖼️ 전체 사진 · 동영상</b>
+          <span style="font-size:12px;color:#64748b;font-weight:700">총 ${byTrip.length}개</span>
+        </div>
+        <select id="media-trip-sel" class="inp" style="margin-bottom:8px;font-size:13px;font-weight:700">
+          <option value="all" ${mTrip==="all"?"selected":""}>📚 전체 기록 모아보기 (${all.length}개)</option>
+          ${tripOpts.map(t => {
+            const cnt = all.filter(x => x.tripId === t.id).length;
+            return `<option value="${esc(t.id)}" ${mTrip===t.id?"selected":""}>${esc(t.startDate || "")} · ${esc(t.title || "기록")} (${cnt}개)</option>`;
+          }).join("")}
+        </select>
+        <div style="display:flex;gap:6px;margin-bottom:10px">
+          <button type="button" data-act="media-type" data-mtype="all" style="${pill(mType==="all","#dbeafe","#1d4ed8")}">전체 (${byTrip.length})</button>
+          <button type="button" data-act="media-type" data-mtype="photo" style="${pill(mType==="photo","#dcfce7","#166534")}">📷 사진 (${pCnt})</button>
+          <button type="button" data-act="media-type" data-mtype="video" style="${pill(mType==="video","#ede9fe","#6d28d9")}">🎬 동영상 (${vCnt})</button>
+        </div>
+        ${gridHtml}
+      </div>`;
+  }
+
   function render() {
     const app = document.getElementById("app");
     const hdr = document.getElementById("hdr-user");
@@ -1868,16 +1949,18 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       ? renderPhotoAlbumSection() : "";
     const driveShortcut = (isAdmin() && (tab === "live" || tab === "list" || tab === "family"))
       ? renderDriveShortcut() : "";
+    const allMediaCnt = trips.reduce((s, t) => s + (t.spots || []).reduce((ss, x) => ss + (x.photos?.length || 0) + (x.videos?.length || 0), 0), 0);
     app.innerHTML = `
       <div class="tabs">
         <button class="tab-btn ${tab==="live"?"active":""}" data-act="tab" data-tab="live">📍 새 기록</button>
         <button class="tab-btn ${tab==="list"?"active":""}" data-act="tab" data-tab="list">📚 내 기록(${trips.length})</button>
+        <button class="tab-btn ${tab==="media"?"active":""}" data-act="tab" data-tab="media">🖼️ 사진·영상(${allMediaCnt})</button>
         ${currentUser?.role !== "personal" ? `<button class="tab-btn ${tab==="family"?"active":""}" data-act="tab" data-tab="family">👨‍👩‍👧 가족(${familyTrips.length})</button>` : ""}
         ${isAdmin() ? `<button class="tab-btn ${tab==="admin"?"active":""}" data-act="tab" data-tab="admin">🔐 승인${pendingCnt ? `(${pendingCnt})` : ""}</button>` : ""}
       </div>
       ${driveShortcut}
       ${albumSection}
-      ${tab === "live" ? renderLiveEditor() : (tab === "list" ? renderTripList() : (tab === "family" ? renderFamilyList() : renderAdminPanel()))}
+      ${tab === "live" ? renderLiveEditor() : (tab === "list" ? renderTripList() : (tab === "media" ? renderAllMediaTab() : (tab === "family" ? renderFamilyList() : renderAdminPanel())))}
     `;
   }
 
@@ -2267,6 +2350,14 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     }
   }
   function collectGalleryItems() {
+    if (tab === "media") {
+      const mType = window.__mediaTypeFilter || "all";
+      const mTrip = window.__mediaTripFilter || "all";
+      const all = collectAllMediaItems();
+      const byTrip = mTrip === "all" ? all : all.filter(x => x.tripId === mTrip);
+      const shown = mType === "all" ? byTrip : byTrip.filter(x => x.type === mType);
+      return shown.map(x => ({ type: x.type, src: x.src, label: x.label }));
+    }
     let srcTrip = null;
     if (isLiveViewer) srcTrip = liveViewerTrip;
     else if (tab === "list") srcTrip = trips.find(x => x.id === openedTripId);
@@ -2865,6 +2956,18 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       render();
       return;
     }
+    if (a === "trip-spot-view") {
+      const tid = t.dataset.id || "";
+      window.__tripSpotViewMap = window.__tripSpotViewMap || {};
+      window.__tripSpotViewMap[tid] = t.dataset.view || "scenes";
+      render();
+      return;
+    }
+    if (a === "media-type") {
+      window.__mediaTypeFilter = t.dataset.mtype || "all";
+      render();
+      return;
+    }
     if (a === "trip-panel") {
       const tid = t.dataset.id || "";
       const pnl = t.dataset.panel || "";
@@ -3195,6 +3298,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       toast(item.shareFamily ? "가족과 공유하도록 설정했어요." : "나만 보기로 바꿨어요.");
       return;
     }
+    if (id === "media-trip-sel") { window.__mediaTripFilter = e.target.value || "all"; render(); return; }
     if (id === "tr-spot-sel" && liveDraft) { liveDraft.spotIdx = Number(e.target.value) || 0; saveLiveDraft(); render(); return; }
     if (id === "tr-share-family" && liveDraft) { liveDraft.shareFamily = !!e.target.checked; saveLiveDraft(); scheduleLivePush(); render(); return; }
     if (id === "tr-sync-media" && liveDraft) { liveDraft.syncMedia = !!e.target.checked; saveLiveDraft(); scheduleLivePush(); render(); toast(e.target.checked ? "스코어북 라이브 사진·동영상을 이 기록에도 함께 저장해요." : "자동 동시 저장을 껐어요."); return; }
