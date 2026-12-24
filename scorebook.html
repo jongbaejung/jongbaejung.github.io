@@ -8068,7 +8068,15 @@ document.addEventListener("click", async e=>{
     draft.holeCount = Number(t.dataset.hc) === 9 ? 9 : 18;
     render(); return;
   }
-  if(a==="live-toggle-setup"){ liveDraft.showSetup = !liveDraft.showSetup; saveLiveDraft(); render(); return; }
+  if(a==="live-toggle-setup"){
+    if(liveDraft && liveDraft.showSetup){
+      const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course");
+      if(dEl && dEl.value) liveDraft.date = dEl.value;
+      if(tEl) liveDraft.teeTime = tEl.value;
+      if(cEl) liveDraft.course = cEl.value;
+    }
+    liveDraft.showSetup = !liveDraft.showSetup; saveLiveDraft(); render(); return;
+  }
   if(a==="live-toggle-table"){ liveDraft.showTable = !liveDraft.showTable; saveLiveDraft(); render(); return; }
   if(a==="live-set-course"){ liveDraft.course = t.dataset.c || ""; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); render(); return; }
   if(a==="live-add-known"){ addLivePlayer(t.dataset.n); return; }
@@ -8527,6 +8535,10 @@ document.addEventListener("click", async e=>{
   }
   if(a==="live-save"){
     if(!currentUser){ authModalOpen = true; toast("로그인해야 저장할 수 있어요."); render(); return; }
+    const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course");
+    if(dEl && dEl.value) liveDraft.date = dEl.value;
+    if(tEl) liveDraft.teeTime = tEl.value;
+    if(cEl && cEl.value) liveDraft.course = cEl.value;
     const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
     const course = String(liveDraft.course || "").trim() || "골프장 미입력";
     const date = /^\d{4}-\d{2}-\d{2}$/.test(liveDraft.date||"") ? liveDraft.date : nowKst().slice(0,10);
@@ -8691,8 +8703,14 @@ document.addEventListener("keydown", e=>{
   }
 });
 document.addEventListener("change", async e=>{
+  if(liveDraft && liveDraft.active){
+    if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); render(); return; }
+    if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); return; }
+    if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); render(); return; }
+  }
   if((e.target.id==="lv-setup-ocr-file" || e.target.id==="lv-setup-ocr-cam") && e.target.files?.length){
     const file = e.target.files[0];
+    try { e.target.value = ""; } catch(_) {}
     if (liveDraft) {
       const myGen = (window.__liveOcrGen = (window.__liveOcrGen || 0) + 1);
       window.__liveOcrBusy = true; render();
@@ -8817,6 +8835,7 @@ document.addEventListener("change", async e=>{
   }
   if((e.target.id==="lv-sc-ocr-file" || e.target.id==="lv-sc-ocr-cam") && e.target.files?.length){
     const file = e.target.files[0];
+    try { e.target.value = ""; } catch(_) {}
     if (liveDraft) {
       const myGen = (window.__liveOcrGen = (window.__liveOcrGen || 0) + 1);
       window.__liveOcrBusy = true; render();
