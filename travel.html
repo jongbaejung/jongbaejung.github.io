@@ -1982,19 +1982,29 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     clearTimeout(galleryTimer);
     galleryTimer = null;
   }
+  const FAMILY_OWNER_UID = "efe3ad1a-9779-4c2a-b442-0f4868116460";
   async function getGeminiApiKey() {
     if (cachedGeminiKey) return cachedGeminiKey;
-    const uid = currentUser?.id || liveUid || "efe3ad1a-9779-4c2a-b442-0f4868116460";
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/sb_get_gemini_key`, {
-      method: "POST",
-      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_user_id: uid })
-    });
-    if (!res.ok) throw new Error("AI 키 조회 실패");
-    const key = await res.json();
-    if (!key || typeof key !== "string") throw new Error("AI 키 없음");
-    cachedGeminiKey = key;
-    return key;
+    const candidates = [currentUser?.id, liveUid, FAMILY_OWNER_UID].filter(Boolean);
+    const seen = new Set();
+    for (const uid of candidates) {
+      if (seen.has(uid)) continue;
+      seen.add(uid);
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/sb_get_gemini_key`, {
+          method: "POST",
+          headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_user_id: uid })
+        });
+        if (!res.ok) continue;
+        const key = await res.json();
+        if (key && typeof key === "string" && key.trim()) {
+          cachedGeminiKey = key.trim();
+          return cachedGeminiKey;
+        }
+      } catch (_) {}
+    }
+    throw new Error("AI 키 없음");
   }
 
   async function runTravelAutoSetup({ text = "", b64 = "", mime = "image/jpeg" }) {
