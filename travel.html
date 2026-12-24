@@ -807,8 +807,56 @@ textarea.inp{min-height:74px;resize:vertical}
     const fAmt = editingItem ? String(editingItem.amount ?? "") : "";
     const fMethod = editingItem ? (editingItem.method || "") : "";
     const fMemo = editingItem ? (editingItem.memo || "") : "";
+    const ocrBusy = window.__expOcrBusy && window.__expOcrBusy.key === expKey;
+    const ocrPending = window.__expOcrPending && window.__expOcrPending.key === expKey ? window.__expOcrPending : null;
+    const ocrCamId = `${prefix}-ocr-cam`;
+    const ocrFileId = `${prefix}-ocr-file`;
+    let ocrBoxHtml = "";
+    if (ocrBusy) {
+      ocrBoxHtml = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:#eff6ff;border:1.5px solid #93c5fd;font-size:12.5px;color:#1e40af;font-weight:800"><span>⏳ ${esc(window.__expOcrBusy.msg || "영수증 사진 분석 중...")}</span><button type="button" data-act="exp-ocr-abort" style="border:1px solid #fca5a5;background:#fff;color:#dc2626;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:800;cursor:pointer">취소</button></div>`;
+    } else if (ocrPending && Array.isArray(ocrPending.items) && ocrPending.items.length) {
+      const selItems = ocrPending.items.filter(x => x.checked !== false);
+      const selTotal = selItems.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      ocrBoxHtml = `
+        <div style="padding:9px 10px;border-radius:10px;background:#fefce8;border:1.5px solid #facc15;display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <b style="font-size:12.5px;color:#854d0e">🧾 사진 분석 결과 (${ocrPending.items.length}건)</b>
+            <b style="font-size:13.5px;color:#c2410c">총 ${fmtWon(selTotal)}</b>
+          </div>
+          ${ocrPending.items.map((it, idx) => `
+            <div style="display:flex;flex-direction:column;gap:4px;padding:7px 8px;background:#fff;border:1px solid #fde68a;border-radius:8px">
+              <div style="display:flex;align-items:center;gap:6px">
+                <input type="checkbox" data-exp-ocr-chk="${idx}" ${it.checked !== false ? "checked" : ""} style="width:16px;height:16px;accent-color:#ea580c;flex-shrink:0">
+                <input type="date" class="inp" data-exp-ocr-field="date" data-idx="${idx}" value="${esc(it.date || todayStr())}" style="font-size:11.5px;padding:4px 6px;flex:1;min-width:0">
+                <select class="inp" data-exp-ocr-field="category" data-idx="${idx}" style="font-size:11.5px;padding:4px 5px;font-weight:700;flex:0.95;min-width:0">
+                  ${EXP_CATS.map(c => `<option value="${esc(c)}" ${c===(it.category||"기타")?"selected":""}>${esc(c)}</option>`).join("")}
+                </select>
+              </div>
+              <input class="inp" data-exp-ocr-field="item" data-idx="${idx}" value="${esc(it.item || "")}" placeholder="항목명" style="font-size:12.5px;padding:5px 7px;font-weight:700">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+                <input type="number" inputmode="numeric" class="inp" data-exp-ocr-field="amount" data-idx="${idx}" value="${esc(String(it.amount ?? ""))}" placeholder="금액 (원)" style="font-size:12.5px;padding:5px 7px;font-weight:800;color:#c2410c">
+                <input class="inp" data-exp-ocr-field="method" data-idx="${idx}" value="${esc(it.method || "")}" placeholder="결제수단" style="font-size:11.5px;padding:5px 7px">
+              </div>
+              ${it.memo ? `<input class="inp" data-exp-ocr-field="memo" data-idx="${idx}" value="${esc(it.memo)}" placeholder="메모" style="font-size:11.5px;padding:4px 7px;color:#475569">` : ""}
+            </div>
+          `).join("")}
+          <div style="display:flex;gap:6px;margin-top:2px">
+            <button type="button" class="btn small" data-act="exp-ocr-cancel" style="min-height:36px;padding:0 12px;font-weight:800">닫기</button>
+            <button type="button" class="btn small primary" data-act="exp-ocr-apply" data-mode="${esc(mode)}" data-id="${esc(tripId)}" style="flex:1;min-height:36px;justify-content:center;font-weight:800;background:#15803d;border-color:#15803d">${selItems.length ? `✅ ${selItems.length}건 한 번에 추가 (${fmtWon(selTotal)})` : "선택된 항목 없음"}</button>
+          </div>
+        </div>`;
+    }
+    const ocrBtnRow = !editingItem ? `
+      <div style="display:flex;gap:6px">
+        <label for="${ocrCamId}" style="flex:1;display:flex;align-items:center;justify-content:center;gap:4px;min-height:38px;border-radius:9px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;font-size:12.5px;font-weight:800;cursor:pointer">📸 영수증 찍기</label>
+        <input id="${ocrCamId}" type="file" accept="image/*" capture="environment" data-exp-ocr="1" data-mode="${esc(mode)}" data-id="${esc(tripId)}" data-key="${esc(expKey)}" hidden>
+        <label for="${ocrFileId}" style="flex:1.15;display:flex;align-items:center;justify-content:center;gap:4px;min-height:38px;border-radius:9px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;font-size:12.5px;font-weight:800;cursor:pointer">🖼️ 영수증·캡처</label>
+        <input id="${ocrFileId}" type="file" accept="image/*,.heic,.heif" multiple data-exp-ocr="1" data-mode="${esc(mode)}" data-id="${esc(tripId)}" data-key="${esc(expKey)}" hidden>
+      </div>
+      ${ocrBoxHtml}` : "";
     const formHtml = canEdit ? `
       <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #fdba74;display:flex;flex-direction:column;gap:6px">
+        ${ocrBtnRow}
         ${editingItem ? `<div style="font-size:12px;font-weight:800;color:#92400e">✏️ 경비 수정 중</div>` : ""}
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <input id="${prefix}-date" type="date" class="inp" value="${esc(fDate)}" style="font-size:12.5px;padding:7px 8px">
@@ -1813,7 +1861,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const myGen = (window.__trAutoGen = (window.__trAutoGen || 0) + 1);
     window.__trAutoBusy = true; render();
     try {
-      const key = await getGeminiKey();
+      const key = await getGeminiApiKey();
       const parts = [{
         text: "당신은 한국어 여행/일정/예약 안내판·문자·카톡·항공권·호텔 캡처에서 기본 여행 설정을 뽑는 비서입니다. 반드시 JSON으로만 답하세요.\n"
           + "스키마: {\"title\":\"여행 제목(예: 태국 방콕 골프 여행)\",\"category\":\"가능한 목록 중 정확히 하나: " + CATS.join(" / ") + "\",\"startDate\":\"YYYY-MM-DD 또는 빈문자열\",\"endDate\":\"YYYY-MM-DD 또는 빈문자열\",\"place\":\"장소/도시\",\"companions\":\"함께하는 사람 쉼표구분\",\"memo\":\"항공편/예약번호/체크인 등 핵심 한 줄\"}\n"
@@ -1854,6 +1902,125 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (myGen === window.__trAutoGen) toast("⚠️ 분석에 실패했어요. 다시 시도해 주세요.");
     } finally {
       if (myGen === window.__trAutoGen) { window.__trAutoBusy = false; render(); }
+    }
+  }
+
+  async function compressImageForOcr(file) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = rej;
+        im.src = url;
+      });
+      URL.revokeObjectURL(url);
+      const maxDim = 1600;
+      const ratio = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const w = Math.max(1, Math.round((img.width || 1) * ratio));
+      const h = Math.max(1, Math.round((img.height || 1) * ratio));
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = c.toDataURL("image/jpeg", 0.85);
+      return { b64: dataUrl.split(",")[1] || "", mime: "image/jpeg" };
+    } catch (_) {
+      const dataUrl = await new Promise((res, rej) => {
+        const rd = new FileReader();
+        rd.onload = () => res(rd.result);
+        rd.onerror = rej;
+        rd.readAsDataURL(file);
+      });
+      return { b64: String(dataUrl).split(",")[1] || "", mime: file.type || "image/jpeg" };
+    }
+  }
+
+  async function runExpenseReceiptOcr(files, mode, tripId, expKey) {
+    const fileArr = Array.from(files || []).filter(Boolean);
+    if (!fileArr.length) return;
+    window.__expOpenMap = window.__expOpenMap || {};
+    window.__expOpenMap[expKey] = true;
+    const myGen = (window.__expOcrGen = (window.__expOcrGen || 0) + 1);
+    window.__expOcrBusy = { key: expKey, msg: `영수증 사진 분석 중... (0/${fileArr.length})` };
+    render();
+    try {
+      const apiKey = await getGeminiApiKey();
+      const models = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"];
+      const allItems = [];
+      const normD = s => {
+        const m = String(s || "").trim().match(/(\d{4})[\/\.\-\s년]+(\d{1,2})[\/\.\-\s월]+(\d{1,2})/);
+        if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+        return todayStr();
+      };
+      const prompt = [
+        "당신은 여행 경비 영수증·카드 결제 문자·예약 확인 캡처를 분석하는 비서입니다. 반드시 JSON으로만 답하세요.",
+        `스키마: {"items":[{"date":"YYYY-MM-DD","category":"다음 중 정확히 하나: ${EXP_CATS.join(" / ")}","item":"가게명 또는 대표 항목명","amount":정수_원화_금액,"method":"결제수단(예: KB국민 5851, 삼성카드, 현금, 네이버페이 등, 없으면 빈문자열)","memo":"세부 품목 요약 또는 외화 원문(예: 아메리카노 외 2건 / 1,250 THB)"}]}`,
+        "규칙:",
+        "1. 한 장의 매장 영수증은 개별 메뉴로 쪼개지 말고 최종 결제 합계(합계/받을금액/결제금액/승인금액) 1건으로만 뽑으세요.",
+        "2. 카드 이용내역·문자 목록처럼 서로 다른 결제 건이 여러 개 보이면 건별로 각각 items 배열에 넣으세요.",
+        "3. amount는 쉼표나 '원'을 뺀 순수 숫자(정수)로 쓰세요. 외화 금액만 보이면 숫자만 넣고 memo에 통화를 반드시 적으세요.",
+        "4. 날짜가 안 보이면 오늘 날짜 대신 빈 문자열로 두세요."
+      ].join("\n");
+
+      for (let i = 0; i < fileArr.length; i++) {
+        if (myGen !== window.__expOcrGen) return;
+        window.__expOcrBusy = { key: expKey, msg: `영수증 사진 분석 중... (${i + 1}/${fileArr.length})` };
+        render();
+        const { b64, mime } = await compressImageForOcr(fileArr[i]);
+        let parsed = null;
+        for (const model of models) {
+          try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType: mime, data: b64 } }] }],
+                generationConfig: { responseMimeType: "application/json", temperature: 0 }
+              })
+            });
+            if (!res.ok) continue;
+            const data = await res.json();
+            const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+            parsed = JSON.parse(raw);
+            break;
+          } catch (_) {}
+        }
+        if (myGen !== window.__expOcrGen) return;
+        const rows = Array.isArray(parsed?.items) ? parsed.items : (parsed && typeof parsed === "object" && (parsed.item || parsed.amount) ? [parsed] : []);
+        rows.forEach(r => {
+          const amt = Math.round(Number(String(r?.amount ?? "0").replace(/[^\d.-]/g, "")) || 0);
+          const item = String(r?.item || "").trim();
+          if (!item && !amt) return;
+          const catRaw = String(r?.category || "기타").trim();
+          allItems.push({
+            checked: true,
+            date: r?.date ? normD(r.date) : todayStr(),
+            category: EXP_CATS.includes(catRaw) ? catRaw : "기타",
+            item: item || "영수증 결제",
+            amount: amt,
+            method: String(r?.method || "").trim(),
+            memo: String(r?.memo || "").trim()
+          });
+        });
+      }
+      if (myGen !== window.__expOcrGen) return;
+      if (!allItems.length) {
+        toast("ℹ️ 영수증 금액·항목을 찾지 못했어요. 더 선명한 사진으로 시도해 주세요.");
+      } else {
+        const sum = allItems.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        window.__expOcrPending = { key: expKey, mode, tripId: String(tripId || ""), items: allItems };
+        toast(`🧾 ${allItems.length}건 분석 완료! 총 ${fmtWon(sum)} 확인 후 추가해 주세요.`);
+      }
+    } catch (_) {
+      if (myGen === window.__expOcrGen) toast("⚠️ 영수증 분석에 실패했어요. 다시 시도해 주세요.");
+    } finally {
+      if (myGen === window.__expOcrGen) {
+        window.__expOcrBusy = null;
+        render();
+      }
     }
   }
 
@@ -2598,6 +2765,51 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       render();
       return;
     }
+    if (a === "exp-ocr-abort") {
+      window.__expOcrGen = (window.__expOcrGen || 0) + 1;
+      window.__expOcrBusy = null;
+      render();
+      toast("영수증 분석을 취소했어요.");
+      return;
+    }
+    if (a === "exp-ocr-cancel") {
+      window.__expOcrPending = null;
+      render();
+      return;
+    }
+    if (a === "exp-ocr-apply") {
+      const pend = window.__expOcrPending;
+      if (!pend || !Array.isArray(pend.items)) return;
+      const toAdd = pend.items.filter(x => x.checked !== false).map(x => ({
+        id: newId("exp"),
+        date: String(x.date || todayStr()).trim(),
+        category: EXP_CATS.includes(String(x.category || "").trim()) ? String(x.category).trim() : "기타",
+        item: String(x.item || "영수증 결제").trim(),
+        amount: Math.round(Number(String(x.amount ?? "0").replace(/[^\d.-]/g, "")) || 0),
+        method: String(x.method || "").trim(),
+        memo: String(x.memo || "").trim()
+      }));
+      if (!toAdd.length) { toast("추가할 항목을 체크해 주세요."); return; }
+      const sum = toAdd.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      if (pend.mode === "live" && liveDraft) {
+        if (!Array.isArray(liveDraft.expenses)) liveDraft.expenses = [];
+        liveDraft.expenses.push(...toAdd);
+        window.__expOcrPending = null;
+        saveLiveDraft(); scheduleLivePush(); render();
+        toast(`✅ 경비 ${toAdd.length}건 한 번에 추가됨 (총 ${fmtWon(sum)})`);
+      } else {
+        const found = trips.find(x => x.id === pend.tripId);
+        if (!found) { toast("여행 기록을 찾지 못했어요."); return; }
+        if (!Array.isArray(found.expenses)) found.expenses = [];
+        found.expenses.push(...toAdd);
+        const ok = await saveTrips();
+        if (!ok) { toast("저장에 실패했어요. 다시 시도해 주세요."); return; }
+        window.__expOcrPending = null;
+        render();
+        toast(`✅ 경비 ${toAdd.length}건 한 번에 추가됨 (총 ${fmtWon(sum)})`);
+      }
+      return;
+    }
     if (a === "exp-add-live" && liveDraft) {
       const date = String(document.getElementById("exp-live-date")?.value || todayStr()).trim();
       const cat = String(document.getElementById("exp-live-cat")?.value || "기타").trim();
@@ -2795,7 +3007,48 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     scheduleLivePush();
   });
 
+  document.addEventListener("input", (e) => {
+    if (e.target.dataset?.expOcrField && window.__expOcrPending?.items) {
+      const idx = Number(e.target.dataset.idx);
+      const fld = e.target.dataset.expOcrField;
+      if (window.__expOcrPending.items[idx]) {
+        window.__expOcrPending.items[idx][fld] = fld === "amount"
+          ? Math.round(Number(String(e.target.value || "0").replace(/[^\d.-]/g, "")) || 0)
+          : e.target.value;
+      }
+      return;
+    }
+  });
   document.addEventListener("change", async (e) => {
+    if (e.target.dataset?.expOcr === "1" && e.target.files?.length) {
+      const files = [...e.target.files];
+      const mode = e.target.dataset.mode || "live";
+      const tripId = e.target.dataset.id || "";
+      const expKey = e.target.dataset.key || (mode === "live" ? "live" : `${mode}:${tripId}`);
+      try {
+        await runExpenseReceiptOcr(files, mode, tripId, expKey);
+      } finally { e.target.value = ""; }
+      return;
+    }
+    if (e.target.dataset?.expOcrField && window.__expOcrPending?.items) {
+      const idx = Number(e.target.dataset.idx);
+      const fld = e.target.dataset.expOcrField;
+      if (window.__expOcrPending.items[idx]) {
+        window.__expOcrPending.items[idx][fld] = fld === "amount"
+          ? Math.round(Number(String(e.target.value || "0").replace(/[^\d.-]/g, "")) || 0)
+          : e.target.value;
+        if (fld === "category" || fld === "date") render();
+      }
+      return;
+    }
+    if (e.target.dataset?.expOcrChk !== undefined && window.__expOcrPending?.items) {
+      const idx = Number(e.target.dataset.expOcrChk);
+      if (window.__expOcrPending.items[idx]) {
+        window.__expOcrPending.items[idx].checked = !!e.target.checked;
+        render();
+      }
+      return;
+    }
     if ((e.target.id === "tr-auto-file" || e.target.id === "tr-auto-cam") && e.target.files?.length) {
       const file = e.target.files[0];
       try {
