@@ -90,6 +90,8 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
+        // 새 창(target=_blank) 링크도 같은 WebView로 넘겨 shouldOverrideUrlLoading에서 외부 앱/브라우저로 보낸다
+        s.setSupportMultipleWindows(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
