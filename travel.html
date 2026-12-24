@@ -837,7 +837,7 @@ textarea.inp{min-height:74px;resize:vertical}
                 <input type="number" inputmode="numeric" class="inp" data-exp-ocr-field="amount" data-idx="${idx}" value="${esc(String(it.amount ?? ""))}" placeholder="금액 (원)" style="font-size:12.5px;padding:5px 7px;font-weight:800;color:#c2410c">
                 <input class="inp" data-exp-ocr-field="method" data-idx="${idx}" value="${esc(it.method || "")}" placeholder="결제수단" style="font-size:11.5px;padding:5px 7px">
               </div>
-              ${it.memo ? `<input class="inp" data-exp-ocr-field="memo" data-idx="${idx}" value="${esc(it.memo)}" placeholder="메모" style="font-size:11.5px;padding:4px 7px;color:#475569">` : ""}
+              <input class="inp" data-exp-ocr-field="memo" data-idx="${idx}" value="${esc(it.memo || "")}" placeholder="비고 (메뉴별 금액 내역)" style="font-size:11.5px;padding:4px 7px;color:#475569">
             </div>
           `).join("")}
           <div style="display:flex;gap:6px;margin-top:2px">
@@ -1399,7 +1399,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           </div>
         </div>
         <div style="background:#f0fdf4;border:1.5px solid #22c55e;border-radius:11px;padding:10px;margin-bottom:12px;display:flex;flex-direction:column;gap:7px">
-          <div style="font-size:12.5px;font-weight:900;color:#14532d">✨ 문자 · 일정표 · 예약 사진으로 자동 세팅</div>
+          <div style="font-size:12.5px;font-weight:900;color:#14532d">✨ 문자 · 일정표 · 영수증 사진으로 자동 세팅</div>
           <div style="display:flex;gap:6px">
             <label for="tr-auto-cam" class="btn primary small" style="flex:1;min-height:38px;justify-content:center;cursor:pointer;font-weight:800">📸 카메라</label>
             <input id="tr-auto-cam" type="file" accept="image/*" capture="environment" hidden>
@@ -1862,24 +1862,43 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     window.__trAutoBusy = true; render();
     try {
       const key = await getGeminiApiKey();
-      const parts = [{
-        text: "당신은 한국어 여행/일정/예약 안내판·문자·카톡·항공권·호텔 캡처에서 기본 여행 설정을 뽑는 비서입니다. 반드시 JSON으로만 답하세요.\n"
-          + "스키마: {\"title\":\"여행 제목(예: 태국 방콕 골프 여행)\",\"category\":\"가능한 목록 중 정확히 하나: " + CATS.join(" / ") + "\",\"startDate\":\"YYYY-MM-DD 또는 빈문자열\",\"endDate\":\"YYYY-MM-DD 또는 빈문자열\",\"place\":\"장소/도시\",\"companions\":\"함께하는 사람 쉼표구분\",\"memo\":\"항공편/예약번호/체크인 등 핵심 한 줄\"}\n"
-          + (text ? ("\n분석할 텍스트:\n" + text) : "\n첨부 이미지를 꼼꼼히 읽고 채우세요. 확인 안 되는 항목만 빈문자열.")
-      }];
+      const models = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"];
+      const promptText = [
+        "당신은 한국어 여행/일정/예약 안내판·문자·카톡·항공권·호텔 캡처 및 일반 영수증(카페·식당·골프장·마트 등) 사진에서 기본 여행/상황 설정과 경비 내역을 함께 뽑는 비서입니다. 반드시 JSON으로만 답하세요.",
+        `스키마: {"title":"제목(예: 태국 방콕 골프 여행, 뱀부 카페)","category":"가능한 목록 중 정확히 하나: ${CATS.join(" / ")}","startDate":"YYYY-MM-DD 또는 빈문자열","endDate":"YYYY-MM-DD 또는 빈문자열","place":"장소/도시/가게 주소(영수증이면 시·군·구 + 상호명)","companions":"함께하는 사람 쉼표구분","memo":"항공편/예약번호/체크인 또는 영수증 결제시간·합계·메뉴 요약 한 줄","expenses":[{"date":"YYYY-MM-DD","category":"다음 중 정확히 하나: ${EXP_CATS.join(" / ")}","item":"가게명 또는 대표 항목명","amount":정수_원화_금액,"method":"결제수단(예: KB국민 583*, 현금, 네이버페이 등)","memo":"영수증의 각 메뉴와 금액을 모두 빠짐없이 나열(예: 트위스트로프 6,000원 · 카페라떼(HOT) 7,200원 · 팥크림라떼(HOT) 7,500원)"}]}`,
+        "규칙:",
+        "1. 영수증 사진이면 category는 카페·식당→'🍽️ 맛집·모임', 골프장→'⛳ 골프투어', 호텔·항공→'✈️ 여행', 그 외→'📌 특정상황·일상'으로 고르세요.",
+        "2. 영수증의 결제 날짜로 startDate와 endDate를 맞추고, 주소·상호명으로 place를 채우세요.",
+        "3. expenses 배열은 영수증 결제 1건당 최종 합계 금액(합계/받을금액/결제금액) 1건으로 넣고, 그 영수증의 메뉴별 품목·금액 전체를 expenses[].memo(비고란)에 '메뉴명 금액원 · 메뉴명 금액원' 형식으로 모두 적으세요.",
+        "4. 카드 이용내역·문자 목록처럼 여러 결제 건이 보이면 건별로 각각 expenses 배열에 넣으세요.",
+        "5. 금액이 없는 일반 일정표·안내판이면 expenses는 빈 배열 []로 두세요.",
+        text ? ("\n분석할 텍스트:\n" + text) : "\n첨부 이미지를 꼼꼼히 읽고 채우세요. 확인 안 되는 항목만 빈문자열."
+      ].join("\n");
+      const parts = [{ text: promptText }];
       if (b64) parts.push({ inlineData: { mimeType: mime, data: b64 } });
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${key}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0 } })
-      });
-      if (!res.ok) throw new Error("AI 응답 오류");
-      const data = await res.json();
-      const rawTxt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-      const out = JSON.parse(rawTxt);
+      let out = null;
+      for (const model of models) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0 } })
+          });
+          if (!res.ok) continue;
+          const data = await res.json();
+          const rawTxt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          out = JSON.parse(rawTxt);
+          break;
+        } catch (_) {}
+      }
+      if (!out) throw new Error("AI 응답 오류");
       if (myGen !== window.__trAutoGen || !liveDraft) return;
       window.__trUndoStack = window.__trUndoStack || [];
-      window.__trUndoStack.push(JSON.stringify({ title: liveDraft.title, category: liveDraft.category, startDate: liveDraft.startDate, endDate: liveDraft.endDate, place: liveDraft.place, companions: liveDraft.companions, memo: liveDraft.memo }));
+      window.__trUndoStack.push(JSON.stringify({
+        title: liveDraft.title, category: liveDraft.category, startDate: liveDraft.startDate,
+        endDate: liveDraft.endDate, place: liveDraft.place, companions: liveDraft.companions,
+        memo: liveDraft.memo, expenses: Array.isArray(liveDraft.expenses) ? liveDraft.expenses : []
+      }));
       if (window.__trUndoStack.length > 20) window.__trUndoStack.shift();
       const normD = s => {
         const m = String(s || "").trim().match(/(\d{4})[\/\.\-\s년]+(\d{1,2})[\/\.\-\s월]+(\d{1,2})/);
@@ -1891,13 +1910,38 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const sd = normD(out.startDate), ed = normD(out.endDate);
       if (sd) { liveDraft.startDate = sd; filled.push("시작일"); }
       if (ed) { liveDraft.endDate = ed; filled.push("종료일"); }
-      else if (sd && !liveDraft.endDate) liveDraft.endDate = sd;
+      else if (sd) { liveDraft.endDate = sd; }
       if (out.place && String(out.place).trim()) { liveDraft.place = String(out.place).trim().slice(0, 60); filled.push("장소"); }
       if (out.companions && String(out.companions).trim()) { liveDraft.companions = String(out.companions).trim().slice(0, 80); filled.push("동행"); }
-      if (out.memo && String(out.memo).trim()) { liveDraft.memo = String(out.memo).trim().slice(0, 120); filled.push("메모"); }
+      if (out.memo && String(out.memo).trim()) { liveDraft.memo = String(out.memo).trim().slice(0, 200); filled.push("메모"); }
+      let expAdded = 0, expSum = 0;
+      if (Array.isArray(out.expenses) && out.expenses.length) {
+        if (!Array.isArray(liveDraft.expenses)) liveDraft.expenses = [];
+        out.expenses.forEach(r => {
+          const amt = Math.round(Number(String(r?.amount ?? "0").replace(/[^\d.-]/g, "")) || 0);
+          const item = String(r?.item || "").trim();
+          if (!item && !amt) return;
+          const d = r?.date ? (normD(r.date) || sd || todayStr()) : (sd || todayStr());
+          const catRaw = String(r?.category || "기타").trim();
+          const cat = EXP_CATS.includes(catRaw) ? catRaw : "기타";
+          const method = String(r?.method || "").trim();
+          const memo = String(r?.memo || "").trim();
+          const dup = liveDraft.expenses.some(x => x.date === d && x.item === (item || "영수증 결제") && Number(x.amount) === amt);
+          if (!dup) {
+            liveDraft.expenses.push({ id: newId("exp"), date: d, category: cat, item: item || "영수증 결제", amount: amt, method, memo });
+            expAdded++;
+            expSum += amt;
+          }
+        });
+        if (expAdded > 0) {
+          window.__expOpenMap = window.__expOpenMap || {};
+          window.__expOpenMap.live = true;
+          filled.push(`경비 ${expAdded}건(${fmtWon(expSum)})`);
+        }
+      }
       saveLiveDraft();
       window.__trPasteOpen = false;
-      toast(filled.length ? `✅ ${filled.join(" · ")} 항목을 자동으로 채웠어요!` : "ℹ️ 인식된 항목이 없어요. 직접 입력해 주세요.");
+      toast(filled.length ? `✅ ${filled.join(" · ")} 자동 입력 완료!` : "ℹ️ 인식된 항목이 없어요. 직접 입력해 주세요.");
     } catch (_) {
       if (myGen === window.__trAutoGen) toast("⚠️ 분석에 실패했어요. 다시 시도해 주세요.");
     } finally {
@@ -1959,10 +2003,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         "당신은 여행 경비 영수증·카드 결제 문자·예약 확인 캡처를 분석하는 비서입니다. 반드시 JSON으로만 답하세요.",
         `스키마: {"items":[{"date":"YYYY-MM-DD","category":"다음 중 정확히 하나: ${EXP_CATS.join(" / ")}","item":"가게명 또는 대표 항목명","amount":정수_원화_금액,"method":"결제수단(예: KB국민 5851, 삼성카드, 현금, 네이버페이 등, 없으면 빈문자열)","memo":"세부 품목 요약 또는 외화 원문(예: 아메리카노 외 2건 / 1,250 THB)"}]}`,
         "규칙:",
-        "1. 한 장의 매장 영수증은 개별 메뉴로 쪼개지 말고 최종 결제 합계(합계/받을금액/결제금액/승인금액) 1건으로만 뽑으세요.",
+        "1. 한 장의 매장 영수증은 개별 메뉴로 쪼개지 말고 최종 결제 합계(합계/받을금액/결제금액/승인금액) 1건으로만 뽑고, 대신 각 메뉴와 금액 전체를 memo(비고란)에 '메뉴명 금액원 · 메뉴명 금액원' 형식으로 빠짐없이 나열하세요. (수량이 2개 이상이면 '메뉴명 x2 금액원')",
         "2. 카드 이용내역·문자 목록처럼 서로 다른 결제 건이 여러 개 보이면 건별로 각각 items 배열에 넣으세요.",
         "3. amount는 쉼표나 '원'을 뺀 순수 숫자(정수)로 쓰세요. 외화 금액만 보이면 숫자만 넣고 memo에 통화를 반드시 적으세요.",
-        "4. 날짜가 안 보이면 오늘 날짜 대신 빈 문자열로 두세요."
+        "4. 날짜가 안 보이면 빈 문자열로 두세요."
       ].join("\n");
 
       for (let i = 0; i < fileArr.length; i++) {
@@ -3052,9 +3096,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if ((e.target.id === "tr-auto-file" || e.target.id === "tr-auto-cam") && e.target.files?.length) {
       const file = e.target.files[0];
       try {
-        const dataUrl = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = rej; rd.readAsDataURL(file); });
-        const b64 = String(dataUrl).split(",")[1] || "";
-        await runTravelAutoSetup({ b64, mime: file.type || "image/jpeg" });
+        const { b64, mime } = await compressImageForOcr(file);
+        await runTravelAutoSetup({ b64, mime });
       } finally { e.target.value = ""; }
       return;
     }
