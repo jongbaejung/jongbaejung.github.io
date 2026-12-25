@@ -2818,7 +2818,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!liveDraft) return;
       saveLiveDraft();
       try { await pushLiveNow(); } catch(_) {}
-      const q = new URLSearchParams({ tab: "live", from: "travel", v: "1225dedup" });
+      const q = new URLSearchParams({ tab: "live", from: "travel", v: "1225adminall" });
       const place = String(liveDraft.place || "").trim();
       const comp = String(liveDraft.companions || "").trim();
       const startDate = String(liveDraft.startDate || "").trim();

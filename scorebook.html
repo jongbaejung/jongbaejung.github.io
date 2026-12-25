@@ -588,24 +588,47 @@ function getSbAdminPw(ask = false) {
   return pw;
 }
 
-async function loadAdminUsers(askPw = false) {
-  if (!currentUser) return;
-  const adminPw = getSbAdminPw(askPw);
-  if (!adminPw) return;
+async function loadAdminUsers(askPw = false, explicitPw = "") {
+  if (!currentUser) return false;
+  let adminPw = String(explicitPw || "").trim();
+  if (!adminPw) adminPw = getSbAdminPw(false);
+  if (!adminPw && askPw) adminPw = getSbAdminPw(true);
+  if (!adminPw) {
+    window.__adminUsersErr = "관리자 비밀번호를 입력해 주세요.";
+    return false;
+  }
+  window.__adminUsersErr = "";
   try {
     const res = await suRpc("sb_admin_list_users", {
       p_admin_username: currentUser.username,
       p_admin_password: adminPw
     });
     if (res.ok) {
-      adminUsers = await res.json();
+      const data = await res.json();
+      adminUsers = Array.isArray(data) ? data : [];
       adminUsersMap = {};
       adminUsers.forEach(u => {
         adminUsersMap[u.id] = u;
       });
+      try { sessionStorage.setItem("sb_admin_pw", adminPw); } catch(_) {}
+      window.__adminUsersErr = "";
+      return true;
+    } else {
+      const errTxt = await res.text();
+      let detail = errTxt;
+      try { const j = JSON.parse(errTxt); if (j && j.message) detail = j.message; } catch(_) {}
+      if (detail.includes("unauthorized")) {
+        try { sessionStorage.removeItem("sb_admin_pw"); } catch(_) {}
+        window.__adminUsersErr = "관리자 비밀번호가 틀렸어요. 다시 입력해 주세요.";
+      } else {
+        window.__adminUsersErr = `불러오기 실패 (${res.status}): ${detail}`;
+      }
+      return false;
     }
   } catch (e) {
     console.warn("loadAdminUsers failed", e);
+    window.__adminUsersErr = "불러오기 오류: " + e.message;
+    return false;
   }
 }
 
@@ -1948,33 +1971,64 @@ function renderAuthModal() {
           </div>
           <div style="margin-top:12px;margin-bottom:14px;padding:12px 14px;background:#fefce8;border:1.5px solid #fef08a;border-radius:10px;text-align:left;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <span style="font-size:13.5px;font-weight:700;color:#854d0e;">👑 회원 계정 관리 (${adminUsers ? adminUsers.length : 0}명)</span>
-              <button class="btn small" data-act="refresh-admin-users" style="padding:2px 8px;font-size:11px;">${adminUsers && adminUsers.length ? '새로고침' : '목록 불러오기'}</button>
+              <span style="font-size:13.5px;font-weight:700;color:#854d0e;">👑 전체 회원 계정 관리 (${adminUsers ? adminUsers.length : 0}명)</span>
+              <button class="btn small" data-act="refresh-admin-users" style="padding:3px 9px;font-size:11.5px;font-weight:700;">${adminUsers && adminUsers.length ? '새로고침' : '목록 불러오기'}</button>
             </div>
+            ${!(adminUsers && adminUsers.length) ? `
+              <div style="display:flex;gap:6px;margin-bottom:6px;">
+                <input id="admin-auth-pw" type="password" placeholder="대표님(관리자) 비밀번호 입력" style="flex:1;font-size:12.5px;padding:7px 9px;border:1px solid #facc15;border-radius:7px;background:#fff;">
+                <button class="btn small primary" data-act="refresh-admin-users" style="padding:7px 10px;font-size:12px;font-weight:800;white-space:nowrap;">확인</button>
+              </div>
+            ` : ''}
+            ${window.__adminUsersErr ? `
+              <div style="margin-bottom:8px;padding:7px 9px;background:#fef2f2;border:1px solid #fca5a5;border-radius:7px;font-size:12px;color:#991b1b;font-weight:700;">
+                ⚠️ ${esc(window.__adminUsersErr)}
+              </div>
+            ` : ''}
+            ${window.__adminResetDone ? `
+              <div style="margin-bottom:8px;padding:8px 10px;background:#f0fdf4;border:1px solid #4ade80;border-radius:8px;font-size:12px;color:#14532d;line-height:1.45;">
+                <b>암호 변경 완료!</b> ${esc(window.__adminResetDone.name)} (@${esc(window.__adminResetDone.username)})<br>
+                새 암호: <b>${esc(window.__adminResetDone.password)}</b>
+                <button class="btn small" data-act="copy-reset-acct" style="margin-top:5px;width:100%;padding:5px;font-size:11.5px;font-weight:700;background:#dcfce7;border-color:#4ade80;color:#14532d;">📋 변경된 아이디·암호 복사</button>
+              </div>
+            ` : ''}
             ${(adminUsers && adminUsers.length) ? `
-            <div style="display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;padding-right:2px;">
+            <div style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;padding-right:2px;">
               ${adminUsers.map(u => {
                 const isSelf = u.id === currentUser.id || u.username === "jongbaejung" || u.username === "jongbae";
                 const count = u.round_count != null ? Number(u.round_count) : allAdminRounds.filter(r => r.by === u.id).length;
-                return `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                  <div style="flex:1;min-width:0;">
-                    <div style="font-size:13px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-                      <span>${esc(u.name)}</span>
-                      <span style="font-size:11px;color:#64748b;font-weight:400">@${esc(u.username)}</span>
-                      ${isSelf ? '<span style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 5px;border-radius:4px;font-weight:700;">관리자</span>' : ''}
+                const isResetOpen = window.__adminResetTarget === u.id;
+                return `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <div style="flex:1;min-width:0;">
+                      <div style="font-size:13px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                        <span>${esc(u.name)}</span>
+                        <span style="font-size:11px;color:#64748b;font-weight:400">@${esc(u.username)}</span>
+                        ${isSelf ? '<span style="font-size:10px;background:#dcfce7;color:#15803d;padding:1px 5px;border-radius:4px;font-weight:700;">관리자</span>' : ''}
+                      </div>
+                      <div style="font-size:11px;color:#64748b;margin-top:2px;">등록 라운드: <b style="color:#1e293b;">${count}</b>회</div>
                     </div>
-                    <div style="font-size:11px;color:#64748b;margin-top:2px;">등록 라운드: <b style="color:#1e293b;">${count}</b>회</div>
-                  </div>
-                  ${isSelf ? '' : `
                     <div style="display:flex;gap:4px;flex-shrink:0;">
-                      <button class="btn small danger" data-act="delete-user-account" data-uid="${u.id}" data-uname="${esc(u.name)}" style="padding:4px 7px;font-size:11px;font-weight:700;">
-                        삭제
+                      <button class="btn small" data-act="open-reset-pw" data-uid="${u.id}" style="padding:4px 7px;font-size:11px;font-weight:700;background:#eff6ff;border-color:#93c5fd;color:#1e40af;">
+                        암호변경
                       </button>
+                      ${isSelf ? '' : `
+                        <button class="btn small danger" data-act="delete-user-account" data-uid="${u.id}" data-uname="${esc(u.name)}" style="padding:4px 7px;font-size:11px;font-weight:700;">
+                          삭제
+                        </button>
+                      `}
                     </div>
-                  `}
+                  </div>
+                  ${isResetOpen ? `
+                    <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;gap:5px;align-items:center;">
+                      <input id="admin-reset-pw-input" type="text" autocapitalize="off" placeholder="새 암호 입력" style="flex:1;font-size:12.5px;padding:6px 8px;border:1px solid #93c5fd;border-radius:6px;">
+                      <button class="btn small primary" data-act="do-admin-reset-pw" data-uid="${u.id}" data-uname="${esc(u.name)}" data-uusername="${esc(u.username)}" style="padding:6px 9px;font-size:11.5px;font-weight:800;white-space:nowrap;">저장</button>
+                      <button class="btn small" data-act="cancel-reset-pw" style="padding:6px 7px;font-size:11.5px;">취소</button>
+                    </div>
+                  ` : ''}
                 </div>`;
               }).join("")}
-            </div>` : `<div style="font-size:12px;color:#854d0e;">목록을 보려면 위 <b>목록 불러오기</b> 버튼을 눌러 주세요.</div>`}
+            </div>` : `<div style="font-size:11.5px;color:#854d0e;">위 칸에 관리자 비밀번호를 넣고 <b>확인</b>을 누르시면 전체 계정이 바로 나타나요.</div>`}
           </div>
         ` : ''}
         <div style="margin-top:12px;margin-bottom:14px;padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;text-align:left;">
@@ -3393,7 +3447,7 @@ function setLivePar(holeIdx, newPar) {
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1225dedup";
+const TRAVEL_PAGE_URL = "travel.html?v=1225adminall";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -7629,9 +7683,74 @@ document.addEventListener("click", async e=>{
     return;
   }
   if(a==="refresh-admin-users"){
-    toast("회원 목록을 불러옵니다...");
-    await loadAdminUsers(true);
+    const inlinePw = ($("#admin-auth-pw")?.value || "").trim();
+    t.disabled = true;
+    const ok = await loadAdminUsers(!inlinePw, inlinePw);
+    t.disabled = false;
+    if (ok) toast(`✅ 전체 회원 ${adminUsers.length}명을 불러왔어요!`);
+    else if (window.__adminUsersErr) toast(window.__adminUsersErr);
     render();
+    return;
+  }
+  if(a==="open-reset-pw"){
+    window.__adminResetTarget = t.dataset.uid;
+    window.__adminResetDone = null;
+    render();
+    return;
+  }
+  if(a==="cancel-reset-pw"){
+    window.__adminResetTarget = null;
+    render();
+    return;
+  }
+  if(a==="do-admin-reset-pw"){
+    const uid = t.dataset.uid;
+    const uname = t.dataset.uname || "";
+    const uusername = t.dataset.uusername || "";
+    const newPw = ($("#admin-reset-pw-input")?.value || "").trim();
+    if (!newPw) { toast("새 암호를 입력해 주세요."); return; }
+    const adminPw = getSbAdminPw(true);
+    if (!adminPw) return;
+    t.disabled = true;
+    t.textContent = "변경 중...";
+    try {
+      const res = await suRpc("sb_admin_reset_password", {
+        p_admin_username: currentUser.username,
+        p_admin_password: adminPw,
+        p_target_id: uid,
+        p_new_password: newPw
+      });
+      if (res.ok && (await res.json()) === true) {
+        if (uid === currentUser.id) {
+          try { sessionStorage.setItem("sb_admin_pw", newPw); } catch(_) {}
+        }
+        window.__adminResetTarget = null;
+        window.__adminResetDone = { username: uusername, name: uname, password: newPw };
+        toast(`✅ ${uname} (@${uusername}) 암호를 바꿨어요!`);
+        render();
+        return;
+      } else {
+        const errTxt = await res.text();
+        toast(`암호 변경 실패: ${errTxt}`);
+      }
+    } catch (err) {
+      toast("암호 변경 오류: " + err.message);
+    } finally {
+      t.disabled = false;
+      t.textContent = "저장";
+    }
+    return;
+  }
+  if(a==="copy-reset-acct"){
+    const info = window.__adminResetDone;
+    if (!info) return;
+    const msg = `⛳ 정종배 스코어북 로그인 정보 (암호 변경됨)\n주소: https://jongbaejung.github.io/scorebook.html\n아이디: ${info.username}\n새 암호: ${info.password}`;
+    try {
+      await navigator.clipboard.writeText(msg);
+      toast("📋 변경된 아이디·암호가 복사됐어요!");
+    } catch(_) {
+      prompt("아래 내용을 복사해서 전달해 주세요:", msg);
+    }
     return;
   }
   if(a==="admin-create-user"){
