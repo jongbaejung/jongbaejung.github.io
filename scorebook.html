@@ -3959,7 +3959,7 @@ function viewLiveInput() {
     <div class="live-topbar">
       <div>
         <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
-        <div class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력${liveDraft.greenFee ? ` · 그린피 ${won(liveDraft.greenFee)}` : ""}</div>
+        <div class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력${(() => { const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, tot=g+ca+cd+ot; return tot ? ` · 총 비용 ${won(tot)}` : ""; })()}</div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn small${hc===18?" primary":""}" data-act="live-hole-count" data-hc="18" style="padding:5px 9px">18홀</button>
@@ -3983,7 +3983,18 @@ function viewLiveInput() {
         <div class="field" style="flex-basis:145px"><label class="label" for="lv-date">날짜</label><input id="lv-date" type="date" value="${esc(liveDraft.date||"")}"></div>
         <div class="field" style="flex-basis:115px"><label class="label" for="lv-tee">티업 시간</label><input id="lv-tee" type="time" step="60" value="${esc(liveDraft.teeTime||"")}"></div>
         <div class="field" style="flex-basis:100%"><label class="label" for="lv-course">골프장 이름</label><input id="lv-course" list="course-list" maxlength="40" placeholder="예: 태국 CC / 파주CC" value="${esc(liveDraft.course||"")}">${courseListHtml()}</div>
-        <div class="field" style="flex-basis:100%"><label class="label" for="lv-fee">그린피 (원)</label><input id="lv-fee" inputmode="numeric" placeholder="예: 180,000" value="${liveDraft.greenFee ? Number(liveDraft.greenFee).toLocaleString("ko-KR") : ""}">${feeHint(liveDraft.course)}</div>
+      </div>
+      <div style="border:1px solid #86efac;border-radius:10px;padding:10px;background:#f0fdf4;display:flex;flex-direction:column;gap:8px">
+        <b style="font-size:13px;color:#14532d">💰 라운딩 비용 계산 (1인 기준)</b>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="field" style="min-width:0"><label class="label" for="lv-fee">그린피 (원)</label><input id="lv-fee" inputmode="numeric" placeholder="예: 180,000" value="${liveDraft.greenFee ? Number(liveDraft.greenFee).toLocaleString("ko-KR") : ""}"></div>
+          <div class="field" style="min-width:0"><label class="label" for="lv-cart-fee">카트비 (원)</label><input id="lv-cart-fee" inputmode="numeric" placeholder="예: 25,000" value="${liveDraft.cartFee ? Number(liveDraft.cartFee).toLocaleString("ko-KR") : ""}"></div>
+          <div class="field" style="min-width:0"><label class="label" for="lv-caddie-fee">캐디피 (원)</label><input id="lv-caddie-fee" inputmode="numeric" placeholder="예: 37,500" value="${liveDraft.caddieFee ? Number(liveDraft.caddieFee).toLocaleString("ko-KR") : ""}"></div>
+          <div class="field" style="min-width:0"><label class="label" for="lv-other-fee">식사·기타 (원)</label><input id="lv-other-fee" inputmode="numeric" placeholder="예: 20,000" value="${liveDraft.otherFee ? Number(liveDraft.otherFee).toLocaleString("ko-KR") : ""}"></div>
+        </div>
+        <div class="field"><label class="label" for="lv-fee-memo">경비 메모 (선택)</label><input id="lv-fee-memo" maxlength="80" placeholder="예: 그늘집 1만, 볼 1만" value="${esc(liveDraft.feeMemo||"")}"></div>
+        ${feeHint(liveDraft.course)}
+        <div id="lv-total-cost-bar" style="padding:8px 10px;border-radius:8px;background:#dcfce7;border:1px solid #4ade80;font-size:13.5px;font-weight:900;color:#14532d;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">${(() => { const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, ext=ca+cd+ot, tot=g+ext; return `<span>총 라운딩 비용</span><span>${won(tot)}${ext ? ` <small style="font-weight:700;color:#166534">(그린피 ${g.toLocaleString("ko-KR")} + 기타 ${ext.toLocaleString("ko-KR")})</small>` : ""}</span>`; })()}</div>
       </div>
       ${rcCourses.length?`<div class="chips">${rcCourses.map(c=>`<button class="btn small" data-act="live-set-course" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}
       <div class="field">
@@ -5147,7 +5158,7 @@ function viewRounds(){
         <div class="chips" style="align-items:center">${roundActionChips(r)}</div>
       </div>
       <div class="totals" data-act="open" data-id="${r.id}" style="cursor:pointer">${totals.map(x=>`<div class="tot ${x.t===best?"win":""}">${esc(x.n)} <b>${x.t?x.t:"-"}</b>${x.t?`<span class="rel">${relStr(x.t-pt)}</span>`:""}</div>`).join("")}</div>
-      ${roundBadges(r)}${r.greenFee ? `<span class="badge" style="background:#eaf5ec;color:#1b5e20;border:1px solid #9ccc9c;font-weight:700">💳 그린피 ${Number(r.greenFee).toLocaleString()}원</span>` : ""}${roundSummary(r)}
+      ${roundBadges(r)}${r.greenFee ? `<span class="badge" style="background:#eaf5ec;color:#1b5e20;border:1px solid #9ccc9c;font-weight:700">💳 그린피 ${Number(r.greenFee).toLocaleString()}원</span>` : ""}${(() => { const ext = (+r.cartFee||0)+(+r.caddieFee||0)+(+r.otherFee||0); const tot = (+r.greenFee||0)+ext; return ext > 0 ? `<span class="badge" style="background:#eff6ff;color:#1e40af;border:1px solid #93c5fd;font-weight:700">🧾 기타 ${ext.toLocaleString()}원 · 총 ${tot.toLocaleString()}원</span>` : ""; })()}${roundSummary(r)}
       ${((Array.isArray(r.photos) && r.photos.length) || (Array.isArray(r.videos) && r.videos.length)) ? `
         <div style="margin:8px 0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:4px 2px;-webkit-overflow-scrolling:touch;">
           ${(Array.isArray(r.photos) ? r.photos : []).map((pid, pidx) => `
@@ -8060,11 +8071,15 @@ document.addEventListener("click", async e=>{
   }
   if(a==="live-toggle-setup"){
     if(liveDraft && liveDraft.showSetup){
-      const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course"), fEl = $("#lv-fee");
+      const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course"), fEl = $("#lv-fee"), caEl = $("#lv-cart-fee"), cdEl = $("#lv-caddie-fee"), otEl = $("#lv-other-fee"), fmEl = $("#lv-fee-memo");
       if(dEl && dEl.value) liveDraft.date = dEl.value;
       if(tEl) liveDraft.teeTime = tEl.value;
       if(cEl) liveDraft.course = cEl.value;
       if(fEl) liveDraft.greenFee = String(fEl.value || "").replace(/\D/g, "");
+      if(caEl) liveDraft.cartFee = String(caEl.value || "").replace(/\D/g, "");
+      if(cdEl) liveDraft.caddieFee = String(cdEl.value || "").replace(/\D/g, "");
+      if(otEl) liveDraft.otherFee = String(otEl.value || "").replace(/\D/g, "");
+      if(fmEl) liveDraft.feeMemo = String(fmEl.value || "").trim();
     }
     liveDraft.showSetup = !liveDraft.showSetup; saveLiveDraft(); render(); return;
   }
@@ -8526,11 +8541,15 @@ document.addEventListener("click", async e=>{
   }
   if(a==="live-save"){
     if(!currentUser){ authModalOpen = true; toast("로그인해야 저장할 수 있어요."); render(); return; }
-    const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course"), fEl = $("#lv-fee");
+    const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course"), fEl = $("#lv-fee"), caEl = $("#lv-cart-fee"), cdEl = $("#lv-caddie-fee"), otEl = $("#lv-other-fee"), fmEl = $("#lv-fee-memo");
     if(dEl && dEl.value) liveDraft.date = dEl.value;
     if(tEl) liveDraft.teeTime = tEl.value;
     if(cEl && cEl.value) liveDraft.course = cEl.value;
     if(fEl) liveDraft.greenFee = String(fEl.value || "").replace(/\D/g, "");
+    if(caEl) liveDraft.cartFee = String(caEl.value || "").replace(/\D/g, "");
+    if(cdEl) liveDraft.caddieFee = String(cdEl.value || "").replace(/\D/g, "");
+    if(otEl) liveDraft.otherFee = String(otEl.value || "").replace(/\D/g, "");
+    if(fmEl) liveDraft.feeMemo = String(fmEl.value || "").trim();
     const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
     const course = String(liveDraft.course || "").trim() || "골프장 미입력";
     const date = /^\d{4}-\d{2}-\d{2}$/.test(liveDraft.date||"") ? liveDraft.date : nowKst().slice(0,10);
@@ -8579,6 +8598,10 @@ document.addEventListener("click", async e=>{
       teeTime: liveDraft.teeTime || null, holeVideos,
       course: normCourse(course),
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
+      cartFee: liveDraft.cartFee ? +liveDraft.cartFee : null,
+      caddieFee: liveDraft.caddieFee ? +liveDraft.caddieFee : null,
+      otherFee: liveDraft.otherFee ? +liveDraft.otherFee : null,
+      feeMemo: liveDraft.feeMemo ? String(liveDraft.feeMemo).trim() : "",
       par,
       whiteMeters,
       ladyMeters,
@@ -8605,6 +8628,10 @@ document.addEventListener("click", async e=>{
       liveShareId: savedShareId,
       shareWife: nextShareWife,
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
+      cartFee: liveDraft.cartFee ? +liveDraft.cartFee : null,
+      caddieFee: liveDraft.caddieFee ? +liveDraft.caddieFee : null,
+      otherFee: liveDraft.otherFee ? +liveDraft.otherFee : null,
+      feeMemo: liveDraft.feeMemo ? String(liveDraft.feeMemo).trim() : "",
       par,
       whiteMeters,
       ladyMeters,
@@ -8657,7 +8684,19 @@ document.addEventListener("input", e=>{
   if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); }
-  if(e.target.id==="lv-fee"){ const raw = String(e.target.value || "").replace(/\D/g, ""); liveDraft.greenFee = raw; e.target.value = raw ? Number(raw).toLocaleString("ko-KR") : ""; saveLiveDraft(); }
+  const lvFeeMap = { "lv-fee": "greenFee", "lv-cart-fee": "cartFee", "lv-caddie-fee": "caddieFee", "lv-other-fee": "otherFee" };
+  if(lvFeeMap[e.target.id]){
+    const raw = String(e.target.value || "").replace(/\D/g, "");
+    liveDraft[lvFeeMap[e.target.id]] = raw;
+    e.target.value = raw ? Number(raw).toLocaleString("ko-KR") : "";
+    const bar = document.getElementById("lv-total-cost-bar");
+    if(bar){
+      const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, ext=ca+cd+ot, tot=g+ext;
+      bar.innerHTML = `<span>총 라운딩 비용</span><span>${won(tot)}${ext ? ` <small style="font-weight:700;color:#166534">(그린피 ${g.toLocaleString("ko-KR")} + 기타 ${ext.toLocaleString("ko-KR")})</small>` : ""}</span>`;
+    }
+    saveLiveDraft();
+  }
+  if(e.target.id==="lv-fee-memo"){ liveDraft.feeMemo = String(e.target.value || ""); saveLiveDraft(); }
   if(e.target.id==="lv-live-pin"){ liveDraft.livePin = String(e.target.value || "").trim(); saveLiveDraft(); }
   if(e.target.id==="lv-share-wife"){ liveDraft.shareWife = !!e.target.checked; saveLiveDraft(); }
   if(e.target.id==="lv-white-m"){
@@ -8701,6 +8740,10 @@ document.addEventListener("change", async e=>{
     if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); return; }
     if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); render(); return; }
     if(e.target.id==="lv-fee"){ liveDraft.greenFee = String(e.target.value || "").replace(/\D/g, ""); saveLiveDraft(); render(); return; }
+    if(e.target.id==="lv-cart-fee"){ liveDraft.cartFee = String(e.target.value || "").replace(/\D/g, ""); saveLiveDraft(); render(); return; }
+    if(e.target.id==="lv-caddie-fee"){ liveDraft.caddieFee = String(e.target.value || "").replace(/\D/g, ""); saveLiveDraft(); render(); return; }
+    if(e.target.id==="lv-other-fee"){ liveDraft.otherFee = String(e.target.value || "").replace(/\D/g, ""); saveLiveDraft(); render(); return; }
+    if(e.target.id==="lv-fee-memo"){ liveDraft.feeMemo = String(e.target.value || "").trim(); saveLiveDraft(); return; }
   }
   if((e.target.id==="lv-setup-ocr-file" || e.target.id==="lv-setup-ocr-cam") && e.target.files?.length){
     const file = e.target.files[0];
