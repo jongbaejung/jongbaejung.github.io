@@ -3344,7 +3344,7 @@ function setLivePar(holeIdx, newPar) {
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1215travel_live4";
+const TRAVEL_PAGE_URL = "travel.html?v=1225lvfix3";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -3787,6 +3787,16 @@ function applyUrlTabFromQuery() {
   if (isGroupViewer || isLiveViewer) return;
   const want = String(urlParams.get("tab") || "").toLowerCase();
   const allowed = ["input", "live", "rounds", "fee", "players", "vs", "rank", "group"];
+  if (urlParams.get("safelive") === "1") {
+    tab = "input";
+    return;
+  }
+  if (urlParams.get("resetlive") === "1") {
+    try { localStorage.removeItem(LIVE_KEY); } catch(_) {}
+    liveDraft = { active: false };
+    tab = "live";
+    return;
+  }
   if (want && allowed.includes(want)) tab = want;
   const fromTravel = urlParams.get("from") === "travel";
   if (tab !== "live" || !fromTravel) return;
@@ -9679,7 +9689,10 @@ render();
       render();
       await loadCloudRounds();
       if (isHubOwner() && allRounds().some(r => r.shareWife)) pushWifeShareNow();
-      setTimeout(() => { syncRecentGuestMedia(); syncGuestMediaToLiveDraft(); }, 600);
+      setTimeout(() => {
+        if (!(tab === "live" && liveDraft && liveDraft.active)) syncRecentGuestMedia();
+        syncGuestMediaToLiveDraft();
+      }, 600);
       setInterval(() => {
         if (liveDraft && liveDraft.active && liveDraft.liveShareId) syncGuestMediaToLiveDraft();
       }, 5000);
