@@ -3959,7 +3959,7 @@ function viewLiveInput() {
     <div class="live-topbar">
       <div>
         <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
-        <div class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력</div>
+        <div class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력${liveDraft.greenFee ? ` · 그린피 ${won(liveDraft.greenFee)}` : ""}</div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn small${hc===18?" primary":""}" data-act="live-hole-count" data-hc="18" style="padding:5px 9px">18홀</button>
@@ -3983,6 +3983,7 @@ function viewLiveInput() {
         <div class="field" style="flex-basis:145px"><label class="label" for="lv-date">날짜</label><input id="lv-date" type="date" value="${esc(liveDraft.date||"")}"></div>
         <div class="field" style="flex-basis:115px"><label class="label" for="lv-tee">티업 시간</label><input id="lv-tee" type="time" step="60" value="${esc(liveDraft.teeTime||"")}"></div>
         <div class="field" style="flex-basis:100%"><label class="label" for="lv-course">골프장 이름</label><input id="lv-course" list="course-list" maxlength="40" placeholder="예: 태국 CC / 파주CC" value="${esc(liveDraft.course||"")}">${courseListHtml()}</div>
+        <div class="field" style="flex-basis:100%"><label class="label" for="lv-fee">그린피 (원)</label><input id="lv-fee" inputmode="numeric" placeholder="예: 180,000" value="${liveDraft.greenFee ? Number(liveDraft.greenFee).toLocaleString("ko-KR") : ""}">${feeHint(liveDraft.course)}</div>
       </div>
       ${rcCourses.length?`<div class="chips">${rcCourses.map(c=>`<button class="btn small" data-act="live-set-course" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}
       <div class="field">
@@ -8059,10 +8060,11 @@ document.addEventListener("click", async e=>{
   }
   if(a==="live-toggle-setup"){
     if(liveDraft && liveDraft.showSetup){
-      const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course");
+      const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course"), fEl = $("#lv-fee");
       if(dEl && dEl.value) liveDraft.date = dEl.value;
       if(tEl) liveDraft.teeTime = tEl.value;
       if(cEl) liveDraft.course = cEl.value;
+      if(fEl) liveDraft.greenFee = String(fEl.value || "").replace(/\D/g, "");
     }
     liveDraft.showSetup = !liveDraft.showSetup; saveLiveDraft(); render(); return;
   }
@@ -8524,10 +8526,11 @@ document.addEventListener("click", async e=>{
   }
   if(a==="live-save"){
     if(!currentUser){ authModalOpen = true; toast("로그인해야 저장할 수 있어요."); render(); return; }
-    const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course");
+    const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course"), fEl = $("#lv-fee");
     if(dEl && dEl.value) liveDraft.date = dEl.value;
     if(tEl) liveDraft.teeTime = tEl.value;
     if(cEl && cEl.value) liveDraft.course = cEl.value;
+    if(fEl) liveDraft.greenFee = String(fEl.value || "").replace(/\D/g, "");
     const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
     const course = String(liveDraft.course || "").trim() || "골프장 미입력";
     const date = /^\d{4}-\d{2}-\d{2}$/.test(liveDraft.date||"") ? liveDraft.date : nowKst().slice(0,10);
@@ -8654,6 +8657,7 @@ document.addEventListener("input", e=>{
   if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); }
+  if(e.target.id==="lv-fee"){ const raw = String(e.target.value || "").replace(/\D/g, ""); liveDraft.greenFee = raw; e.target.value = raw ? Number(raw).toLocaleString("ko-KR") : ""; saveLiveDraft(); }
   if(e.target.id==="lv-live-pin"){ liveDraft.livePin = String(e.target.value || "").trim(); saveLiveDraft(); }
   if(e.target.id==="lv-share-wife"){ liveDraft.shareWife = !!e.target.checked; saveLiveDraft(); }
   if(e.target.id==="lv-white-m"){
@@ -8696,6 +8700,7 @@ document.addEventListener("change", async e=>{
     if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); render(); return; }
     if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); return; }
     if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); render(); return; }
+    if(e.target.id==="lv-fee"){ liveDraft.greenFee = String(e.target.value || "").replace(/\D/g, ""); saveLiveDraft(); render(); return; }
   }
   if((e.target.id==="lv-setup-ocr-file" || e.target.id==="lv-setup-ocr-cam") && e.target.files?.length){
     const file = e.target.files[0];
