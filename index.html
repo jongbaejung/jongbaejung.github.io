@@ -163,7 +163,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
     </div>
 
     <div class="grid">
-      <a class="tile" href="./scorebook.html?v=1225admineye">
+      <a class="tile" href="./scorebook.html?v=1226sitesfix">
         <span class="emoji">⛳</span>
         <span class="t">정종배 스코어북</span>
         <span class="d">2017년부터 쌓인 라운드 기록·사진·통계·랭킹</span>
@@ -302,7 +302,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
       ? "이 페이지는 정종배 님만 쓰는 개인 허브입니다."
       : "정종배 님 가족 공간입니다 · 스코어북과 여행 기록을 함께 볼 수 있어요.";
     if (!owner && location.hash === "#sites") {
-      history.replaceState(null, "", location.pathname + location.search);
+      history.replaceState({ ...(history.state || {}), __jjbGuard: true }, "", location.pathname + location.search);
     }
     return owner;
   }
@@ -374,12 +374,22 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
   });
 
   document.getElementById("openSitesBtn").addEventListener("click", () => {
-    location.hash = "#sites";
+    if (location.hash !== "#sites") {
+      try {
+        history.pushState({ ...(history.state || {}), __jjbGuard: true, __jjbView: "sites" }, "", "#sites");
+      } catch (_) {
+        location.hash = "#sites";
+      }
+    }
+    const u = savedUser();
+    if (u && u.id) openHub(u);
   });
 
   function goBackToHub() {
     if (location.hash === "#sites") {
-      history.replaceState(null, "", location.pathname + location.search);
+      try {
+        history.replaceState({ ...(history.state || {}), __jjbGuard: true }, "", location.pathname + location.search);
+      } catch (_) {}
     }
     const u = savedUser();
     if (u && u.id) openHub(u);
@@ -397,7 +407,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
       localStorage.removeItem(LS_KEY);
       localStorage.removeItem("golf-scorebook-user");
     } catch (_) {}
-    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    if (location.hash) history.replaceState({ ...(history.state || {}), __jjbGuard: true }, "", location.pathname + location.search);
     lockScreen();
     userEl.value = "jongbaejung";
   });
@@ -536,7 +546,21 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
       arm();
       return;
     }
+    if (location.hash === "#sites") {
+      armed = false;
+      arm();
+      return;
+    }
     if (ev.state && ev.state.__jjbGuard) return;
+    const sv = document.getElementById("sitesView");
+    const hv = document.getElementById("hubView");
+    if (sv && !sv.hidden && hv) {
+      sv.hidden = true;
+      hv.hidden = false;
+      armed = false;
+      arm();
+      return;
+    }
     armed = false;
     showExitModal();
   });
