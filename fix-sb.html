@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스코어북 점검·캐시 정리</title>
+<style>
+body{margin:0;padding:16px;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#f1f5f9;color:#0f172a}
+.card{max-width:480px;margin:0 auto 12px;background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px}
+h1{margin:0 0 8px;font-size:18px}
+p{margin:0 0 10px;color:#475569;line-height:1.45;font-size:13px}
+.btn{display:block;width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:0;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px;text-align:center;text-decoration:none}
+.primary{background:#15803d;color:#fff}
+.sub{background:#e2e8f0;color:#0f172a}
+.warn{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td{padding:5px 4px;border-bottom:1px solid #e2e8f0;word-break:break-all}
+td.r{text-align:right;white-space:nowrap;font-weight:700}
+pre{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:11.5px;white-space:pre-wrap;margin:0}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🛠️ 스코어북 캐시 정리 · 점검</h1>
+  <p>저장된 라운드 기록·로그인·여행 기록은 건드리지 않고, 브라우저 캐시와 임시 상태만 확인합니다.</p>
+  <button class="btn primary" id="btn-fix">1️⃣ 캐시·서비스워커 비우고 스코어북 열기</button>
+  <button class="btn sub" id="btn-clear-sw">캐시·서비스워커만 비우기 (이 화면 유지)</button>
+  <button class="btn warn" id="btn-clear-live">임시 데이터(라이브 초안·협업방)만 비우기</button>
+  <a class="btn sub" href="./index.html?v=1225fix">← 개인 허브로 돌아가기</a>
+</div>
+<div class="card">
+  <h1>진단 결과</h1>
+  <pre id="status">점검 중...</pre>
+</div>
+<div class="card">
+  <h1>저장 공간 (localStorage)</h1>
+  <table id="tbl"></table>
+</div>
+<script>
+const statusEl = document.getElementById("status");
+const tblEl = document.getElementById("tbl");
+
+function fmtSize(n){
+  if (n >= 1024*1024) return (n/(1024*1024)).toFixed(2) + " MB";
+  if (n >= 1024) return (n/1024).toFixed(1) + " KB";
+  return n + " B";
+}
+
+function showStorage(){
+  const rows = [];
+  let total = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      const v = localStorage.getItem(k) || "";
+      total += k.length + v.length;
+      rows.push({ k, n: v.length });
+    }
+  } catch (e) {
+    tblEl.innerHTML = "<tr><td>읽기 실패: " + e.message + "</td></tr>";
+    return;
+  }
+  rows.sort((a,b) => b.n - a.n);
+  tblEl.innerHTML = `<tr><td><b>합계 (${rows.length}개)</b></td><td class="r">${fmtSize(total)}</td></tr>` +
+    rows.slice(0, 20).map(r => `<tr><td>${r.k}</td><td class="r">${fmtSize(r.n)}</td></tr>`).join("");
+}
+
+async function clearSwAndCaches(){
+  const logs = [];
+  try {
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      logs.push("SW 등록 수: " + regs.length);
+      for (const r of regs) {
+        const ok = await r.unregister();
+        logs.push("SW 해제: " + ok);
+      }
+    } else {
+      logs.push("SW 미지원");
+    }
+  } catch (e) { logs.push("SW 오류: " + e.message); }
+  try {
+    if ("caches" in window) {
+      const ks = await caches.keys();
+      logs.push("캐시 수: " + ks.length + " (" + ks.join(", ") + ")");
+      for (const k of ks) await caches.delete(k);
+      logs.push("캐시 삭제 완료");
+    }
+  } catch (e) { logs.push("캐시 오류: " + e.message); }
+  return logs.join("\n");
+}
+
+(async () => {
+  const info = [];
+  info.push("시각: " + new Date().toLocaleTimeString("ko-KR"));
+  if ("serviceWorker" in navigator) {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    info.push("현재 SW: " + regs.length + "개");
+  }
+  if ("caches" in window) {
+    const ks = await caches.keys();
+    info.push("현재 캐시: " + (ks.join(", ") || "없음"));
+  }
+  statusEl.textContent = info.join("\n");
+  showStorage();
+})();
+
+document.getElementById("btn-clear-sw").onclick = async () => {
+  statusEl.textContent = "정리 중...";
+  statusEl.textContent = await clearSwAndCaches();
+};
+document.getElementById("btn-fix").onclick = async () => {
+  statusEl.textContent = "캐시 정리 중...";
+  await clearSwAndCaches();
+  location.replace("./scorebook.html?safelive=1&t=" + Date.now());
+};
+document.getElementById("btn-clear-live").onclick = () => {
+  const removed = [];
+  for (const k of ["golf-scorebook-live-v1", "sb-coop-room-v1", "golf-scorebook-pending-v1"]) {
+    try {
+      if (localStorage.getItem(k) !== null) {
+        localStorage.removeItem(k);
+        removed.push(k);
+      }
+    } catch (_) {}
+  }
+  statusEl.textContent = "임시 데이터 삭제: " + (removed.join(", ") || "해당 없음");
+  showStorage();
+};
+</script>
+</body>
+</html>
