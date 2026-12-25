@@ -1713,11 +1713,14 @@ function roundActionChips(r){
           <span>🎬 동영상</span>
         </label>
         <input id="qv-${id}" class="cam-input" type="file" accept="video/*" multiple data-quick-video="${id}">`;
-  const edit = `<button class="btn small${editingRoundId===id?" primary":""}" data-act="toggle-edit" data-id="${id}">${editingRoundId===id?"수정 닫기":"✏️ 수정"}</button>`;
+  const edit = editingRoundId===id
+    ? `<button class="btn small primary" data-act="save-when" data-id="${id}">💾 수정 저장</button>`
+    : `<button class="btn small" data-act="toggle-edit" data-id="${id}">✏️ 수정</button>`;
+  const liveEdit = `<button class="btn small" style="background:#fff1f2;border:1.5px solid #fb7185;color:#9f1239;font-weight:700;display:inline-flex;align-items:center;gap:3px;" data-act="score-edit" data-id="${id}">🔴 라이브 편집</button>`;
   const del = pendingDelete === id
     ? `<div class="confirm">이 라운드를 지울까요? <button class="btn small danger" data-act="del-yes" data-id="${id}">지우기</button> <button class="btn small" data-act="del-no">취소</button></div>`
     : `<button class="btn small" data-act="del" data-id="${id}">삭제</button>`;
-  return badge + star + photo + video + edit + share + del;
+  return badge + star + photo + video + edit + liveEdit + share + del;
 }
 function sorted(list){ return list.slice().sort((a,b)=> (b.date||"").localeCompare(a.date||"") || (b.createdAt||0)-(a.createdAt||0)); }
 function knownNames(){ const s=new Set(); rounds.forEach(r=>r.players.forEach(p=>s.add(p.name))); return [...s]; }
