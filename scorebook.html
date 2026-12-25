@@ -121,7 +121,7 @@ input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid
 .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--sand);font-size:14px}
 .chip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:0}
 .notice{font-size:13px;color:var(--muted);background:var(--sand);border-radius:8px;padding:8px 12px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:20}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:9999;max-width:calc(100vw - 24px);text-align:center;box-shadow:0 4px 16px rgba(0,0,0,0.3)}
 
 /* 스코어카드 표 */
 .sc-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px}
@@ -1903,6 +1903,8 @@ function renderPwaModal() {
 function renderAuthModal() {
   const isMaster = !!(currentUser && (currentUser.username === "jongbaejung" || currentUser.username === "jongbae" || currentUser.is_admin));
   const lastAcct = window.__lastCreatedAcct || null;
+  const createErr = window.__adminCreateErr || "";
+  const nd = window.__adminNewDraft || { username: "", name: "", password: "" };
   return `<div class="shr" style="background:rgba(0,0,0,0.6);display:flex;align-items:flex-start;justify-content:center;position:fixed;inset:0;z-index:100;padding:8px 10px 42vh;overflow-y:auto;-webkit-overflow-scrolling:touch;">
     <div class="card" style="width:min(100%,400px);position:relative;background:#fff;border-radius:12px;padding:14px 16px;margin:0;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
       <button class="btn small" data-act="close-auth" style="position:absolute;top:10px;right:10px;border:0;background:none;font-size:18px;cursor:pointer;line-height:1;padding:4px;">✕</button>
@@ -1922,15 +1924,20 @@ function renderAuthModal() {
             <div style="font-size:13.5px;font-weight:800;color:#14532d;margin-bottom:6px;">➕ 새 계정 발급 (공유 입력용)</div>
             <div style="font-size:11.5px;color:#166534;margin-bottom:8px;line-height:1.4;">아이디·암호를 직접 만들어 주시면 그분이 로그인해서 같이 입력·공유할 수 있어요.</div>
             <div class="field" style="margin-bottom:6px;">
-              <input id="admin-new-username" autocapitalize="off" placeholder="아이디 (영문/숫자, 예: friend1)" style="font-size:13px;padding:7px 10px;">
+              <input id="admin-new-username" autocapitalize="off" value="${esc(nd.username)}" placeholder="아이디 (영문/숫자, 예: friend1)" style="font-size:13px;padding:7px 10px;">
             </div>
             <div class="field" style="margin-bottom:6px;">
-              <input id="admin-new-name" placeholder="이름 또는 닉네임 (예: 김철수)" style="font-size:13px;padding:7px 10px;">
+              <input id="admin-new-name" value="${esc(nd.name)}" placeholder="이름 또는 닉네임 (예: 김철수)" style="font-size:13px;padding:7px 10px;">
             </div>
             <div class="field" style="margin-bottom:8px;">
-              <input id="admin-new-password" type="text" autocapitalize="off" placeholder="초기 암호 (전달할 비밀번호)" style="font-size:13px;padding:7px 10px;">
+              <input id="admin-new-password" type="text" autocapitalize="off" value="${esc(nd.password)}" placeholder="초기 암호 (전달할 비밀번호)" style="font-size:13px;padding:7px 10px;">
             </div>
             <button class="btn small primary" data-act="admin-create-user" style="width:100%;padding:9px;font-size:13px;font-weight:800;">계정 만들기</button>
+            ${createErr ? `
+              <div style="margin-top:8px;padding:8px 10px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;font-size:12px;color:#991b1b;font-weight:700;line-height:1.45;">
+                ⚠️ ${esc(createErr)}
+              </div>
+            ` : ''}
             ${lastAcct ? `
               <div style="margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #4ade80;border-radius:8px;font-size:12px;color:#14532d;line-height:1.5;">
                 <b>발급 완료!</b> ${esc(lastAcct.name)} (@${esc(lastAcct.username)})<br>
@@ -3349,7 +3356,7 @@ function setLivePar(holeIdx, newPar) {
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1225adminacct";
+const TRAVEL_PAGE_URL = "travel.html?v=1225adminfix";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -7603,12 +7610,20 @@ document.addEventListener("click", async e=>{
   }
   if(a==="admin-create-user"){
     const isMaster = !!(currentUser && (currentUser.username === "jongbaejung" || currentUser.username === "jongbae" || currentUser.is_admin));
-    if(!isMaster){ toast("관리자만 계정을 발급할 수 있습니다."); return; }
+    if(!isMaster){ window.__adminCreateErr = "관리자만 계정을 발급할 수 있습니다."; toast(window.__adminCreateErr); render(); return; }
     const un = ($("#admin-new-username")?.value || "").trim();
     const nm = ($("#admin-new-name")?.value || "").trim();
     const pw = ($("#admin-new-password")?.value || "").trim();
-    if(!un || !nm || !pw){ toast("아이디, 이름, 암호를 모두 입력해 주세요."); return; }
+    window.__adminNewDraft = { username: un, name: nm, password: pw };
+    if(!un || !nm || !pw){
+      window.__adminCreateErr = "아이디, 이름, 암호를 모두 입력해 주세요.";
+      toast(window.__adminCreateErr);
+      render();
+      return;
+    }
+    window.__adminCreateErr = "";
     t.disabled = true;
+    t.textContent = "발급 중...";
     try {
       const createRes = await suRpc("sb_signup", {
         p_username: un,
@@ -7617,21 +7632,31 @@ document.addEventListener("click", async e=>{
       });
       if(createRes.ok){
         window.__lastCreatedAcct = { username: un, name: nm, password: pw };
+        window.__adminCreateErr = "";
+        window.__adminNewDraft = { username: "", name: "", password: "" };
         toast(`✅ ${nm} (@${un}) 계정이 발급됐습니다!`);
         await loadAdminUsers(false);
         render();
         return;
       } else {
         const errTxt = await createRes.text();
-        if (errTxt.includes("username_exists")) toast("이미 사용 중인 아이디입니다.");
-        else toast("계정 발급에 실패했습니다.");
+        let detail = errTxt;
+        try { const j = JSON.parse(errTxt); if (j && j.message) detail = j.message; } catch(_) {}
+        if (detail.includes("username_exists")) window.__adminCreateErr = `이미 사용 중인 아이디입니다 (@${un}).`;
+        else window.__adminCreateErr = `계정 발급 실패 (${createRes.status}): ${detail}`;
+        toast(window.__adminCreateErr);
+        render();
+        return;
       }
     } catch(err){
-      toast("계정 발급 오류: " + err.message);
+      window.__adminCreateErr = "계정 발급 오류: " + err.message;
+      toast(window.__adminCreateErr);
+      render();
+      return;
     } finally {
       t.disabled = false;
+      t.textContent = "계정 만들기";
     }
-    return;
   }
   if(a==="copy-created-acct"){
     const info = window.__lastCreatedAcct;
