@@ -3959,7 +3959,7 @@ function viewLiveInput() {
     <div class="live-topbar">
       <div>
         <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
-        <div class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력${(() => { const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, tot=g+ca+cd+ot; return tot ? ` · 총 비용 ${won(tot)}` : ""; })()}</div>
+        <div id="lv-top-summary" class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력${(() => { const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, tot=g+ca+cd+ot; return tot ? ` · 총 비용 ${won(tot)}` : ""; })()}</div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn small${hc===18?" primary":""}" data-act="live-hole-count" data-hc="18" style="padding:5px 9px">18홀</button>
@@ -8689,14 +8689,24 @@ document.addEventListener("input", e=>{
     const raw = String(e.target.value || "").replace(/\D/g, "");
     liveDraft[lvFeeMap[e.target.id]] = raw;
     e.target.value = raw ? Number(raw).toLocaleString("ko-KR") : "";
+    const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, ext=ca+cd+ot, tot=g+ext;
     const bar = document.getElementById("lv-total-cost-bar");
     if(bar){
-      const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, ext=ca+cd+ot, tot=g+ext;
       bar.innerHTML = `<span>총 라운딩 비용</span><span>${won(tot)}${ext ? ` <small style="font-weight:700;color:#166534">(그린피 ${g.toLocaleString("ko-KR")} + 기타 ${ext.toLocaleString("ko-KR")})</small>` : ""}</span>`;
     }
-    saveLiveDraft();
+    const sumEl = document.getElementById("lv-top-summary");
+    if(sumEl){
+      const base = sumEl.textContent.replace(/\s*·\s*총 비용\s*[\d,]+원$/, "");
+      sumEl.textContent = tot ? `${base} · 총 비용 ${won(tot)}` : base;
+    }
+    clearTimeout(window.__lvDraftSaveT);
+    window.__lvDraftSaveT = setTimeout(() => { saveLiveDraft(); }, 250);
   }
-  if(e.target.id==="lv-fee-memo"){ liveDraft.feeMemo = String(e.target.value || ""); saveLiveDraft(); }
+  if(e.target.id==="lv-fee-memo"){
+    liveDraft.feeMemo = String(e.target.value || "");
+    clearTimeout(window.__lvDraftSaveT);
+    window.__lvDraftSaveT = setTimeout(() => { saveLiveDraft(); }, 250);
+  }
   if(e.target.id==="lv-live-pin"){ liveDraft.livePin = String(e.target.value || "").trim(); saveLiveDraft(); }
   if(e.target.id==="lv-share-wife"){ liveDraft.shareWife = !!e.target.checked; saveLiveDraft(); }
   if(e.target.id==="lv-white-m"){
@@ -8739,11 +8749,11 @@ document.addEventListener("change", async e=>{
     if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); render(); return; }
     if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); return; }
     if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); render(); return; }
-    if(e.target.id==="lv-fee"){ liveDraft.greenFee = String(e.target.value || "").replace(/\D/g, ""); saveLiveDraft(); render(); return; }
-    if(e.target.id==="lv-cart-fee"){ liveDraft.cartFee = String(e.target.value || "").replace(/\D/g, ""); saveLiveDraft(); render(); return; }
-    if(e.target.id==="lv-caddie-fee"){ liveDraft.caddieFee = String(e.target.value || "").replace(/\D/g, ""); saveLiveDraft(); render(); return; }
-    if(e.target.id==="lv-other-fee"){ liveDraft.otherFee = String(e.target.value || "").replace(/\D/g, ""); saveLiveDraft(); render(); return; }
-    if(e.target.id==="lv-fee-memo"){ liveDraft.feeMemo = String(e.target.value || "").trim(); saveLiveDraft(); return; }
+    if(e.target.id==="lv-fee"){ liveDraft.greenFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
+    if(e.target.id==="lv-cart-fee"){ liveDraft.cartFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
+    if(e.target.id==="lv-caddie-fee"){ liveDraft.caddieFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
+    if(e.target.id==="lv-other-fee"){ liveDraft.otherFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
+    if(e.target.id==="lv-fee-memo"){ liveDraft.feeMemo = String(e.target.value || "").trim(); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
   }
   if((e.target.id==="lv-setup-ocr-file" || e.target.id==="lv-setup-ocr-cam") && e.target.files?.length){
     const file = e.target.files[0];
