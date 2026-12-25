@@ -1932,8 +1932,8 @@ function renderAuthModal() {
     <div class="card" style="width:min(100%,400px);position:relative;background:#fff;border-radius:12px;padding:14px 16px;margin:0;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
       <button class="btn small" data-act="close-auth" style="position:absolute;top:10px;right:10px;border:0;background:none;font-size:18px;cursor:pointer;line-height:1;padding:4px;">✕</button>
       ${currentUser ? `
-        <h3 style="margin:0 0 6px 0;font-size:18px;">☁️ 내 계정</h3>
-        <p style="font-size:13px;color:#666;margin:0 0 14px 0;">현재 클라우드 동기화 모드로 안전하게 연결되어 있습니다.</p>
+        <h3 style="margin:0 0 6px 0;font-size:18px;color:#0f172a;">☁️ 내 계정</h3>
+        <p style="font-size:13px;color:#475569;margin:0 0 14px 0;">현재 클라우드 동기화 모드로 안전하게 연결되어 있습니다.</p>
         <div style="background:#f4f9f4;border:1.5px solid #a5d6a7;border-radius:12px;padding:18px 16px;margin-bottom:14px;text-align:center;">
           <div style="font-size:32px;margin-bottom:6px;">⛳</div>
           <div style="font-size:19px;font-weight:900;color:#1b5e20;margin-bottom:4px;">${esc(currentUser.name || currentUser.username)} 님 </div>
@@ -1947,13 +1947,13 @@ function renderAuthModal() {
             <div style="font-size:13.5px;font-weight:800;color:#14532d;margin-bottom:6px;">➕ 새 계정 발급 (공유 입력용)</div>
             <div style="font-size:11.5px;color:#166534;margin-bottom:8px;line-height:1.4;">아이디·암호를 직접 만들어 주시면 그분이 로그인해서 같이 입력·공유할 수 있어요.</div>
             <div class="field" style="margin-bottom:6px;">
-              <input id="admin-new-username" autocapitalize="off" value="${esc(nd.username)}" placeholder="아이디 (영문/숫자, 예: friend1)" style="font-size:13px;padding:7px 10px;">
+              <input id="admin-new-username" autocapitalize="off" value="${esc(nd.username)}" placeholder="아이디 (영문/숫자, 예: friend1)" style="font-size:13px;padding:7px 10px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;">
             </div>
             <div class="field" style="margin-bottom:6px;">
-              <input id="admin-new-name" value="${esc(nd.name)}" placeholder="이름 또는 닉네임 (예: 김철수)" style="font-size:13px;padding:7px 10px;">
+              <input id="admin-new-name" value="${esc(nd.name)}" placeholder="이름 또는 닉네임 (예: 김철수)" style="font-size:13px;padding:7px 10px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;">
             </div>
             <div class="field" style="margin-bottom:8px;">
-              <input id="admin-new-password" type="text" autocapitalize="off" value="${esc(nd.password)}" placeholder="초기 암호 (전달할 비밀번호)" style="font-size:13px;padding:7px 10px;">
+              <input id="admin-new-password" type="text" autocapitalize="off" value="${esc(nd.password)}" placeholder="초기 암호 (전달할 비밀번호)" style="font-size:13px;padding:7px 10px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;">
             </div>
             <button class="btn small primary" data-act="admin-create-user" style="width:100%;padding:9px;font-size:13px;font-weight:800;">계정 만들기</button>
             ${createErr ? `
@@ -1975,8 +1975,9 @@ function renderAuthModal() {
               <button class="btn small" data-act="refresh-admin-users" style="padding:3px 9px;font-size:11.5px;font-weight:700;">${adminUsers && adminUsers.length ? '새로고침' : '목록 불러오기'}</button>
             </div>
             ${!(adminUsers && adminUsers.length) ? `
-              <div style="display:flex;gap:6px;margin-bottom:6px;">
-                <input id="admin-auth-pw" type="password" placeholder="대표님(관리자) 비밀번호 입력" style="flex:1;font-size:12.5px;padding:7px 9px;border:1px solid #facc15;border-radius:7px;background:#fff;">
+              <div style="display:flex;gap:5px;margin-bottom:6px;align-items:center;">
+                <input id="admin-auth-pw" type="${window.__adminPwShow ? 'text' : 'password'}" autocapitalize="off" placeholder="대표님(관리자) 비밀번호 입력" style="flex:1;font-size:13px;padding:7px 9px;border:1.5px solid #eab308;border-radius:7px;background:#fff;color:#0f172a;">
+                <button type="button" class="btn small" data-act="toggle-admin-pw-show" style="padding:7px 8px;font-size:12px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;" title="비밀번호 보기">${window.__adminPwShow ? '🙈' : '👁️'}</button>
                 <button class="btn small primary" data-act="refresh-admin-users" style="padding:7px 10px;font-size:12px;font-weight:800;white-space:nowrap;">확인</button>
               </div>
             ` : ''}
@@ -3447,7 +3448,7 @@ function setLivePar(holeIdx, newPar) {
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1225adminall";
+const TRAVEL_PAGE_URL = "travel.html?v=1225admineye";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -7680,6 +7681,15 @@ document.addEventListener("click", async e=>{
     try { localStorage.setItem("golf-scorebook-admin-selusers", JSON.stringify(adminSelectedUsers)); } catch(_) {}
     applyAdminFilter();
     render();
+    return;
+  }
+  if(a==="toggle-admin-pw-show"){
+    const el = $("#admin-auth-pw");
+    const cur = el ? el.value : "";
+    window.__adminPwShow = !window.__adminPwShow;
+    render();
+    const el2 = $("#admin-auth-pw");
+    if (el2) { el2.value = cur; el2.focus(); }
     return;
   }
   if(a==="refresh-admin-users"){
