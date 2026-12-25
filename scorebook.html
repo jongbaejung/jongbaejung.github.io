@@ -1678,7 +1678,7 @@ function roundActionChips(r){
   const id = r.id;
   const badge = ro
     ? `<span class="chip" style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;font-weight:800">🤝 ${esc(wifeShareOwnerTag(r))} 님 공유 · 읽기 전용</span>`
-    : (r.shareWife ? `<span class="chip" style="background:#fce7f3;color:#9d174d;border:1px solid #f9a8d4;font-weight:800">👩‍❤️‍👨 공유중</span>` : "");
+    : "";
   const share = `<button class="btn small" style="background:#e8f5e9;border:1.5px solid #81c784;color:#1b5e20;font-weight:700;display:inline-flex;align-items:center;gap:3px;" data-act="share-card-img" data-id="${id}">📸 공유</button>`;
   if (ro) return badge + share;
   const star = r.demo ? "" : `<button class="btn small${r.star?" primary":""}" data-act="star" data-id="${id}" aria-pressed="${!!r.star}">${r.star?"★ 기억":"☆ 기억"}</button>`;
@@ -3324,7 +3324,44 @@ function viewLiveViewer() {
   </div>`;
 }
 
+function sbVideoKey(v) {
+  if (typeof v === "string") return "s:" + v;
+  if (v && typeof v === "object") return String(v.url || v.driveId || v.previewUrl || JSON.stringify(v));
+  return String(v);
+}
+function sbDedupeHoleMedia(obj) {
+  if (!obj || typeof obj !== "object") return false;
+  let changed = false;
+  if (obj.holePhotos && typeof obj.holePhotos === "object") {
+    for (const k of Object.keys(obj.holePhotos)) {
+      const arr = obj.holePhotos[k];
+      if (!Array.isArray(arr)) continue;
+      const seen = new Set(); const out = [];
+      for (const x of arr) {
+        const key = typeof x === "string" ? x : JSON.stringify(x);
+        if (seen.has(key)) { changed = true; continue; }
+        seen.add(key); out.push(x);
+      }
+      if (out.length !== arr.length) obj.holePhotos[k] = out;
+    }
+  }
+  if (obj.holeVideos && typeof obj.holeVideos === "object") {
+    for (const k of Object.keys(obj.holeVideos)) {
+      const arr = obj.holeVideos[k];
+      if (!Array.isArray(arr)) continue;
+      const seen = new Set(); const out = [];
+      for (const v of arr) {
+        const key = sbVideoKey(v);
+        if (seen.has(key)) { changed = true; continue; }
+        seen.add(key); out.push(v);
+      }
+      if (out.length !== arr.length) obj.holeVideos[k] = out;
+    }
+  }
+  return changed;
+}
 function saveLiveDraft() {
+  sbDedupeHoleMedia(liveDraft);
   try { localStorage.setItem(LIVE_KEY, JSON.stringify(liveDraft)); } catch(_) {}
   scheduleLiveShareSync();
   if (window.__sbCoop && window.__sbCoop.schedulePush && !window.__sbCoopPulling) {
@@ -3356,7 +3393,7 @@ function setLivePar(holeIdx, newPar) {
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1225adminfix";
+const TRAVEL_PAGE_URL = "travel.html?v=1225dedup";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -4011,6 +4048,7 @@ function viewLiveInput() {
     </table></div>`;
   }
 
+  sbDedupeHoleMedia(liveDraft);
   const curHolePhotos = (liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : []; const curHoleVideos = (liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
   const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
 
@@ -4021,10 +4059,6 @@ function viewLiveInput() {
       <button type="button" class="btn small" data-act="live-to-travel-note" style="min-height:34px;font-weight:800;background:#fefce8;border-color:#fde047;color:#854d0e">📝 스코어 요약 남기기</button>
       <span style="font-size:11px;color:${travelOn ? "#166534" : "var(--muted)"};font-weight:700;width:100%">${esc(travelSpotTitle(tDraft))}${travelOn && travelLastSync ? ` · 마지막 동시 저장 ${travelLastSync.hole + 1}번 홀 ${new Date(travelLastSync.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} (사진 ${travelLastSync.photos} · 영상 ${travelLastSync.videos})` : ""}</span>` : `<span style="font-size:11.5px;color:var(--muted)">여행 기록을 시작하면 올린 사진이 그 기록에도 함께 쌓여요</span>`}
     </div>
-    ${isHubOwner()?`<label for="lv-share-wife" style="display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:10px 12px;border-radius:10px;background:#fdf2f8;border:1.5px solid #f9a8d4;font-size:13.5px;font-weight:800;color:#9d174d;cursor:pointer;">
-      <input type="checkbox" id="lv-share-wife" ${liveDraft.shareWife?"checked":""} style="width:20px;height:20px;accent-color:#db2777;margin:0;">
-      <span>👨‍👩‍👧‍👦 아내(조선희)에게 공유</span>
-    </label>`:""}
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px">
       <button type="button" data-act="sb-coop-open" style="min-height:58px;border-radius:12px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🔗</span><span>방 만들기<br>·입장</span></button>
       <button type="button" data-act="live-share-card-img" style="min-height:58px;border-radius:12px;border:1.5px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">📸</span><span>스코어카드<br>저장</span></button>
@@ -5335,14 +5369,6 @@ function roundDetail(r,hasHoles){
             <input id="ed-add-video-${r.id}" class="cam-input" type="file" accept="video/*" multiple data-act-video-input="${r.id}">
             <span style="font-size:12px;color:#64748b;">동영상 편당 500MB까지 · 여러 편 선택 가능</span>
           </div>
-        </div>
-
-        <div class="field" style="flex-basis:100%;margin-top:6px;padding:10px 12px;border-radius:10px;background:#fdf2f8;border:1.5px solid #f9a8d4;">
-          <label for="ed-share-${r.id}" style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;color:#9d174d;cursor:pointer;margin:0;">
-            <input type="checkbox" id="ed-share-${r.id}" ${r.shareWife?"checked":""} style="width:20px;height:20px;accent-color:#db2777;margin:0;">
-            <span>👨‍👩‍👧‍👦 아내(조선희)에게 공유</span>
-          </label>
-          <div style="font-size:11.5px;color:#9d174d;opacity:0.85;margin-top:4px;">체크한 라운드만 조선희 님 계정에서 볼 수 있어요. (보기 전용 · 수정·삭제 불가)</div>
         </div>
 
         <div class="chips" style="margin-top:12px;flex-basis:100%">
@@ -10514,15 +10540,25 @@ window.__sbBridge = {
     if (room.draft.holePhotos && typeof room.draft.holePhotos === "object"){
       d.holePhotos = d.holePhotos || {};
       Object.keys(room.draft.holePhotos).forEach(k => {
-        const merged = new Set([...(Array.isArray(d.holePhotos[k]) ? d.holePhotos[k] : []), ...(Array.isArray(room.draft.holePhotos[k]) ? room.draft.holePhotos[k] : [])]);
-        d.holePhotos[k] = Array.from(merged);
+        const seen = new Set(); const out = [];
+        for (const x of [...(Array.isArray(d.holePhotos[k]) ? d.holePhotos[k] : []), ...(Array.isArray(room.draft.holePhotos[k]) ? room.draft.holePhotos[k] : [])]) {
+          const key = typeof x === "string" ? x : JSON.stringify(x);
+          if (seen.has(key)) continue;
+          seen.add(key); out.push(x);
+        }
+        d.holePhotos[k] = out;
       });
     }
     if (room.draft.holeVideos && typeof room.draft.holeVideos === "object"){
       d.holeVideos = d.holeVideos || {};
       Object.keys(room.draft.holeVideos).forEach(k => {
-        const merged = new Set([...(Array.isArray(d.holeVideos[k]) ? d.holeVideos[k] : []), ...(Array.isArray(room.draft.holeVideos[k]) ? room.draft.holeVideos[k] : [])]);
-        d.holeVideos[k] = Array.from(merged);
+        const seen = new Set(); const out = [];
+        for (const v of [...(Array.isArray(d.holeVideos[k]) ? d.holeVideos[k] : []), ...(Array.isArray(room.draft.holeVideos[k]) ? room.draft.holeVideos[k] : [])]) {
+          const key = (typeof v === "string") ? ("s:" + v) : ((v && typeof v === "object") ? String(v.url || v.driveId || v.previewUrl || JSON.stringify(v)) : String(v));
+          if (seen.has(key)) continue;
+          seen.add(key); out.push(v);
+        }
+        d.holeVideos[k] = out;
       });
     }
     if (room.draft.holeMemos && typeof room.draft.holeMemos === "object"){
