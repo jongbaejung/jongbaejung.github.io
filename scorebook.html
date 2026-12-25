@@ -1707,17 +1707,32 @@ function render(){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===tab));
   const tbEl = document.querySelector(".tabbar"); if (tbEl) tbEl.hidden = isGroupViewer || isLiveViewer;
   const v = $("#view");
-  if (isLiveViewer) {
-    v.innerHTML = viewLiveViewer();
-  } else {
-    if(tab==="input") v.innerHTML = viewInput();
-    if(tab==="live") v.innerHTML = viewLiveInputTab();
-    if(tab==="rounds") v.innerHTML = viewToggle() + viewRounds();
-    if(tab==="fee") v.innerHTML = viewToggle() + viewFee();
-    if(tab==="players") v.innerHTML = viewToggle() + viewPlayers();
-    if(tab==="vs") v.innerHTML = viewToggle() + viewVs();
-    if(tab==="rank") v.innerHTML = viewToggle() + viewRank();
-    if(tab==="group") v.innerHTML = viewToggle() + viewGroup();
+  try {
+    if (isLiveViewer) {
+      v.innerHTML = viewLiveViewer();
+    } else {
+      if(tab==="input") v.innerHTML = viewInput();
+      if(tab==="live") v.innerHTML = viewLiveInputTab();
+      if(tab==="rounds") v.innerHTML = viewToggle() + viewRounds();
+      if(tab==="fee") v.innerHTML = viewToggle() + viewFee();
+      if(tab==="players") v.innerHTML = viewToggle() + viewPlayers();
+      if(tab==="vs") v.innerHTML = viewToggle() + viewVs();
+      if(tab==="rank") v.innerHTML = viewToggle() + viewRank();
+      if(tab==="group") v.innerHTML = viewToggle() + viewGroup();
+    }
+  } catch (renderErr) {
+    console.error("render error:", renderErr);
+    const errMsg = `${renderErr && renderErr.name ? renderErr.name + ": " : ""}${renderErr && renderErr.message ? renderErr.message : String(renderErr)}`;
+    const errStack = renderErr && renderErr.stack ? String(renderErr.stack).split("\n").slice(0, 3).join("\n") : "";
+    v.innerHTML = `<div class="card" style="border:2px solid #ef4444;background:#fef2f2;color:#7f1d1d;padding:16px;border-radius:12px">
+      <h2 style="margin:0 0 8px;font-size:17px;color:#b91c1c">⚠️ 화면 표시 중 오류가 발생했어요</h2>
+      <div style="font-size:13px;font-weight:700;word-break:break-all;margin-bottom:6px">${esc(errMsg)}</div>
+      ${errStack ? `<pre style="font-size:11px;background:#fff;border:1px solid #fecaca;border-radius:8px;padding:8px;overflow-x:auto;white-space:pre-wrap;margin:0 0 12px">${esc(errStack)}</pre>` : ""}
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button type="button" class="btn small primary" onclick="try{localStorage.removeItem('golf-scorebook-live-v1');}catch(_){}location.reload();">🧹 라이브 임시 데이터 초기화 후 새로고침</button>
+        <button type="button" class="btn small" onclick="try{tab='input';render();}catch(_){}">✏️ 입력 탭으로 이동</button>
+      </div>
+    </div>`;
   }
   
   const st = $("#syncState");
@@ -3774,8 +3789,8 @@ function livePlayerSummary(name) {
 
 function recentCourseChips() {
   const cnt = {};
-  sorted(rounds).slice(0, 25).forEach(r => {
-    const c = normCourse(r.course);
+  sorted(Array.isArray(rounds) ? rounds.filter(Boolean) : []).slice(0, 25).forEach(r => {
+    const c = normCourse(r && r.course);
     if (c) cnt[c] = (cnt[c] || 0) + 1;
   });
   return Object.entries(cnt).sort((a,b) => b[1]-a[1]).slice(0, 5).map(x => x[0]);
@@ -3783,10 +3798,10 @@ function recentCourseChips() {
 
 function recentPlayerChips() {
   const cnt = {};
-  const cur = new Set(liveDraft.players || []);
-  sorted(rounds).slice(0, 20).forEach(r => {
-    (r.players || []).forEach(p => {
-      if (p.name && !cur.has(p.name)) cnt[p.name] = (cnt[p.name] || 0) + 1;
+  const cur = new Set(Array.isArray(liveDraft && liveDraft.players) ? liveDraft.players : []);
+  sorted(Array.isArray(rounds) ? rounds.filter(Boolean) : []).slice(0, 20).forEach(r => {
+    (Array.isArray(r && r.players) ? r.players : []).forEach(p => {
+      if (p && p.name && !cur.has(p.name)) cnt[p.name] = (cnt[p.name] || 0) + 1;
     });
   });
   return Object.entries(cnt).sort((a,b) => b[1]-a[1]).slice(0, 8).map(x => x[0]);
@@ -3845,7 +3860,7 @@ function viewLiveInput() {
   const ladyMeters = Array.isArray(liveDraft.ladyMeters) && liveDraft.ladyMeters.length === 18 ? liveDraft.ladyMeters : Array(18).fill("");
   const curWhiteM = whiteMeters[h] || "";
   const curLadyM = ladyMeters[h] || "";
-  const players = liveDraft.players || [];
+  const players = Array.isArray(liveDraft.players) ? liveDraft.players : [];
   const meName = players[0] || "";
   const isOff = !navigator.onLine;
   const rcCourses = recentCourseChips();
@@ -4241,7 +4256,7 @@ function viewLiveInput() {
         <span style="font-size:12px;font-weight:700;color:#475569;white-space:nowrap">🔐 동반자 업로드 비번</span>
         <input id="lv-live-pin" type="text" placeholder="비밀번호 설정 (예: 1234)" value="${esc(liveDraft.livePin || "")}" style="flex:1;min-height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
       </div>
-      ${liveScoreRequests.length ? `
+      ${Array.isArray(liveScoreRequests) && liveScoreRequests.length ? `
         <div style="margin-bottom:10px;padding:10px 12px;border-radius:10px;background:#fff7ed;border:1.5px solid #fdba74">
           <div style="font-size:13px;font-weight:800;color:#c2410c;margin-bottom:6px">🔔 동반자 타수 수정 요청 (${liveScoreRequests.length}건)</div>
           ${liveScoreRequests.map(rq => `
