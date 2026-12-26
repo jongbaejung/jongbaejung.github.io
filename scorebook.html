@@ -6149,16 +6149,26 @@ function renderScorecardToCanvas(r){
 
 /* ── 📸 공유 카드 좌우 분할(사진·AI) 도우미 ──
    기존 renderScorecardToCanvas 결과(캔버스)는 변형하지 않고 그대로 contain 배치만 한다. */
-function scShareLoadImage(src, useCors){
+function scShareLoadImage(src, useCors, timeoutMs){
   return new Promise(resolve => {
     if(!src) return resolve(null);
     const img = new Image();
+    let settled = false;
+    let timer = null;
+    const finish = (v) => { if(settled) return; settled = true; if(timer) clearTimeout(timer); resolve(v); };
+    timer = setTimeout(() => { try { img.src = ""; } catch(_) {} finish(null); }, timeoutMs || 8000);
     if(useCors) img.crossOrigin = "anonymous";
     img.decoding = "async";
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onload = () => finish(img);
+    img.onerror = () => finish(null);
     img.src = src;
   });
+}
+/* 구글 드라이브(lh3) 사진은 공유 카드용 크기로 요청 — 원본 w2000은 무거워서 잘 안 열릴 때가 있다 */
+function scShareVariant(src, width){
+  const s = String(src || "");
+  const m = /^(https:\/\/lh3\.googleusercontent\.com\/.+)=w\d+([-a-z0-9]*)$/i.exec(s);
+  return m ? (m[1] + "=w" + width + m[2]) : s;
 }
 function scShareBlobToDataUrl(blob){
   return new Promise((resolve, reject) => {
@@ -6180,22 +6190,29 @@ async function scShareResolvePhoto(src){
       return true;
     } catch(e) { return false; }
   };
-  let img = await scShareLoadImage(src, true);
-  if(img && embeddable(img)) return { img, blocked: false, failed: false };
-  if(!String(src).startsWith("data:")){
+  const isData = String(src).startsWith("data:");
+  if(!isData){
+    let img = await scShareLoadImage(src, true, 7000);
+    if(img && embeddable(img)) return { img, blocked: false, failed: false };
     try {
-      const res = await fetch(src, { mode: "cors", credentials: "omit" });
+      const ctl = (typeof AbortController === "function") ? new AbortController() : null;
+      const t = setTimeout(() => { try { ctl && ctl.abort(); } catch(_) {} }, 7000);
+      const res = await fetch(src, { mode: "cors", credentials: "omit", signal: ctl ? ctl.signal : undefined });
+      clearTimeout(t);
       if(res && res.ok){
         const blob = await res.blob();
         if(blob && /^image\//.test(blob.type || "")){
           const d = await scShareBlobToDataUrl(blob);
-          const img2 = await scShareLoadImage(d, false);
+          const img2 = await scShareLoadImage(d, false, 4000);
           if(img2) return { img: img2, blocked: false, failed: false };
         }
       }
     } catch(_) {}
+    const plain = await scShareLoadImage(src, false, 5000);
+    if(plain && embeddable(plain)) return { img: plain, blocked: false, failed: false };
+    return { img: null, blocked: !!plain, failed: !plain };
   }
-  img = await scShareLoadImage(src, false);
+  const img = await scShareLoadImage(src, false, 6000);
   if(img && embeddable(img)) return { img, blocked: false, failed: false };
   return { img: null, blocked: !!img, failed: !img };
 }
@@ -6414,7 +6431,7 @@ async function openShareCardModal(r){
       const u = photoUrl(id);
       if(!u || seenSrc.has(u)) return;
       seenSrc.add(u);
-      photoList.push({ src: u, tag: tag || "" });
+      photoList.push({ src: scShareVariant(u, 800), thumb: scShareVariant(u, 200), tag: tag || "" });
     };
     (Array.isArray(r.photos) ? r.photos : []).forEach(id => addPhoto(id, ""));
     if(r.holePhotos && typeof r.holePhotos === "object"){
@@ -6425,7 +6442,7 @@ async function openShareCardModal(r){
 
     let mode = "split"; // 기본 선택: 좌우 분할(사진·AI)
     let sel = photoList.length
-      ? { kind: "round", src: photoList[0].src, tag: photoList[0].tag || "", thumb: photoList[0].src }
+      ? { kind: "round", src: photoList[0].src, tag: photoList[0].tag || "", thumb: photoList[0].thumb || photoList[0].src }
       : { kind: "none", src: null, tag: "", thumb: "" };
     let current = { dataUrl: baseDataUrl, blob: baseBlob, name: baseName };
     let renderSeq = 0;
@@ -6521,19 +6538,19 @@ async function openShareCardModal(r){
 
     const renderPhotoList = () => {
       const items = photoList.slice();
-      if(sel.kind === "file" && sel.src) items.unshift({ src: sel.src, tag: "내 사진", custom: true });
+      if(sel.kind === "file" && sel.src) items.unshift({ src: sel.src, thumb: sel.src, tag: "내 사진", custom: true });
       if(!items.length){
         elList.innerHTML = `<span style="font-size:12px;color:#475569;line-height:1.4;">이 라운드에 저장된 사진이 없어요. <b>📷 내 사진 선택</b>으로 기기 사진을 넣어 보세요.</span>`;
         return;
       }
       elList.innerHTML = items.map((it, i) => {
         const on = !!(sel.src && sel.src === it.src);
-        return `<button type="button" data-sc-photo="${i}" title="${esc(it.tag || "라운드 사진")}" style="flex:0 0 auto;position:relative;width:58px;height:58px;border-radius:9px;overflow:hidden;border:2.5px solid ${on ? "#2e7d32" : "#d7e3d8"};padding:0;background:#e8f5e9;cursor:pointer;box-shadow:${on ? "0 0 0 2px rgba(46,125,50,0.25)" : "none"};"><img src="${esc(it.src)}" alt="${esc(it.tag || "라운드 사진")}" style="width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;">${it.tag ? `<span style="position:absolute;left:2px;bottom:2px;background:rgba(0,0,0,0.62);color:#fff;font-size:9.5px;font-weight:800;padding:0 4px;border-radius:4px;pointer-events:none;">${esc(it.tag)}</span>` : ""}</button>`;
+        return `<button type="button" data-sc-photo="${i}" title="${esc(it.tag || "라운드 사진")}" style="flex:0 0 auto;position:relative;width:58px;height:58px;border-radius:9px;overflow:hidden;border:2.5px solid ${on ? "#2e7d32" : "#d7e3d8"};padding:0;background:#e8f5e9;cursor:pointer;box-shadow:${on ? "0 0 0 2px rgba(46,125,50,0.25)" : "none"};"><img src="${esc(it.thumb || it.src)}" alt="${esc(it.tag || "라운드 사진")}" style="width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;">${it.tag ? `<span style="position:absolute;left:2px;bottom:2px;background:rgba(0,0,0,0.62);color:#fff;font-size:9.5px;font-weight:800;padding:0 4px;border-radius:4px;pointer-events:none;">${esc(it.tag)}</span>` : ""}</button>`;
       }).join("");
       elList.querySelectorAll("[data-sc-photo]").forEach(btn => btn.addEventListener("click", () => {
         const it = items[Number(btn.dataset.scPhoto)];
         if(!it) return;
-        sel = { kind: it.custom ? "file" : "round", src: it.src, tag: it.tag || "", thumb: it.src };
+        sel = { kind: it.custom ? "file" : "round", src: it.src, tag: it.tag || "", thumb: it.thumb || it.src };
         renderPhotoList();
         refresh();
       }));
@@ -6548,12 +6565,13 @@ async function openShareCardModal(r){
         return;
       }
       elNote.textContent = "좌우 분할 카드를 만드는 중…";
-      let photoImg = null, blocked = false;
+      let photoImg = null, blocked = false, failed = false;
       if(sel.src){
-        try { const res = await scShareResolvePhoto(sel.src); photoImg = res.img; blocked = res.blocked; } catch(_) { photoImg = null; }
+        try { const res = await scShareResolvePhoto(sel.src); photoImg = res.img; blocked = res.blocked; failed = res.failed; } catch(_) { photoImg = null; failed = true; }
       }
       if(my !== renderSeq || !modal.isConnected) return;
       if(blocked) toast("이 사진은 다른 사이트에서 보호되어 카드에 넣을 수 없어요. 다른 사진이나 기기 사진을 골라 주세요.");
+      else if(failed) toast("사진을 불러오지 못해 기본 배경으로 만들었어요. 다른 사진을 골라 보세요.");
       const c = renderShareComposite(baseCanvas, r, { photoImg, story: storyText });
       const blob = await new Promise(res => c.toBlob(res, "image/png"));
       if(my !== renderSeq || !modal.isConnected) return;
