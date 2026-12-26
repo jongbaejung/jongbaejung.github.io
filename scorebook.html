@@ -6159,6 +6159,7 @@ function scShareLoadImage(src, useCors, timeoutMs){
     timer = setTimeout(() => { try { img.src = ""; } catch(_) {} finish(null); }, timeoutMs || 8000);
     if(useCors) img.crossOrigin = "anonymous";
     img.decoding = "async";
+    try { img.fetchPriority = "high"; } catch(_) {}
     img.onload = () => finish(img);
     img.onerror = () => finish(null);
     img.src = src;
@@ -6192,7 +6193,7 @@ async function scShareResolvePhoto(src){
   };
   const isData = String(src).startsWith("data:");
   if(!isData){
-    let img = await scShareLoadImage(src, true, 7000);
+    let img = await scShareLoadImage(src, true, 10000);
     if(img && embeddable(img)) return { img, blocked: false, failed: false };
     try {
       const ctl = (typeof AbortController === "function") ? new AbortController() : null;
@@ -6545,7 +6546,7 @@ async function openShareCardModal(r){
       }
       elList.innerHTML = items.map((it, i) => {
         const on = !!(sel.src && sel.src === it.src);
-        return `<button type="button" data-sc-photo="${i}" title="${esc(it.tag || "라운드 사진")}" style="flex:0 0 auto;position:relative;width:58px;height:58px;border-radius:9px;overflow:hidden;border:2.5px solid ${on ? "#2e7d32" : "#d7e3d8"};padding:0;background:#e8f5e9;cursor:pointer;box-shadow:${on ? "0 0 0 2px rgba(46,125,50,0.25)" : "none"};"><img src="${esc(it.thumb || it.src)}" alt="${esc(it.tag || "라운드 사진")}" style="width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;">${it.tag ? `<span style="position:absolute;left:2px;bottom:2px;background:rgba(0,0,0,0.62);color:#fff;font-size:9.5px;font-weight:800;padding:0 4px;border-radius:4px;pointer-events:none;">${esc(it.tag)}</span>` : ""}</button>`;
+        return `<button type="button" data-sc-photo="${i}" title="${esc(it.tag || "라운드 사진")}" style="flex:0 0 auto;position:relative;width:58px;height:58px;border-radius:9px;overflow:hidden;border:2.5px solid ${on ? "#2e7d32" : "#d7e3d8"};padding:0;background:#e8f5e9;cursor:pointer;box-shadow:${on ? "0 0 0 2px rgba(46,125,50,0.25)" : "none"};"><img src="${esc(it.thumb || it.src)}" loading="lazy" decoding="async" alt="${esc(it.tag || "라운드 사진")}" style="width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;">${it.tag ? `<span style="position:absolute;left:2px;bottom:2px;background:rgba(0,0,0,0.62);color:#fff;font-size:9.5px;font-weight:800;padding:0 4px;border-radius:4px;pointer-events:none;">${esc(it.tag)}</span>` : ""}</button>`;
       }).join("");
       elList.querySelectorAll("[data-sc-photo]").forEach(btn => btn.addEventListener("click", () => {
         const it = items[Number(btn.dataset.scPhoto)];
@@ -6655,8 +6656,8 @@ async function openShareCardModal(r){
     });
 
     setModeUI();
-    renderPhotoList();
     refresh();
+    renderPhotoList();
   } catch(err) {
     toast("이미지 생성 오류: " + err.message);
   }
