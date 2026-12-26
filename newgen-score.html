@@ -188,8 +188,8 @@ table.sc td.par-cell{cursor:pointer}
   <div class="top-act-row">
     <button type="button" class="pastel-btn p-peach" id="btn-new-round"><span class="p-ic">➕</span><span>새 라운드</span></button>
     <button type="button" class="pastel-btn p-blue" id="btn-coop-open"><span class="p-ic" id="coop-btn-ic">🔗</span><span id="coop-btn-lbl">방 관리</span><span class="p-sub" id="coop-btn-sub" style="display:none"></span></button>
-    <button type="button" class="pastel-btn p-mint" id="btn-save-round"><span class="p-ic">💾</span><span>폰에 저장</span></button>
-    <button type="button" class="pastel-btn p-sky" id="btn-copy-promo"><span class="p-ic">📋</span><span>카톡 문구</span></button>
+    <button type="button" class="pastel-btn p-sky" id="btn-share-img"><span class="p-ic">📤</span><span>이미지<br>공유·저장</span></button>
+    <button type="button" class="pastel-btn p-mint" id="btn-save-round"><span class="p-ic">💾</span><span>라운드 저장</span></button>
     <button type="button" class="pastel-btn p-lav" id="setup-toggle"><span class="p-ic">⚙️</span><span>설정</span></button>
   </div>
 
@@ -254,7 +254,6 @@ table.sc td.par-cell{cursor:pointer}
 
     <!-- Bottom Utility Buttons -->
     <div class="btn-row" style="margin-top:8px">
-      <button type="button" class="btn primary" style="flex:1.2" id="btn-share-img">📤 이미지 공유 / 저장</button>
       <button type="button" class="btn" id="btn-undo">↩️ 되돌리기</button>
       <button type="button" class="btn danger" id="btn-reset">🧹 비우기</button>
     </div>
@@ -733,7 +732,7 @@ table.sc td.par-cell{cursor:pointer}
     if (!historyOpen){ box.style.display = "none"; return; }
     box.style.display = "block";
     if (!archive.length){
-      box.innerHTML = `<div style="font-size:12.5px;color:#64748b;padding:8px 4px">아직 저장된 라운드가 없어요. <b>💾 폰에 저장</b>을 누르면 이 폰에 영구 보관됩니다.</div>`;
+      box.innerHTML = `<div style="font-size:12.5px;color:#64748b;padding:8px 4px">아직 저장된 라운드가 없어요. <b>💾 라운드 저장</b>을 누르면 이 폰에 영구 보관됩니다.</div>`;
       return;
     }
     box.innerHTML = archive.map((item, idx) => {
@@ -1130,12 +1129,6 @@ table.sc td.par-cell{cursor:pointer}
     pushUndo();
     state.players.forEach(p => p.scores = Array(18).fill(null));
     save(); render(); toast("점수를 모두 비웠어요");
-  };
-  $("btn-copy-promo").onclick = async () => {
-    const url = location.href.split("?")[0];
-    const txt = `⛳ ${state.club || "오늘 라운딩"} 스코어 입력 링크\n설치·로그인 없이 바로 쓰는 라이브 스코어카드!\n${url}\n\n회계프로그램 · ERP · 그룹웨어 · 인사관리 구매문의\n1661-4632 / 010-8637-8684\n뉴젠365 (세무사랑) · https://newgen365.co.kr`;
-    try { await navigator.clipboard.writeText(txt); toast("단톡방 공유 문구를 복사했어요!"); }
-    catch(_) { prompt("복사해서 단톡방에 붙여 넣어 주세요:", txt); }
   };
 
   function renderScorecardPNG(){
