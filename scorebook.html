@@ -1045,6 +1045,47 @@ async function deleteCloudRound(id) {
 const nowKst = () => new Date(Date.now()+9*3600e3).toISOString();
 const nowTee = () => { const t=nowKst(); let h=+t.slice(11,13), m=Math.round(+t.slice(14,16)/5)*5; if(m===60){m=0;h=(h+1)%24;} return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0"); };
 let openRound = null;
+let __detailHistClosing = false;
+function pushRoundDetailGuard() {
+  try {
+    if (!history.state || !history.state.__jjbGuard) history.pushState({ __jjbGuard: true }, "");
+    history.pushState({ __jjbGuard: true, __jjbDetail: true }, "");
+    __detailHistClosing = false;
+  } catch (_) {}
+}
+function popRoundDetailGuard() {
+  if (__detailHistClosing) return;
+  try {
+    if (history.state && history.state.__jjbDetail) {
+      __detailHistClosing = true;
+      history.back();
+      setTimeout(() => { __detailHistClosing = false; }, 900);
+    }
+  } catch (_) {}
+}
+function __roundDetailPopupOpen() {
+  if (window.__livePopOpen) return true;
+  if (window.__liveOcrMerge) return true;
+  if (document.getElementById("sb-lightbox")) return true;
+  const sbc = document.getElementById("sb-coop-ov");
+  if (sbc && sbc.style.display !== "none" && getComputedStyle(sbc).display !== "none") return true;
+  if (document.querySelector(".ov.open")) return true;
+  if (document.getElementById("sc-share-modal")) return true;
+  if (document.getElementById("jjb-exit-guard-ov")) return true;
+  const fixedClose = document.querySelector("[data-act='live-hole-pop-close'],[data-act='live-ocr-cancel'],[data-act='close-auth'],[data-act='close-modal']");
+  if (fixedClose && fixedClose.offsetParent !== null) return true;
+  return false;
+}
+window.addEventListener("popstate", (ev) => {
+  if (__detailHistClosing) { __detailHistClosing = false; return; }
+  if (!openRound) return;
+  if (__roundDetailPopupOpen()) return;
+  openRound = null;
+  pendingDelete = null;
+  editingRoundId = null;
+  render();
+  try { window.scrollTo(0, 0); } catch (_) {}
+});
 const draft = {
   date: nowKst().slice(0,10), teeTime: nowTee(), greenFee: "",
   course: "", courseNames: "", mode: "holes", holeCount: 18, par: DEFAULT_PAR.slice(), players: [], scores: {}, totals: {}
@@ -1702,8 +1743,9 @@ function roundActionChips(r){
   const badge = ro
     ? `<span class="chip" style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;font-weight:800">🤝 ${esc(wifeShareOwnerTag(r))} 님 공유 · 읽기 전용</span>`
     : "";
-  const share = `<button class="btn small" style="background:#e8f5e9;border:1.5px solid #81c784;color:#1b5e20;font-weight:700;display:inline-flex;align-items:center;gap:3px;" data-act="share-card-img" data-id="${id}">📸 공유</button>`;
+  const share = `<button class="btn small" style="background:#e8f5e9;border:1.5px solid #81c784;color:#1b5e20;font-weight:700;display:inline-flex;align-items:center;gap:3px;" data-act="share-card-img" data-id="${id}">📸 공유하기</button>`;
   if (ro) return badge + share;
+  const shareLink = r.demo ? "" : `<button class="btn small" style="background:#fff5f5;border:1px solid #fca5a5;color:#b91c1c;font-weight:700;display:inline-flex;align-items:center;gap:3px;" data-act="share-saved-round" data-id="${id}">🔗 동반자 보기 링크 공유</button>`;
   const star = r.demo ? "" : `<button class="btn small${r.star?" primary":""}" data-act="star" data-id="${id}" aria-pressed="${!!r.star}">${r.star?"★ 기억":"☆ 기억"}</button>`;
   const photo = `<label class="btn small" for="qp-${id}" style="background:#e3f2fd;border:1.5px solid #64b5f6;color:#0d47a1;font-weight:700;display:inline-flex;align-items:center;gap:3px;cursor:pointer;" title="수정 안 눌러도 바로 사진 추가">
           <span>➕ 사진</span>
@@ -1720,7 +1762,7 @@ function roundActionChips(r){
   const del = pendingDelete === id
     ? `<div class="confirm">이 라운드를 지울까요? <button class="btn small danger" data-act="del-yes" data-id="${id}">지우기</button> <button class="btn small" data-act="del-no">취소</button></div>`
     : `<button class="btn small" data-act="del" data-id="${id}">삭제</button>`;
-  return badge + star + photo + video + edit + liveEdit + share + del;
+  return badge + shareLink + star + photo + video + edit + liveEdit + share + del;
 }
 function sorted(list){ return list.slice().sort((a,b)=> (b.date||"").localeCompare(a.date||"") || (b.createdAt||0)-(a.createdAt||0)); }
 function knownNames(){ const s=new Set(); rounds.forEach(r=>r.players.forEach(p=>s.add(p.name))); return [...s]; }
@@ -3451,7 +3493,7 @@ function setLivePar(holeIdx, newPar) {
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1226sitesfix";
+const TRAVEL_PAGE_URL = "travel.html?v=1227detail";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -4703,6 +4745,8 @@ async function bulkRegister(files){
     if(bulkAsGroup){
       round.groupNo = k + 1;
       if(gNm) round.groupName = gNm;
+      delete round._ungrouped;
+      delete round.noGroup;
     }
     if(isDup(round)){ bulk.log.push({ok:false,text:`${round.date} ${round.course} — 이미 있는 기록이라 건너뛰었어요`}); continue; }
     const cardData = await fileToDataUrl(f).catch(()=>null);
@@ -5264,9 +5308,64 @@ function getRoundPeriod(R = rdRange){
   return { from: "0000-01-01", to: "9999-12-31", label: "전체 기간" };
 }
 
+function roundCardHtml(r, opts){
+  opts = opts || {};
+  const detailMode = !!opts.detail;
+  const pt = parTotal(r);
+  const totals = r.players.map(p=>({n:p.name,t:playerTotal(p)}));
+  const best = Math.min(...totals.map(x=>x.t||999));
+  const hasHoles = r.par && r.players.some(p=>Array.isArray(p.holes));
+  return `
+      <div class="round-head">
+        <div class="meta"><span class="date">${esc(r.date)}${r.teeTime?` · ${esc(r.teeTime)} 티업`:""}${(adminViewMode !== "mine")&&r.by?` · <b style="color:#1b5e20">작성자: ${esc(adminUsersMap[r.by]?`${adminUsersMap[r.by].name} (@${adminUsersMap[r.by].username})`:((r.by==="efe3ad1a-9779-4c2a-b442-0f4868116460"||r.by==="20a154f4-ce41-4513-ad5e-b0a14d746554")?`대표님 (@${currentUser?.username||'jongbaejung'})`:r.by.slice(0,8)))}</b>`:""}</span><span class="course">${esc(r.course||"골프장 미입력")}${Array.isArray(r.courses)&&r.courses.length?`<span class="course-sub"> · ${esc(r.courses.join("/"))}</span>`:""}</span>${r.greenFee?`<span class="date" style="color:#111827">그린피 <b>${won(r.greenFee)}</b></span>`:""}</div>
+        <div class="chips" style="align-items:center">${roundActionChips(r)}</div>
+      </div>
+      <div class="totals"${detailMode ? "" : ` data-act="open" data-id="${r.id}" style="cursor:pointer"`}>${totals.map(x=>`<div class="tot ${x.t===best?"win":""}">${esc(x.n)} <b>${x.t?x.t:"-"}</b>${x.t?`<span class="rel">${relStr(x.t-pt)}</span>`:""}</div>`).join("")}</div>
+      ${roundBadges(r)}${(() => { const g = +r.greenFee||0, ext = (+r.cartFee||0)+(+r.caddieFee||0)+(+r.otherFee||0), tot = g+ext; if (!g && !ext) return ""; if (g > 0 && ext > 0) return `<span class="badge" style="background:#eaf5ec;color:#1b5e20;border:1px solid #9ccc9c;font-weight:700">💳 그린피 ${g.toLocaleString()}원 + 기타 ${ext.toLocaleString()}원 = 총 ${tot.toLocaleString()}원</span>`; if (g > 0) return `<span class="badge" style="background:#eaf5ec;color:#1b5e20;border:1px solid #9ccc9c;font-weight:700">💳 그린피 ${g.toLocaleString()}원</span>`; return `<span class="badge" style="background:#eff6ff;color:#1e40af;border:1px solid #93c5fd;font-weight:700">🧾 기타 ${ext.toLocaleString()}원 = 총 ${tot.toLocaleString()}원</span>`; })()}${roundSummary(r)}
+      ${((Array.isArray(r.photos) && r.photos.length) || (Array.isArray(r.videos) && r.videos.length)) ? `
+        <div style="margin:8px 0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:4px 2px;-webkit-overflow-scrolling:touch;">
+          ${(Array.isArray(r.photos) ? r.photos : []).map((pid, pidx) => `
+            <div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+              <img src="${photoUrl(pid)}" alt="추억 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer;" data-act="view-photo" data-pid="${esc(pid)}">
+              <button class="btn small danger" data-act="del-round-photo" data-id="${r.id}" data-pidx="${pidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;" title="사진 삭제">✕</button>
+            </div>`).join("")}
+          ${(Array.isArray(r.videos) ? r.videos : []).map((vid, vidx) => `
+            <div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #a78bfa;background:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,0.12);cursor:pointer;" data-act="view-video" data-vurl="${esc(videoUrl(vid))}" title="동영상 재생">
+              <video src="${esc(videoUrl(vid))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none;"></video>
+              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);pointer-events:none;">
+                <span style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,0.9);color:#111;display:flex;align-items:center;justify-content:center;font-size:12px;padding-left:2px;">▶</span>
+              </div>
+              <button class="btn small danger" data-act="del-round-video" data-id="${r.id}" data-vidx="${vidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;z-index:2;" title="동영상 삭제">✕</button>
+            </div>`).join("")}
+          <label for="qpt-${r.id}" style="${r._shared?"display:none;":""}flex:0 0 68px;width:68px;height:68px;border-radius:8px;border:2px dashed #90caf9;background:#f0f7ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#1976d2;font-size:11px;font-weight:700;gap:2px;" title="사진 바로 추가">
+            <span style="font-size:18px;line-height:1;">➕</span>
+            <span>사진</span>
+          </label>
+          <input id="qpt-${r.id}" class="cam-input" type="file" accept="image/*" multiple data-quick-photo="${r.id}">
+          <label for="qvt-${r.id}" style="${r._shared?"display:none;":""}flex:0 0 68px;width:68px;height:68px;border-radius:8px;border:2px dashed #c4b5fd;background:#f5f3ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#5b21b6;font-size:11px;font-weight:700;gap:2px;" title="동영상 바로 추가">
+            <span style="font-size:18px;line-height:1;">🎬</span>
+            <span>동영상</span>
+          </label>
+          <input id="qvt-${r.id}" class="cam-input" type="file" accept="video/*" multiple data-quick-video="${r.id}">
+        </div>` : ""}
+      ${detailMode ? roundDetail(r,hasHoles) : `<button class="round-open" data-act="open" data-id="${r.id}" aria-expanded="false">
+        <span class="more">눌러서 상세 타수 보기 ▾</span>
+      </button>`}
+    `;
+}
+function viewRoundDetailScreen(r){
+  return demoBanner() + `<div style="margin:0 0 10px">
+      <button type="button" class="btn" data-act="close-round" style="width:100%;min-height:50px;padding:0 14px;font-size:16px;font-weight:900;justify-content:center;background:#f0f5f1;border:1.5px solid #7cc47f;color:#1e5429;border-radius:12px;display:flex;align-items:center;gap:6px">← 기록 목록으로</button>
+    </div>
+    <div class="card round-pink" id="round-detail-card">${roundCardHtml(r, { detail: true })}</div>`;
+}
 function viewRounds(){
   const every = sorted(allRounds());
   if(!every.length) return emptyState("아직 저장된 라운드가 없어요.");
+  if(openRound){
+    const openR = every.find(r => r.id === openRound);
+    if(openR) return viewRoundDetailScreen(openR);
+  }
   
   const availableYears = Array.from(new Set(every.map(r => (r.date||"").slice(0,4)).filter(y => /^\d{4}$/.test(y)))).sort().reverse();
   const P = getRoundPeriod(rdRange);
@@ -5318,50 +5417,9 @@ function viewRounds(){
     ${sortBar}
     ${!list.length?`<div class="label" style="text-transform:none;margin-top:8px">이 기간(${esc(P.label)})에 저장된 라운드가 없어요.</div>`:""}</div>`;
   return demoBanner() + starBar + list.map((r,ri)=>{
-    const pt = parTotal(r);
-    const totals = r.players.map(p=>({n:p.name,t:playerTotal(p)}));
-    const best = Math.min(...totals.map(x=>x.t||999));
-    const hasHoles = r.par && r.players.some(p=>Array.isArray(p.holes));
     const grp = rdSort==="course" && (ri===0 || cname(list[ri-1])!==cname(r))
       ? `<div style="margin:16px 2px 6px;font-weight:700">${esc(cname(r))} <span style="color:var(--muted);font-weight:500">· ${list.filter(x=>cname(x)===cname(r)).length}회</span></div>` : "";
-    return `${grp}<div class="card ${ri % 2 === 1 ? "round-alt" : "round-pink"}">
-      <div class="round-head">
-        <div class="meta"><span class="date">${esc(r.date)}${r.teeTime?` · ${esc(r.teeTime)} 티업`:""}${(adminViewMode !== "mine")&&r.by?` · <b style="color:#1b5e20">작성자: ${esc(adminUsersMap[r.by]?`${adminUsersMap[r.by].name} (@${adminUsersMap[r.by].username})`:((r.by==="efe3ad1a-9779-4c2a-b442-0f4868116460"||r.by==="20a154f4-ce41-4513-ad5e-b0a14d746554")?`대표님 (@${currentUser?.username||'jongbaejung'})`:r.by.slice(0,8)))}</b>`:""}</span><span class="course">${esc(r.course||"골프장 미입력")}${Array.isArray(r.courses)&&r.courses.length?`<span class="course-sub"> · ${esc(r.courses.join("/"))}</span>`:""}</span>${r.greenFee?`<span class="date" style="color:#111827">그린피 <b>${won(r.greenFee)}</b></span>`:""}</div>
-        <div class="chips" style="align-items:center">${roundActionChips(r)}</div>
-      </div>
-      <div class="totals" data-act="open" data-id="${r.id}" style="cursor:pointer">${totals.map(x=>`<div class="tot ${x.t===best?"win":""}">${esc(x.n)} <b>${x.t?x.t:"-"}</b>${x.t?`<span class="rel">${relStr(x.t-pt)}</span>`:""}</div>`).join("")}</div>
-      ${roundBadges(r)}${(() => { const g = +r.greenFee||0, ext = (+r.cartFee||0)+(+r.caddieFee||0)+(+r.otherFee||0), tot = g+ext; if (!g && !ext) return ""; if (g > 0 && ext > 0) return `<span class="badge" style="background:#eaf5ec;color:#1b5e20;border:1px solid #9ccc9c;font-weight:700">💳 그린피 ${g.toLocaleString()}원 + 기타 ${ext.toLocaleString()}원 = 총 ${tot.toLocaleString()}원</span>`; if (g > 0) return `<span class="badge" style="background:#eaf5ec;color:#1b5e20;border:1px solid #9ccc9c;font-weight:700">💳 그린피 ${g.toLocaleString()}원</span>`; return `<span class="badge" style="background:#eff6ff;color:#1e40af;border:1px solid #93c5fd;font-weight:700">🧾 기타 ${ext.toLocaleString()}원 = 총 ${tot.toLocaleString()}원</span>`; })()}${roundSummary(r)}
-      ${((Array.isArray(r.photos) && r.photos.length) || (Array.isArray(r.videos) && r.videos.length)) ? `
-        <div style="margin:8px 0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:4px 2px;-webkit-overflow-scrolling:touch;">
-          ${(Array.isArray(r.photos) ? r.photos : []).map((pid, pidx) => `
-            <div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
-              <img src="${photoUrl(pid)}" alt="추억 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer;" data-act="view-photo" data-pid="${esc(pid)}">
-              <button class="btn small danger" data-act="del-round-photo" data-id="${r.id}" data-pidx="${pidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;" title="사진 삭제">✕</button>
-            </div>`).join("")}
-          ${(Array.isArray(r.videos) ? r.videos : []).map((vid, vidx) => `
-            <div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #a78bfa;background:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,0.12);cursor:pointer;" data-act="view-video" data-vurl="${esc(videoUrl(vid))}" title="동영상 재생">
-              <video src="${esc(videoUrl(vid))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none;"></video>
-              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);pointer-events:none;">
-                <span style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,0.9);color:#111;display:flex;align-items:center;justify-content:center;font-size:12px;padding-left:2px;">▶</span>
-              </div>
-              <button class="btn small danger" data-act="del-round-video" data-id="${r.id}" data-vidx="${vidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;z-index:2;" title="동영상 삭제">✕</button>
-            </div>`).join("")}
-          <label for="qpt-${r.id}" style="${r._shared?"display:none;":""}flex:0 0 68px;width:68px;height:68px;border-radius:8px;border:2px dashed #90caf9;background:#f0f7ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#1976d2;font-size:11px;font-weight:700;gap:2px;" title="사진 바로 추가">
-            <span style="font-size:18px;line-height:1;">➕</span>
-            <span>사진</span>
-          </label>
-          <input id="qpt-${r.id}" class="cam-input" type="file" accept="image/*" multiple data-quick-photo="${r.id}">
-          <label for="qvt-${r.id}" style="${r._shared?"display:none;":""}flex:0 0 68px;width:68px;height:68px;border-radius:8px;border:2px dashed #c4b5fd;background:#f5f3ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#5b21b6;font-size:11px;font-weight:700;gap:2px;" title="동영상 바로 추가">
-            <span style="font-size:18px;line-height:1;">🎬</span>
-            <span>동영상</span>
-          </label>
-          <input id="qvt-${r.id}" class="cam-input" type="file" accept="video/*" multiple data-quick-video="${r.id}">
-        </div>` : ""}
-      <button class="round-open" data-act="open" data-id="${r.id}" aria-expanded="${openRound===r.id}">
-        <span class="more">${openRound===r.id?"상세 접기 ▴":"눌러서 상세 타수 보기 ▾"}</span>
-      </button>
-      ${openRound===r.id?roundDetail(r,hasHoles):""}
-    </div>`;
+    return `${grp}<div class="card ${ri % 2 === 1 ? "round-alt" : "round-pink"}">${roundCardHtml(r)}</div>`;
   }).join("") + `<div class="legend">
       <span>${heartMark(-2)}이글</span><span>${heartMark(-1)}버디</span>
       <span>0 파</span><span><span class="bx">1</span>보기</span><span><span class="bx dbl">2</span>더블보기 이상</span></div>`;
@@ -5435,25 +5493,10 @@ function roundDetail(r,hasHoles){
         </div>
       </div>
     </div>`;
-  if(!hasHoles) return `<div class="detail">${info}${editBlock}${editScore===r.id?scoreEditor(r):`<div class="notice">이 라운드는 총타수만 기록돼 있어서 홀별 타수가 없어요.</div>${scoreEditBtn(r)}`}${funBlock(r)}${roundPhotos(r)}</div>`;
-  const labels={eagle:"이글+",birdie:"버디",par:"파",bogey:"보기",dbl:"더블+"};
-  const hc = roundHoleCount(r);
-  const cells=r.players.filter(p=>Array.isArray(p.holes)).map(p=>{
-    const d={eagle:0,birdie:0,par:0,bogey:0,dbl:0};
-    p.holes.forEach((v,i)=>{ if(!v) return; const k=v-r.par[i]; d[k<=-2?"eagle":k===-1?"birdie":k===0?"par":k===1?"bogey":"dbl"]++; });
-    const t=sum(p.holes);
-    return `<div class="dcell"><b>${esc(p.name)}<br>${relStr(t-pt)} (${t})</b>
-      <div class="dist"><span>${esc(halfName(r,0))} <em>${sum(p.holes.slice(0,9))}</em></span>${hc>9?`<span>${esc(halfName(r,1))} <em>${sum(p.holes.slice(9))}</em></span>`:""}</div>
-      <div class="dist">${Object.keys(labels).filter(k=>d[k]).map(k=>`<span>${labels[k]} <em>${d[k]}</em></span>`).join("")}</div></div>`;
-  }).join("");
-  const n=Math.max(1,r.players.filter(p=>Array.isArray(p.holes)).length);
-  return `<div class="detail">${info}${editBlock}${editScore===r.id?scoreEditor(r):scorecardView(r,true)+scoreEditBtn(r)}<div class="detail-grid row4" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${cells}</div>${funBlock(r)}${roundPhotos(r)}</div>`;
+  if(!hasHoles) return `<div class="detail">${info}${editBlock}${editScore===r.id?scoreEditor(r):`<div class="notice">이 라운드는 총타수만 기록돼 있어서 홀별 타수가 없어요.</div>`}${funBlock(r)}${roundPhotos(r)}</div>`;
+  return `<div class="detail">${info}${editBlock}${editScore===r.id?scoreEditor(r):scorecardView(r,true)}${funBlock(r)}${roundPhotos(r)}</div>`;
 }
 /* 저장한 스코어 수정 */
-function scoreEditBtn(r){
-  if (r && r._shared) return "";
-  return r.demo ? "" : `<div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" style="background:#f0f5f1;border:1px solid #b2d6b7;color:#1e5429;font-weight:700;padding:8px 14px" data-act="score-edit" data-id="${r.id}">📸 스코어카드 · 사진으로 수정</button><button class="btn small" style="background:#fff5f5;border:1px solid #fca5a5;color:#b91c1c;font-weight:700;padding:8px 14px" data-act="share-saved-round" data-id="${r.id}">🔗 동반자 보기 링크 공유</button></div>`;
-}
 function scoreEditor(r){
   const d=editDraft; if(!d) return "";
   const H=[...Array(18).keys()];
@@ -5546,9 +5589,8 @@ function roundFun(r){
   return out;
 }
 function funBlock(r){
-  const fl=roundFun(r);
-  return storyBlock(r)+`<div class="gp-sec">${fl.length?`<h4>🎙️ 오늘의 라운드 리포트 <small>스코어로 본 재미 분석</small></h4><ul class="gp-notes">${fl.map(l=>`<li><span aria-hidden="true">${l.e}</span><span>${esc(l.t)}</span></li>`).join("")}</ul>`:""}
-    <div class="row" style="gap:8px;margin-top:10px;">
+  return `<div class="gp-sec">
+    <div class="row" style="gap:8px;">
       <button class="btn small primary" style="background:#1b4332;border-color:#1b4332;color:#fff;font-weight:700;" data-act="share-card-img" data-id="${esc(r.id)}">📸 스코어카드 이미지로 공유</button>
       <button class="btn small" data-act="share" data-kind="round" data-id="${esc(r.id)}">📝 텍스트로 공유</button>
     </div></div>`;
@@ -7330,6 +7372,7 @@ function getTournamentGroups() {
   const byCustom = new Map();
   const byAuto = new Map();
   list.forEach(r => {
+    if (r._ungrouped || r.noGroup) return;
     if (r.groupName && String(r.groupName).trim()) {
       const k = "custom:" + String(r.groupName).trim();
       if (!byCustom.has(k)) byCustom.set(k, { key: k, name: String(r.groupName).trim(), date: r.date || "", course: r.course || "", rounds: [], isCustom: true });
@@ -7494,6 +7537,8 @@ async function grpBulkRegister(files, customName) {
       const { f, round, partial } = items[k];
       round.groupNo = k + 1;
       if (gNameTrim) round.groupName = gNameTrim;
+      delete round._ungrouped;
+      delete round.noGroup;
       if (isDup(round)) {
         grpBulkState.log.push({ ok: false, text: `${k + 1}조(${round.date} ${round.course}) — 이미 있는 기록이라 건너뛰었어요` });
         continue;
@@ -7611,7 +7656,7 @@ function viewGroup() {
     <button class="grp-subtab ${grpSubTab==="board"?"on":""}" data-act="grp-sub" data-sub="board">리더보드 (${entries.length})</button>
     <button class="grp-subtab ${grpSubTab==="teams"?"on":""}" data-act="grp-sub" data-sub="teams">조별 스코어 (${active.rounds.length}팀)</button>
     <button class="grp-subtab ${grpSubTab==="awards"?"on":""}" data-act="grp-sub" data-sub="awards">시상내역</button>
-    ${isGroupViewer ? "" : `<button class="btn small" data-act="copy-grp-share" data-key="${esc(active.key)}" style="margin-left:auto">🔗 공유 링크 복사</button><button class="btn small" data-act="open-grp-modal">✏️ 팀 편집/추가</button>`}
+    ${isGroupViewer ? "" : `<button class="btn small" data-act="copy-grp-share" data-key="${esc(active.key)}" style="margin-left:auto">🔗 공유 링크 복사</button><button class="btn small" data-act="open-grp-modal">✏️ 팀 편집/추가</button><button class="btn small" data-act="ungroup-grp" data-key="${esc(active.key)}" style="border-color:#fca5a5;color:#b91c1c">🔓 단체전 풀기</button>`}
   </div>`;
 
   let bodyHtml = "";
@@ -8001,6 +8046,31 @@ document.addEventListener("click", async e=>{
   }
   if(t.dataset.act==="toggle-grp-bulk"){ grpBulkOpen = !grpBulkOpen; render(); return; }
   if(t.dataset.act==="pick-grp-bulk"){ const el = $("#grp-bulk-files"); if(el) el.click(); return; }
+  if(t.dataset.act==="ungroup-grp"){
+    const key = t.dataset.key || "";
+    const g = getTournamentGroups().find(x => x.key === key);
+    if (!g || !g.rounds.length) { toast("풀 단체전을 찾을 수 없어요"); return; }
+    if (!confirm(`「${g.name}」 단체전 묶음을 풀까요?\n\n각 조의 스코어·사진·동영상 기록은 그대로 남고, 단체전 묶임만 해제돼요.`)) return;
+    t.disabled = true;
+    try {
+      for (const r of g.rounds) {
+        delete r.groupName;
+        delete r.groupKey;
+        delete r.groupId;
+        delete r.tournamentName;
+        delete r.noGroup;
+        r._ungrouped = true;
+        await saveRound(r);
+      }
+      grpSelectedKey = "";
+      toast("🔓 단체전 묶음을 풀었어요. 라운드 기록은 그대로 남아 있어요.");
+      render();
+    } catch(err) {
+      t.disabled = false;
+      toast("단체전 묶음을 풀지 못했어요. 잠시 후 다시 시도해 주세요");
+    }
+    return;
+  }
   if(t.dataset.act==="open-grp-modal"){
     const groups = getTournamentGroups();
     const cur = groups.find(g => g.key === grpSelectedKey) || (groups.length === 1 ? groups[0] : null);
@@ -8019,8 +8089,10 @@ document.addEventListener("click", async e=>{
     t.disabled = true;
     try {
       for (const r of allRounds()) {
-        if (checked.has(r.id) && r.groupName !== name) {
+        if (checked.has(r.id) && (r.groupName !== name || r._ungrouped || r.noGroup)) {
           r.groupName = name;
+          delete r._ungrouped;
+          delete r.noGroup;
           await saveRound(r);
         }
       }
@@ -8034,6 +8106,11 @@ document.addEventListener("click", async e=>{
   if(t.dataset.tab){
     tab=t.dataset.tab;
     pendingDelete=null;
+    editingRoundId=null;
+    if(openRound){
+      openRound=null;
+      popRoundDetailGuard();
+    }
     if(tab==="rounds"){
       rdSort = "new";
       try { localStorage.setItem("golf-scorebook-rdsort", "new"); } catch(_) {}
@@ -8345,7 +8422,11 @@ document.addEventListener("click", async e=>{
   if(a==="toggle-edit"){
     const id = t.dataset.id;
     editingRoundId = (editingRoundId === id ? null : id);
-    if(editingRoundId) openRound = id;
+    if(editingRoundId && openRound !== id){
+      openRound = id;
+      pushRoundDetailGuard();
+      try { window.scrollTo(0, 0); } catch (_) {}
+    }
     render();
     return;
   }
@@ -8504,6 +8585,7 @@ document.addEventListener("click", async e=>{
     };
     editScore = null; editDraft = null;
     tab = "live";
+    if (openRound) { openRound = null; popRoundDetailGuard(); }
     saveLiveDraft();
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -8538,7 +8620,29 @@ document.addEventListener("click", async e=>{
   if(a==="vs-swap"){ const D=vsData(); vsA=D.B; vsB=D.A; render(); }
   if(a==="view-scope"){ viewAll = t.dataset.all==="1"; openRound=null; pendingDelete=null; applyView(); render(); }
   if(a==="open-player"){ openPlayer.set(t.dataset.key, t.dataset.on!=="1"); render(); }
-  if(a==="open"){ openRound = openRound===t.dataset.id ? null : t.dataset.id; render(); if(openRound){ const rr=rounds.find(x=>x.id===openRound); if(rr) syncGuestMediaToRound(rr); } }
+  if(a==="open"){
+    const rid = t.dataset.id || "";
+    if (!rid) return;
+    if (openRound !== rid) {
+      openRound = rid;
+      editingRoundId = null;
+      pushRoundDetailGuard();
+    }
+    render();
+    const rr = rounds.find(x => x.id === openRound);
+    if (rr) syncGuestMediaToRound(rr);
+    try { window.scrollTo(0, 0); } catch (_) {}
+    return;
+  }
+  if(a==="close-round"){
+    openRound = null;
+    pendingDelete = null;
+    editingRoundId = null;
+    render();
+    popRoundDetailGuard();
+    try { window.scrollTo(0, 0); } catch (_) {}
+    return;
+  }
   if(a==="del"){ pendingDelete=t.dataset.id; render(); }
   if(a==="del-no"){ pendingDelete=null; render(); }
   if(a==="star-only"){ onlyStar = t.dataset.on==="1"; openRound=null; pendingDelete=null; render(); }
@@ -8550,7 +8654,7 @@ document.addEventListener("click", async e=>{
       toast(v?"기억할 라운드로 표시했어요":"표시를 풀었어요");
     }catch(err){ t.disabled=false; toast("표시하지 못했어요. 잠시 후 다시 해 주세요"); } }
   if(a==="del-yes"){ const id=t.dataset.id; pendingDelete=null;
-    try{ await deleteRound(id); toast("라운드를 지웠어요"); }catch(err){ toast("지우지 못했어요. 편집 권한이 있는지 확인해 주세요"); render(); } }
+    try{ await deleteRound(id); if(openRound===id){ openRound=null; editingRoundId=null; render(); popRoundDetailGuard(); } toast("라운드를 지웠어요"); }catch(err){ toast("지우지 못했어요. 편집 권한이 있는지 확인해 주세요"); render(); } }
   if(a==="share-card-img"){
     const id = t.dataset.id;
     const r = allRounds().find(x => x.id === id);
@@ -9337,10 +9441,10 @@ document.addEventListener("click", async e=>{
     tab = "rounds";
     onlyStar = false;
     openRound = r.id;
+    pushRoundDetailGuard();
     render();
     setTimeout(() => {
-      const btn = document.querySelector(`[data-act="open"][data-id="${r.id}"]`);
-      const card = btn?.closest(".round, .card") || btn;
+      const card = document.getElementById("round-detail-card") || document.querySelector(`[data-act="open"][data-id="${r.id}"]`)?.closest(".round, .card");
       if (card) {
         card.scrollIntoView({ behavior: "smooth", block: "start" });
         const prevShadow = card.style.boxShadow;

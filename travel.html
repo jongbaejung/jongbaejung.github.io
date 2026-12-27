@@ -150,6 +150,45 @@ textarea.inp{min-height:74px;resize:vertical}
   let albumFormOpen = false;
   let albumBusy = false;
   let openedTripId = "";
+  let __tripDetailHistClosing = false;
+  function pushTripDetailGuard() {
+    try {
+      if (!history.state || !history.state.__jjbGuard) history.pushState({ __jjbGuard: true }, "");
+      history.pushState({ __jjbGuard: true, __jjbDetail: true }, "");
+      __tripDetailHistClosing = false;
+    } catch (_) {}
+  }
+  function popTripDetailGuard() {
+    if (__tripDetailHistClosing) return;
+    try {
+      if (history.state && history.state.__jjbDetail) {
+        __tripDetailHistClosing = true;
+        history.back();
+        setTimeout(() => { __tripDetailHistClosing = false; }, 900);
+      }
+    } catch (_) {}
+  }
+  function __tripDetailPopupOpen() {
+    if (typeof galleryModalOpen !== "undefined" && galleryModalOpen) return true;
+    if (window.__livePopOpen) return true;
+    if (window.__liveOcrMerge) return true;
+    if (document.getElementById("sb-lightbox")) return true;
+    const sbc = document.getElementById("sb-coop-ov");
+    if (sbc && sbc.style.display !== "none" && getComputedStyle(sbc).display !== "none") return true;
+    if (document.querySelector(".ov.open")) return true;
+    if (document.getElementById("jjb-exit-guard-ov")) return true;
+    const fixedClose = document.querySelector("[data-act='live-hole-pop-close'],[data-act='live-ocr-cancel'],[data-act='close-auth'],[data-act='close-modal']");
+    if (fixedClose && fixedClose.offsetParent !== null) return true;
+    return false;
+  }
+  window.addEventListener("popstate", (ev) => {
+    if (__tripDetailHistClosing) { __tripDetailHistClosing = false; return; }
+    if (!openedTripId) return;
+    if (__tripDetailPopupOpen()) return;
+    openedTripId = "";
+    render();
+    try { window.scrollTo(0, 0); } catch (_) {}
+  });
   let liveDraft = null;
   let liveViewerTrip = null;
   let liveGuestMedia = { spots: {}, addedSpots: [] };
@@ -1577,9 +1616,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const isPersonal = currentUser?.role === "personal";
     const others = !isPersonal ? familyAccounts.filter(a => a.status === "approved" && a.role !== "personal" && a.id && a.id !== currentUser?.id) : [];
 
-    return trips.slice().sort((a,b) => String(b.startDate||"").localeCompare(String(a.startDate||""))).map((t, idx) => {
+    const sortedTrips = trips.slice().sort((a,b) => String(b.startDate||"").localeCompare(String(a.startDate||"")));
+    const tripCardHtml = (t, idx, detailMode) => {
       const p = TRIP_PASTELS[idx % TRIP_PASTELS.length];
-      const opened = openedTripId === t.id;
+      const opened = detailMode ? true : (openedTripId === t.id);
       const activePanel = window.__tripPanelMap[t.id] || "";
       const totalPhotos = (t.spots||[]).reduce((s,x)=>s+(x.photos?.length||0),0);
       const totalVideos = (t.spots||[]).reduce((s,x)=>s+(x.videos?.length||0),0);
@@ -1660,7 +1700,16 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           </div>
         ` : ""}
       </div>`;
-    }).join("");
+    };
+    if (openedTripId) {
+      const di = sortedTrips.findIndex(x => x.id === openedTripId);
+      if (di >= 0) {
+        return `<div style="margin:0 0 10px">
+          <button type="button" class="btn" data-act="close-trip" style="width:100%;min-height:50px;padding:0 14px;font-size:16px;font-weight:900;justify-content:center;background:#f0fdf4;border:1.5px solid #86efac;color:#166534;border-radius:12px">← 내 기록 목록으로</button>
+        </div>` + tripCardHtml(sortedTrips[di], di, true);
+      }
+    }
+    return sortedTrips.map((t, idx) => tripCardHtml(t, idx, false)).join("");
   }
 
   function renderLiveViewer() {
@@ -1799,8 +1848,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (!familyTrips.length) {
       return `<div class="card" style="text-align:center;color:var(--muted);padding:28px 14px">아직 공유된 가족 여행·추억 기록이 없어요.</div>`;
     }
-    return familyTrips.map(t => {
-      const opened = openedTripId === t.id;
+    const familyCardHtml = (t, detailMode) => {
+      const opened = detailMode ? true : (openedTripId === t.id);
       const totalPhotos = (t.spots||[]).reduce((s,x)=>s+(x.photos?.length||0),0);
       const totalVideos = (t.spots||[]).reduce((s,x)=>s+(x.videos?.length||0),0);
       return `<div class="trip-item">
@@ -1826,7 +1875,16 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             ${(t.spots||[]).map((sp, i) => renderFoldableSpotCard("family", t.id, sp, i)).join("")}
           </div>` : ""}
       </div>`;
-    }).join("");
+    };
+    if (openedTripId) {
+      const ft = familyTrips.find(x => x.id === openedTripId);
+      if (ft) {
+        return `<div style="margin:0 0 10px">
+          <button type="button" class="btn" data-act="close-trip" style="width:100%;min-height:50px;padding:0 14px;font-size:16px;font-weight:900;justify-content:center;background:#f0fdf4;border:1.5px solid #86efac;color:#166534;border-radius:12px">← 가족 기록 목록으로</button>
+        </div>` + familyCardHtml(ft, true);
+      }
+    }
+    return familyTrips.map(t => familyCardHtml(t, false)).join("");
   }
 
   function renderAdminPanel() {
@@ -2633,6 +2691,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (a === "tab") {
       tab = t.dataset.tab;
       albumFormOpen = false;
+      if (openedTripId) { openedTripId = ""; popTripDetailGuard(); }
       if (tab === "family" || tab === "admin") {
         await loadFamilyTrips();
       } else if (tab === "list") {
@@ -2932,13 +2991,31 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       liveDraft = null; saveLiveDraft();
       openedTripId = finalTrip.id;
       tab = "list";
+      pushTripDetailGuard();
       render();
+      try { window.scrollTo(0, 0); } catch (_) {}
       toast("기록이 저장됐어요! 🎉");
       return;
     }
     if (a === "toggle-trip") {
-      openedTripId = openedTripId === t.dataset.id ? "" : t.dataset.id;
-      render(); return;
+      const tid = t.dataset.id || "";
+      if (openedTripId === tid) {
+        openedTripId = "";
+        popTripDetailGuard();
+      } else if (tid) {
+        openedTripId = tid;
+        pushTripDetailGuard();
+      }
+      render();
+      try { window.scrollTo(0, 0); } catch (_) {}
+      return;
+    }
+    if (a === "close-trip") {
+      openedTripId = "";
+      popTripDetailGuard();
+      render();
+      try { window.scrollTo(0, 0); } catch (_) {}
+      return;
     }
     if (a === "exp-toggle") {
       window.__expOpenMap = window.__expOpenMap || {};
@@ -3144,11 +3221,14 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       liveDraft = { ...JSON.parse(JSON.stringify(found)), active: true, spotIdx: 0 };
       if (!liveDraft.shareId) liveDraft.shareId = liveDraft.id;
       saveLiveDraft(); scheduleLivePush();
+      if (openedTripId) { openedTripId = ""; popTripDetailGuard(); }
       tab = "live"; render(); return;
     }
     if (a === "del-saved") {
       if (!confirm("이 여행 기록을 삭제할까요?")) return;
-      trips = trips.filter(x => x.id !== t.dataset.id);
+      const delId = t.dataset.id;
+      trips = trips.filter(x => x.id !== delId);
+      if (openedTripId === delId) { openedTripId = ""; popTripDetailGuard(); }
       await saveTrips();
       render(); toast("삭제했어요."); return;
     }
