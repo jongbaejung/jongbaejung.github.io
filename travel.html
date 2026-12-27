@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1216mediafix">
+<meta name="hub-version" content="1228trguest">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -138,6 +138,23 @@ textarea.inp{min-height:74px;resize:vertical}
   const liveUid = urlParams.get("live_uid") || "";
   const liveId = urlParams.get("live_id") || "";
   const isLiveViewer = !!(liveUid && liveId);
+  // v1228trguest: 비회원 여행 함께 올리기(방 번호 + 인증번호) 상태
+  const guestRoomParam = String(urlParams.get("room") || urlParams.get("coop") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+  let isGuestCoop = false;
+  let guestCoopCode = "";
+  let guestEntryOpen = false;
+  let guestEntryCode = guestRoomParam;
+  let guestEntryErr = "";
+  let guestEntryBusy = false;
+  let guestRoomMeta = null;
+  let guestRoomBusy = false;
+  let guestRoomLastSig = "";
+  let guestRoomTimer = null;
+  let hostRoom = null;
+  let hostRoomTimer = null;
+  let hostRoomBusy = false;
+  let hostRoomLastGuestSig = "";
+  let hostRoomModalTab = "create";
 
   let currentUser = null;
   let tab = "live"; // "live" | "list" | "family" | "admin"
@@ -175,6 +192,8 @@ textarea.inp{min-height:74px;resize:vertical}
     if (document.getElementById("sb-lightbox")) return true;
     const sbc = document.getElementById("sb-coop-ov");
     if (sbc && sbc.style.display !== "none" && getComputedStyle(sbc).display !== "none") return true;
+    const trmOv = document.getElementById("tr-room-ov");
+    if (trmOv && trmOv.style.display !== "none" && getComputedStyle(trmOv).display !== "none") return true;
     if (document.querySelector(".ov.open")) return true;
     if (document.getElementById("jjb-exit-guard-ov")) return true;
     const fixedClose = document.querySelector("[data-act='live-hole-pop-close'],[data-act='live-ocr-cancel'],[data-act='close-auth'],[data-act='close-modal']");
@@ -734,17 +753,21 @@ textarea.inp{min-height:74px;resize:vertical}
     wrap.style.cssText = "position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;";
     wrap.innerHTML = [
       `<input id="tr-host-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
-      `<input id="tr-host-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+      `<input id="tr-host-file" class="cam-input" type="file" accept="image/*" multiple>`,
       `<input id="tr-host-all-file" class="cam-input" type="file" accept="*/*" multiple>`,
       `<input id="tr-host-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
-      `<input id="tr-host-vid-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+      `<input id="tr-host-vid-file" class="cam-input" type="file" accept="video/*" multiple>`,
       `<input id="tr-guest-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
-      `<input id="tr-guest-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+      `<input id="tr-guest-file" class="cam-input" type="file" accept="image/*" multiple>`,
       `<input id="tr-guest-all-file" class="cam-input" type="file" accept="*/*" multiple>`,
       `<input id="tr-guest-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
-      `<input id="tr-guest-vid-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`
+      `<input id="tr-guest-vid-file" class="cam-input" type="file" accept="video/*" multiple>`
     ].join("");
     document.body.appendChild(wrap);
+  }
+  // 사진·동영상 버튼: 큰 정사각형 타일(아이콘 위 · 짧은 글자 아래) 5개 1줄 그리드
+  function trMediaTile(tag, attrs, icon, label, bg, bd, fg) {
+    return `<${tag} ${attrs} class="btn" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:80px;padding:6px 2px;border-radius:12px;font-size:11.5px;font-weight:800;line-height:1.15;text-align:center;white-space:normal;word-break:keep-all;background:${bg};border:1.5px solid ${bd};color:${fg};cursor:pointer"><span style="font-size:22px;line-height:1">${icon}</span><span>${label}</span></${tag}>`;
   }
   function hideCamChainBar() {
     const old = document.getElementById("cam-chain-bar");
@@ -1329,7 +1352,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (!currentUser || !liveDraft || !liveDraft.active) return false;
     const sid = liveDraft.shareId || liveDraft.id;
     const payload = { ...liveDraft, updatedAt: Date.now() };
-    return uploadJson(`travel-live/${currentUser.id}/${sid}.json`, payload);
+    const ok = await uploadJson(`travel-live/${currentUser.id}/${sid}.json`, payload);
+    if (hostRoom && hostRoom.code) { try { await trHostPushRoom(); } catch(_) {} }
+    return ok;
   }
 
   async function loadLiveViewer(force) {
@@ -1368,6 +1393,380 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     } finally {
       liveViewerBusy = false;
     }
+  }
+
+
+  /* ---------- v1228trguest: 여행 비회원 함께 올리기 방 (round-media/tr_live/${code}.json) ---------- */
+  const TR_COOP_KEY = "jjb_tr_coop_v1";
+  function trRoomHash(pin) { return sha256("trlive:" + String(pin || "")); }
+  function trRandCode() {
+    const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let s = "TR";
+    for (let i = 0; i < 4; i++) s += c[Math.floor(Math.random() * c.length)];
+    return s;
+  }
+  function trRoomUrl(code) {
+    return `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
+  }
+  function normalizeGuestMedia(gm) {
+    return (gm && typeof gm === "object")
+      ? { spots: (gm.spots && typeof gm.spots === "object") ? gm.spots : {}, addedSpots: Array.isArray(gm.addedSpots) ? gm.addedSpots : [] }
+      : { spots: {}, addedSpots: [] };
+  }
+  async function trFetchRoom(code) {
+    try {
+      const r = await fetch(`${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/tr_live/${encodeURIComponent(code)}.json?t=${Date.now()}`, { cache: "no-store" });
+      if (r && r.ok) return await r.json();
+    } catch(_) {}
+    return null;
+  }
+  async function copyTextFallback(text) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; } } catch(_) {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.cssText = "position:fixed;top:-9999px;left:-9999px";
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove(); return ok;
+    } catch(_) { return false; }
+  }
+  function saveHostRoom() { try { if (hostRoom) localStorage.setItem(TR_COOP_KEY, JSON.stringify(hostRoom)); else localStorage.removeItem(TR_COOP_KEY); } catch(_) {} }
+  function loadHostRoom() {
+    try {
+      const r = JSON.parse(localStorage.getItem(TR_COOP_KEY) || "null");
+      return (r && r.code && r.role === "main") ? r : null;
+    } catch(_) { return null; }
+  }
+  function stopHostRoomSync() {
+    if (hostRoomTimer) { clearInterval(hostRoomTimer); hostRoomTimer = null; }
+  }
+  function clearHostRoomLocal() {
+    stopHostRoomSync();
+    hostRoom = null;
+    hostRoomLastGuestSig = "";
+    saveHostRoom();
+  }
+  async function trHostPushRoomWithDraft(draftObj) {
+    if (!hostRoom || !hostRoom.code) return false;
+    const remote = await trFetchRoom(hostRoom.code);
+    const gm = normalizeGuestMedia((remote && remote.guestMedia) ? remote.guestMedia : hostRoom.lastGuestMedia);
+    const payload = {
+      code: hostRoom.code,
+      mainHash: hostRoom.mainHash,
+      guestHash: hostRoom.guestHash,
+      ownerId: currentUser?.id || "",
+      ownerName: currentUser?.name || currentUser?.username || "",
+      updatedAt: Date.now(),
+      draft: draftObj,
+      guestMedia: gm
+    };
+    const ok = await uploadJson(`tr_live/${encodeURIComponent(hostRoom.code)}.json`, payload);
+    if (ok) hostRoom.lastGuestMedia = gm;
+    return ok;
+  }
+  async function trHostPushRoom() {
+    if (!hostRoom || !hostRoom.code || !liveDraft || !liveDraft.active || !currentUser) return false;
+    const draft = JSON.parse(JSON.stringify(liveDraft));
+    delete draft.active;
+    delete draft.spotIdx;
+    return trHostPushRoomWithDraft(draft);
+  }
+  async function trHostPullRoom(force) {
+    if (!hostRoom || !hostRoom.code || !liveDraft || !liveDraft.active || hostRoomBusy) return;
+    hostRoomBusy = true;
+    try {
+      const room = await trFetchRoom(hostRoom.code);
+      if (!room) return;
+      const gm = normalizeGuestMedia(room.guestMedia);
+      const sig = JSON.stringify(gm);
+      if (!force && sig === hostRoomLastGuestSig) return;
+      hostRoomLastGuestSig = sig;
+      hostRoom.lastGuestMedia = gm;
+      const hasMedia = Object.keys(gm.spots).some(k => {
+        const x = gm.spots[k];
+        return x && ((Array.isArray(x.photos) && x.photos.length) || (Array.isArray(x.videos) && x.videos.length));
+      }) || gm.addedSpots.length > 0;
+      if (!hasMedia) return;
+      const before = JSON.stringify(liveDraft.spots || []);
+      mergeGuestIntoTrip(liveDraft, gm);
+      const after = JSON.stringify(liveDraft.spots || []);
+      if (after !== before) { saveLiveDraft(); render(); }
+    } catch(_) {} finally { hostRoomBusy = false; }
+  }
+  async function startHostRoomSync() {
+    if (!hostRoom || !hostRoom.code) return;
+    stopHostRoomSync();
+    hostRoomLastGuestSig = JSON.stringify(normalizeGuestMedia(hostRoom.lastGuestMedia));
+    try { await trHostPullRoom(true); } catch(_) {}
+    try { await trHostPushRoom(); } catch(_) {}
+    hostRoomTimer = setInterval(() => { trHostPullRoom(false); }, 2000);
+  }
+  function guestUploadTripId() {
+    if (isGuestCoop) return String(liveViewerTrip?.id || guestCoopCode || "room").replace(/[^a-zA-Z0-9_-]/g, "") || guestCoopCode;
+    return liveId;
+  }
+  async function trGuestSave() {
+    if (!isGuestCoop || !guestCoopCode) return false;
+    let base = guestRoomMeta || {};
+    const remote = await trFetchRoom(guestCoopCode);
+    if (remote && remote.draft) base = remote;
+    const payload = { ...base, code: guestCoopCode, updatedAt: Date.now(), guestMedia: liveGuestMedia };
+    const ok = await uploadJson(`tr_live/${encodeURIComponent(guestCoopCode)}.json`, payload);
+    if (ok) {
+      guestRoomMeta = payload;
+      guestRoomLastSig = JSON.stringify([payload.updatedAt, liveGuestMedia]);
+      if (remote && remote.draft) {
+        const trip = JSON.parse(JSON.stringify(remote.draft));
+        mergeGuestIntoTrip(trip, liveGuestMedia);
+        liveViewerTrip = trip;
+      }
+      liveViewerLastAt = Date.now();
+    }
+    return ok;
+  }
+  async function guestPersistMedia() {
+    if (isGuestCoop) return trGuestSave();
+    return uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+  }
+  async function trGuestEnter(rawCode, rawPin) {
+    const code = String(rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+    const pin = String(rawPin || "").trim();
+    if (!code) return { ok: false, msg: "방 번호를 입력해 주세요." };
+    if (!pin) return { ok: false, msg: "인증번호를 입력해 주세요." };
+    const room = await trFetchRoom(code);
+    if (!room || !room.draft) return { ok: false, msg: "방을 찾지 못했어요. 방 번호를 확인해 주세요." };
+    let h = "";
+    try { h = await trRoomHash(pin); } catch(_) { return { ok: false, msg: "인증을 확인하지 못했어요. 다시 시도해 주세요." }; }
+    const okGuest = !!(room.guestHash && h === room.guestHash);
+    const okMain = !!(room.mainHash && h === room.mainHash);
+    if (!okGuest && !okMain) return { ok: false, msg: "인증번호가 맞지 않아요." };
+    guestRoomMeta = room;
+    isGuestCoop = true;
+    guestCoopCode = code;
+    guestEntryOpen = false;
+    guestEntryErr = "";
+    guestEntryBusy = false;
+    guestEntryCode = code;
+    currentUser = null;
+    liveGuestMedia = normalizeGuestMedia(room.guestMedia);
+    liveViewerUnlocked = true;
+    liveViewerSpotIdx = 0;
+    liveViewerAddOpen = false;
+    liveViewerBusy = false;
+    liveViewerLastSig = "";
+    liveViewerLastAt = Date.now();
+    const trip = JSON.parse(JSON.stringify(room.draft));
+    mergeGuestIntoTrip(trip, liveGuestMedia);
+    liveViewerTrip = trip;
+    guestRoomLastSig = JSON.stringify([room.updatedAt || "", room.guestMedia || null]);
+    try { const u = new URL(location.href); u.searchParams.delete("room"); u.searchParams.delete("coop"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch(_) {}
+    if (!guestRoomTimer) guestRoomTimer = setInterval(() => trGuestPull(false), 1500);
+    return { ok: true };
+  }
+  async function trGuestPull(force) {
+    if (!isGuestCoop || !guestCoopCode || guestRoomBusy) return;
+    if (liveGuestUploading || (typeof burstCam !== "undefined" && (burstCam.processing || (burstCam.queue && burstCam.queue.length)))) return;
+    guestRoomBusy = true;
+    try {
+      const room = await trFetchRoom(guestCoopCode);
+      if (!room || !room.draft) return;
+      guestRoomMeta = room;
+      const gm = normalizeGuestMedia(room.guestMedia);
+      const sig = JSON.stringify([room.updatedAt || "", gm]);
+      if (!force && sig === guestRoomLastSig) {
+        const el = document.getElementById("lv-upd");
+        if (el && liveViewerLastAt) {
+          const s = new Date(liveViewerLastAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+          el.textContent = (liveViewerTrip && liveViewerTrip._saved ? "저장된 기록 · " : "1.5초마다 자동 업데이트 · ") + "최근 확인 " + s;
+        }
+        return;
+      }
+      guestRoomLastSig = sig;
+      liveGuestMedia = gm;
+      const trip = JSON.parse(JSON.stringify(room.draft));
+      mergeGuestIntoTrip(trip, gm);
+      liveViewerTrip = trip;
+      liveViewerLastAt = Date.now();
+      render();
+    } catch(_) {} finally { guestRoomBusy = false; }
+  }
+  function trGuestExit() {
+    if (guestRoomTimer) { clearInterval(guestRoomTimer); guestRoomTimer = null; }
+    const wasGuest = isGuestCoop;
+    isGuestCoop = false;
+    guestCoopCode = "";
+    guestRoomMeta = null;
+    guestRoomBusy = false;
+    guestRoomLastSig = "";
+    guestEntryOpen = false;
+    guestEntryErr = "";
+    guestEntryBusy = false;
+    guestEntryCode = "";
+    liveViewerTrip = null;
+    liveGuestMedia = { spots: {}, addedSpots: [] };
+    liveViewerUnlocked = false;
+    liveViewerLastSig = "";
+    liveViewerLastAt = 0;
+    liveViewerSpotIdx = 0;
+    liveViewerAddOpen = false;
+    try { const u = new URL(location.href); u.searchParams.delete("room"); u.searchParams.delete("coop"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch(_) {}
+    currentUser = loadUserFromStorage();
+    render();
+    if (wasGuest) toast("비회원 여행 함께 올리기에서 나왔어요");
+    if (currentUser) {
+      (async () => { try { await loadFamilyAccounts(); await Promise.all([loadTrips(), loadFamilyTrips()]); } catch(_) {} render(); })();
+    }
+  }
+  async function trShareGuestInvite() {
+    if (!hostRoom || !hostRoom.code) {
+      openHostRoomModal("create");
+      toast("먼저 여행 방을 만들면 카톡으로 공유할 수 있어요!");
+      return;
+    }
+    const url = trRoomUrl(hostRoom.code);
+    const title = "정종배 여행·추억 기록 비회원 함께 올리기";
+    const text = `✈️ 정종배 여행·추억 기록 비회원 함께 올리기 초대\n방 번호: ${hostRoom.code}\n인증번호: ${hostRoom.guestPwHint ? hostRoom.guestPwHint : "인증번호는 따로 알려 드립니다"}\n${url}`;
+    if (navigator.share) {
+      try { await navigator.share({ title, text }); return; }
+      catch(_) {}
+    }
+    const copied = await copyTextFallback(text);
+    toast(copied ? "📋 초대 문구를 복사했어요! 카톡 채팅방에 붙여넣기 하세요" : "공유를 열지 못해 링크 복사에 실패했어요");
+    if (!copied) alert(text);
+  }
+  function renderHostRoomModalHtml() {
+    const tab = hostRoomModalTab === "join" ? "join" : "create";
+    const tabBtn = (on, onBg, onInk) => `flex:1;min-height:36px;border:${on ? "0" : "1px solid #cbd5e1"};background:${on ? onBg : "#f8fafc"};color:${on ? onInk : "#0f172a"};border-radius:8px;font-weight:800;cursor:pointer`;
+    return `<div style="width:100%;max-width:410px;background:#fff;color:#0f172a;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);max-height:90vh;overflow:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <b style="font-size:15.5px;color:#0c2d48">✈️ 여행 함께 올리기 방 (연결번호)</b>
+        <button type="button" id="trm-close" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:5px 10px;font-weight:800;cursor:pointer">닫기</button>
+      </div>
+      ${hostRoom ? `<div id="trm-active" style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:11px;padding:10px;margin-bottom:10px;font-size:12.5px">
+        <div style="font-weight:900;color:#854d0e;margin-bottom:7px">💬 방 <b>${esc(hostRoom.code)}</b> 연결 중 · 👑 방장(메인)</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button type="button" id="trm-share" style="flex:1.15;min-height:36px;border:1px solid #e5ce00;background:#fee500;color:#191919;border-radius:8px;font-weight:900;cursor:pointer">💬 카톡/공유</button>
+          <button type="button" id="trm-copy" style="flex:1;min-height:36px;border:0;background:#0966a0;color:#fff;border-radius:8px;font-weight:800;cursor:pointer">📋 링크 복사</button>
+          <button type="button" id="trm-leave" style="min-height:36px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:8px;padding:0 9px;font-weight:800;cursor:pointer">나가기</button>
+        </div>
+      </div>` : ""}
+      <div style="display:flex;gap:5px;margin-bottom:10px">
+        <button type="button" id="trm-tab-c" style="${tabBtn(tab === "create", "#0966a0", "#fff")}">👑 방 만들기 (방장)</button>
+        <button type="button" id="trm-tab-j" style="${tabBtn(tab === "join", "#0f766e", "#fff")}">🔐 연결번호 입장</button>
+      </div>
+      <div id="trm-pane-c" style="${tab === "create" ? "" : "display:none"}">
+        <div style="font-size:12px;color:#475569;margin-bottom:8px;line-height:1.45">방을 만들면 <b>비회원</b>이 방 번호 + 비회원 비번으로 들어와 이 여행 기록에 사진·동영상을 함께 올릴 수 있어요.</div>
+        <div style="margin-bottom:7px"><label style="font-size:11.5px;font-weight:800;color:#475569">연결번호 (자동 생성 · 수정 가능)</label><input id="trm-c-code" maxlength="12" value="${esc(trRandCode())}" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:.05em"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
+          <div><label style="font-size:11.5px;font-weight:800;color:#475569">👑 메인 비번 (방장)</label><input id="trm-c-main" placeholder="예: 9999" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px"></div>
+          <div><label style="font-size:11.5px;font-weight:800;color:#475569">👥 비회원 비번</label><input id="trm-c-guest" placeholder="예: 1234" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px"></div>
+        </div>
+        <button type="button" id="trm-do-create" style="width:100%;min-height:42px;border:0;background:#0966a0;color:#fff;border-radius:10px;font-size:14px;font-weight:900;cursor:pointer">✓ 여행 방 만들고 공유 시작</button>
+      </div>
+      <div id="trm-pane-j" style="${tab === "join" ? "" : "display:none"}">
+        <div style="margin-bottom:7px"><label style="font-size:11.5px;font-weight:800;color:#475569">연결번호 (방 코드)</label><input id="trm-j-code" maxlength="12" placeholder="예: TR1234" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:.05em"></div>
+        <div style="margin-bottom:10px"><label style="font-size:11.5px;font-weight:800;color:#475569">비밀번호 (메인 또는 비회원 비번)</label><input id="trm-j-pw" type="password" placeholder="비밀번호" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px"></div>
+        <button type="button" id="trm-do-join" style="width:100%;min-height:42px;border:0;background:#0f766e;color:#fff;border-radius:10px;font-size:14px;font-weight:900;cursor:pointer">✓ 방 입장하기</button>
+      </div>
+      <div style="margin-top:10px;font-size:11px;color:#64748b;text-align:center;line-height:1.45">메인 비번은 방장(회원)용, 비회원 비번은 카톡으로 보내는 초대용이에요.</div>
+    </div>`;
+  }
+  function wireHostRoomModal(ov) {
+    const close = () => { ov.style.display = "none"; };
+    ov.querySelector("#trm-close").onclick = close;
+    ov.querySelector("#trm-tab-c").onclick = () => { hostRoomModalTab = "create"; refreshHostRoomModal(); };
+    ov.querySelector("#trm-tab-j").onclick = () => { hostRoomModalTab = "join"; refreshHostRoomModal(); };
+    const codeInp = ov.querySelector("#trm-c-code");
+    if (codeInp) codeInp.addEventListener("input", () => { const up = String(codeInp.value || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (codeInp.value !== up) codeInp.value = up; });
+    const jCode = ov.querySelector("#trm-j-code");
+    if (jCode) jCode.addEventListener("input", () => { const up = String(jCode.value || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (jCode.value !== up) jCode.value = up; });
+    const sh = ov.querySelector("#trm-share"); if (sh) sh.onclick = () => trShareGuestInvite();
+    const cp = ov.querySelector("#trm-copy"); if (cp) cp.onclick = async () => {
+      if (!hostRoom) return;
+      const copied = await copyTextFallback(trRoomUrl(hostRoom.code));
+      toast(copied ? "📋 비회원 초대 링크를 복사했어요!" : "링크 복사에 실패했어요");
+    };
+    const lv = ov.querySelector("#trm-leave"); if (lv) lv.onclick = () => {
+      clearHostRoomLocal();
+      refreshHostRoomModal();
+      render();
+      toast("여행 방에서 나갔어요");
+    };
+    ov.querySelector("#trm-do-create").onclick = async () => {
+      const code = (ov.querySelector("#trm-c-code").value || trRandCode()).trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12) || trRandCode();
+      const mp = ov.querySelector("#trm-c-main").value.trim();
+      const gp = ov.querySelector("#trm-c-guest").value.trim();
+      if (!mp || !gp) { alert("메인 비번과 비회원 비번을 모두 입력해 주세요."); return; }
+      if (mp === gp) { alert("메인 비번과 비회원 비번은 다르게 설정해 주세요."); return; }
+      const btn = ov.querySelector("#trm-do-create");
+      btn.disabled = true; btn.textContent = "⏳ 방 생성 중...";
+      const [mh, gh] = await Promise.all([trRoomHash(mp), trRoomHash(gp)]);
+      hostRoom = { code, role: "main", mainHash: mh, guestHash: gh, guestPwHint: gp, lastGuestMedia: { spots: {}, addedSpots: [] } };
+      saveHostRoom();
+      const ok = await trHostPushRoom();
+      btn.disabled = false; btn.textContent = "✓ 여행 방 만들고 공유 시작";
+      if (!ok) {
+        clearHostRoomLocal();
+        alert("방 서버 저장에 실패했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+        refreshHostRoomModal();
+        return;
+      }
+      refreshHostRoomModal();
+      render();
+      startHostRoomSync();
+      toast(`✅ 여행 방 ${code} 생성 완료! [비회원 함께 올리기]로 카톡 초대하세요`);
+    };
+    ov.querySelector("#trm-do-join").onclick = async () => {
+      const code = (ov.querySelector("#trm-j-code").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+      const pw = ov.querySelector("#trm-j-pw").value.trim();
+      if (!code) { alert("연결번호를 입력해 주세요."); return; }
+      if (!pw) { alert("비밀번호를 입력해 주세요."); return; }
+      const room = await trFetchRoom(code);
+      if (!room || !room.draft) { alert("방을 찾지 못했어요. 연결번호를 확인해 주세요."); return; }
+      const h = await trRoomHash(pw);
+      if (room.mainHash && h === room.mainHash) {
+        hostRoom = { code, role: "main", mainHash: room.mainHash, guestHash: room.guestHash || "", lastGuestMedia: normalizeGuestMedia(room.guestMedia) };
+        saveHostRoom();
+        liveDraft = JSON.parse(JSON.stringify(room.draft));
+        liveDraft.active = true;
+        liveDraft.spotIdx = 0;
+        if (!liveDraft.shareId) liveDraft.shareId = liveDraft.id;
+        saveLiveDraft();
+        close();
+        tab = "live";
+        render();
+        startHostRoomSync();
+        toast(`✅ 여행 방 ${code} 방장(메인)으로 입장 완료`);
+        return;
+      }
+      if (room.guestHash && h === room.guestHash) {
+        close();
+        const gres = await trGuestEnter(code, pw);
+        if (gres && gres.ok) { render(); toast(`✅ 비회원 여행 함께 올리기 입장 완료 · 방 ${code}`); }
+        else { alert((gres && gres.msg) || "입장하지 못했어요."); }
+        return;
+      }
+      alert("비밀번호가 맞지 않아요.");
+    };
+  }
+  function refreshHostRoomModal() {
+    const ov = document.getElementById("tr-room-ov");
+    if (!ov) return;
+    ov.innerHTML = renderHostRoomModalHtml();
+    wireHostRoomModal(ov);
+  }
+  function openHostRoomModal(tab) {
+    hostRoomModalTab = tab === "join" ? "join" : "create";
+    let ov = document.getElementById("tr-room-ov");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "tr-room-ov";
+      ov.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
+      ov.onclick = (e) => { if (e.target === ov) ov.style.display = "none"; };
+      document.body.appendChild(ov);
+    }
+    ov.style.display = "flex";
+    refreshHostRoomModal();
   }
 
   function renderMediaGrid(sp, spotIdx, allowDel, isGuest) {
@@ -1446,6 +1845,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           </div>
           <button type="button" class="btn small danger" data-act="cancel-live" style="padding:4px 9px;min-height:30px;font-size:11.5px;font-weight:800;flex-shrink:0">✕ 취소</button>
         </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+          <button type="button" data-act="tr-room-open" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;line-height:1.18"><span style="font-size:17px;line-height:1">🔗</span><span>방 만들기·입장</span></button>
+          <button type="button" data-act="tr-room-guest-share" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;border:1.5px solid #e5ce00;background:#fee500;color:#191919;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;line-height:1.18"><span style="font-size:17px;line-height:1">💬</span><span>비회원 함께 올리기</span></button>
+        </div>
+        ${hostRoom ? `<div style="margin:-2px 0 8px;padding:6px 9px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;font-size:11.5px;font-weight:800;color:#854d0e;display:flex;align-items:center;justify-content:space-between;gap:6px"><span>💬 비회원 함께 올리기 방 <b>${esc(hostRoom.code)}</b> 연결 중 · 방장</span><span style="font-weight:700;color:#a16207">자동 동기화</span></div>` : ""}
         <div style="display:grid;grid-template-columns:repeat(6, minmax(0, 1fr));gap:6px">
           <button type="button" data-act="live-sec" data-sec="basic" style="${lsqBtn("#dcfce7","#86efac","#166534",liveSec==="basic",false)}"><span style="font-size:18px;line-height:1">📝</span><span>기본</span></button>
           <button type="button" data-act="live-sec" data-sec="exp" style="${lsqBtn("#ffedd5","#fdba74","#9a3412",liveSec==="exp",false)}"><span style="font-size:18px;line-height:1">💰</span><span>경비${expCnt?`(${expCnt})`:""}</span></button>
@@ -1549,16 +1953,14 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           return `<button type="button" data-act="spot-jump" data-idx="${i}" style="padding:4px 9px;border-radius:999px;font-size:11.5px;font-weight:800;cursor:pointer;border:1px solid ${i===sIdx?"#166534":"#cbd5e1"};background:${i===sIdx?"#166534":"#f8fafc"};color:${i===sIdx?"#fff":"#334155"}">${esc(s.title || ("장면 "+(i+1)))}${cnt ? " · " + cnt : ""}</button>`;
         }).join("")}</div>` : ""}
 
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px">
-          <label for="tr-host-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
-          <label for="tr-host-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
-          <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
+        <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:6px">
+          ${trMediaTile("label", 'for="tr-host-cam"', "📷", "카메라", "#fef2f2", "#fca5a5", "#b91c1c")}
+          ${trMediaTile("label", 'for="tr-host-vid-cam"', "🎥", "동영상 찍기", "#dbeafe", "#60a5fa", "#1d4ed8")}
+          ${trMediaTile("button", 'type="button" data-act="open-burst-cam" data-mode="host" data-media="photo"', "⚡", "연속 촬영", "#dcfce7", "#4ade80", "#166534")}
+          ${trMediaTile("label", 'for="tr-host-file"', "🖼️", "사진 여러 장", "#fff7ed", "#fdba74", "#9a3412")}
+          ${trMediaTile("label", 'for="tr-host-vid-file"', "🎬", "동영상 여러 개", "#ede9fe", "#a78bfa", "#5b21b6")}
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <label for="tr-host-file" class="btn small" style="flex:1;justify-content:center;min-height:38px;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
-          <label for="tr-host-all-file" class="btn small" style="justify-content:center;min-height:38px;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
-          ${(sp.photos?.length) ? `<button class="btn small" data-act="ai-suggest" style="min-height:38px;background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:800">✨ AI 추천</button>` : ""}
-        </div>
+        ${(sp.photos?.length) ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn small" data-act="ai-suggest" style="min-height:38px;background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:800">✨ AI 추천</button></div>` : ""}
         ${aiSuggestion ? `
           <div style="margin-bottom:10px;padding:10px;border-radius:10px;background:#fefce8;border:1px solid #fde047;font-size:12.5px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
@@ -1729,9 +2131,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const pinSet = !!String(t.livePin || "").trim();
     const updStr = liveViewerLastAt ? new Date(liveViewerLastAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "";
 
-    const guestBox = !pinSet
+    const guestBox = (!pinSet && !isGuestCoop)
       ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:#64748b">🔒 호스트가 업로드 비밀번호를 설정하면 동반자도 사진·동영상을 올릴 수 있어요.</div>`
-      : (!liveViewerUnlocked
+      : ((!liveViewerUnlocked && !isGuestCoop)
         ? `<div style="margin-top:10px;padding:12px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1">
             <div style="font-size:13px;font-weight:700;margin-bottom:8px">🔐 동반자 사진·동영상 올리기 (인증번호 입력)</div>
             <div style="display:flex;gap:8px">
@@ -1741,7 +2143,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           </div>`
         : `<div style="margin-top:10px;padding:12px;border-radius:10px;background:#f0fdf4;border:1.5px solid #86efac">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-              <b style="font-size:13px;color:#166534">🔓 동반자 사진·동영상 올리기</b>
+              <b style="font-size:13px;color:#166534">🔓 ${isGuestCoop ? "사진·동영상 함께 올리기" : "동반자 사진·동영상 올리기"}</b>
               <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
                 <button class="btn small" data-act="lv-spot-prev">◀</button>
                 <select id="lv-spot-sel" class="inp" style="width:auto;padding:4px 8px;font-size:12.5px;font-weight:700">${spotOpts}</select>
@@ -1760,14 +2162,12 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
                   <button class="btn small primary" data-act="lv-add-spot-submit">장면 추가하기</button>
                 </div>
               </div>` : ""}
-            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px">
-              <label for="tr-guest-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
-              <label for="tr-guest-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
-              <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
-            </div>
-            <div style="display:flex;gap:8px">
-              <label for="tr-guest-file" class="btn small" style="flex:1;min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
-              <label for="tr-guest-all-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
+            <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:6px">
+              ${trMediaTile("label", 'for="tr-guest-cam"', "📷", "카메라", "#fef2f2", "#fca5a5", "#b91c1c")}
+              ${trMediaTile("label", 'for="tr-guest-vid-cam"', "🎥", "동영상 찍기", "#dbeafe", "#60a5fa", "#1d4ed8")}
+              ${trMediaTile("button", 'type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo"', "⚡", "연속 촬영", "#dcfce7", "#4ade80", "#166534")}
+              ${trMediaTile("label", 'for="tr-guest-file"', "🖼️", "사진 여러 장", "#fff7ed", "#fdba74", "#9a3412")}
+              ${trMediaTile("label", 'for="tr-guest-vid-file"', "🎬", "동영상 여러 개", "#ede9fe", "#a78bfa", "#5b21b6")}
             </div>
             <div id="lv-guest-upload-status" style="display:${(liveGuestUploadMsg||liveGuestUploadErr)?"block":"none"};margin-top:8px;padding:7px 10px;border-radius:8px;border:1px solid ${liveGuestUploadErr?"#fecaca":"#bfdbfe"};background:${liveGuestUploadErr?"#fef2f2":"#eff6ff"};color:${liveGuestUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveGuestUploadErr || liveGuestUploadMsg)}</div>
           </div>`);
@@ -1801,7 +2201,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           </div>
           ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">📍 ${esc(sp.place)}</div>` : ""}
           ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
-          ${renderMediaGrid(sp, i, liveViewerUnlocked, true)}
+          ${renderMediaGrid(sp, i, (liveViewerUnlocked && !isGuestCoop), true)}
         </div>
       `).join("")}
     </div>`;
@@ -1841,7 +2241,33 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         <input id="su-pass2" class="inp" type="password" placeholder="비밀번호 다시 입력">
         <div style="margin-top:14px"><button class="btn primary" data-act="do-signup" style="width:100%;min-height:44px">가입 신청하기</button></div>
       `}
+      <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)">
+        <button type="button" class="btn" data-act="open-guest-entry" style="width:100%;min-height:46px;font-size:14px;font-weight:900;background:#fee500;border:1.5px solid #e5ce00;color:#191919">💬 방 번호로 여행 함께 올리기 (비회원)</button>
+      </div>
     </div>`;
+  }
+
+  function renderGuestEntry() {
+    return `<div class="card" style="max-width:440px;margin:0 auto">
+      <h3 style="margin:0 0 6px;font-size:18px">🔴 비회원 여행 함께 올리기</h3>
+      <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px;line-height:1.55">방장에게 받은 <b>방 번호</b>와 <b>인증번호</b>를 입력하면<br>로그인 없이 진행 중인 여행 기록의 장면·사진·동영상을 보고 함께 올릴 수 있어요.</p>
+      <label class="lbl" for="guest-room-code">방 번호</label>
+      <input id="guest-room-code" class="inp" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="예: TR1234" maxlength="12" value="${esc(guestEntryCode || "")}" style="text-transform:uppercase;letter-spacing:.06em;font-weight:900;font-size:16px">
+      <label class="lbl" for="guest-pin">인증번호 (PIN)</label>
+      <input id="guest-pin" class="inp" type="password" autocomplete="off" autocapitalize="off" placeholder="인증번호 입력">
+      ${guestEntryErr ? `<div style="margin-top:10px;padding:8px 10px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;font-size:12.5px;color:#991b1b;font-weight:700">⚠️ ${esc(guestEntryErr)}</div>` : ""}
+      <div style="margin-top:14px"><button type="button" class="btn primary" data-act="guest-enter" ${guestEntryBusy ? "disabled" : ""} style="width:100%;min-height:46px;font-size:15px;font-weight:900">${guestEntryBusy ? "⏳ 확인 중..." : "✓ 입장하기"}</button></div>
+      <button type="button" class="btn small" data-act="guest-entry-back" style="width:100%;min-height:40px;margin-top:8px;justify-content:center;font-weight:800">← 일반 로그인 화면</button>
+      <div style="margin-top:12px;padding:9px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.5">비회원 모드에서는 이 방의 여행 장면 보기와<br>사진·동영상 함께 올리기만 가능해요.</div>
+    </div>`;
+  }
+
+  function renderGuestCoop() {
+    ensureMediaInputs();
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;font-size:12.5px;font-weight:900;color:#991b1b">
+        <span>🔴 비회원 여행 함께 올리기 중 · 방 ${esc(guestCoopCode)}</span>
+        <button type="button" class="btn small" data-act="guest-exit" style="min-height:34px;font-weight:900;background:#fff;border:1px solid #fca5a5;color:#b91c1c">🚪 나가기</button>
+      </div>` + renderLiveViewer();
   }
 
   function renderFamilyList() {
@@ -1988,16 +2414,22 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const app = document.getElementById("app");
     const hdr = document.getElementById("hdr-user");
     if (hdr) {
-      hdr.innerHTML = isLiveViewer
-        ? "동반자 보기"
-        : (currentUser ? `${esc(currentUser.name || currentUser.username)} 님 <button class="top-link" data-act="do-logout" style="margin-left:4px;cursor:pointer">로그아웃</button>` : "");
+      hdr.innerHTML = isGuestCoop
+        ? "비회원 함께 올리기"
+        : (isLiveViewer
+          ? "동반자 보기"
+          : (currentUser ? `${esc(currentUser.name || currentUser.username)} 님 <button class="top-link" data-act="do-logout" style="margin-left:4px;cursor:pointer">로그아웃</button>` : ""));
+    }
+    if (isGuestCoop) {
+      app.innerHTML = renderGuestCoop();
+      return;
     }
     if (isLiveViewer) {
       app.innerHTML = renderLiveViewer();
       return;
     }
     if (!currentUser) {
-      app.innerHTML = renderLogin();
+      app.innerHTML = guestEntryOpen ? renderGuestEntry() : renderLogin();
       return;
     }
     if (currentUser.role === "personal" && (tab === "family" || tab === "admin")) tab = "live";
@@ -2431,7 +2863,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       return shown.map(x => ({ type: x.type, src: x.src, label: x.label }));
     }
     let srcTrip = null;
-    if (isLiveViewer) srcTrip = liveViewerTrip;
+    if (isGuestCoop || isLiveViewer) srcTrip = liveViewerTrip;
     else if (tab === "list") srcTrip = trips.find(x => x.id === openedTripId);
     else if (tab === "family") srcTrip = familyTrips.find(x => x.id === openedTripId);
     else srcTrip = liveDraft;
@@ -2563,6 +2995,55 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const t = e.target.closest("[data-act]");
     if (!t) return;
     const a = t.dataset.act;
+
+    if (isGuestCoop) {
+      const guestAllowed = ["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","lv-refresh","lv-spot-prev","lv-spot-next","lv-toggle-add-spot","lv-add-spot-submit","open-burst-cam"];
+      if (!guestAllowed.includes(a)) { toast("비회원 여행 함께 올리기에서는 이 방 보기와 함께 올리기만 할 수 있어요"); return; }
+    }
+    if (a === "open-guest-entry") {
+      guestEntryOpen = true; guestEntryErr = ""; guestEntryBusy = false;
+      render();
+      setTimeout(() => { try { const el = document.getElementById(guestEntryCode ? "guest-pin" : "guest-room-code"); if (el) el.focus(); } catch(_) {} }, 80);
+      return;
+    }
+    if (a === "guest-entry-back") {
+      guestEntryOpen = false; guestEntryErr = ""; guestEntryBusy = false;
+      currentUser = loadUserFromStorage();
+      try { const u = new URL(location.href); u.searchParams.delete("room"); u.searchParams.delete("coop"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch(_) {}
+      render();
+      if (currentUser) { (async () => { try { await loadFamilyAccounts(); await Promise.all([loadTrips(), loadFamilyTrips()]); } catch(_) {} render(); })(); }
+      return;
+    }
+    if (a === "guest-enter") {
+      const codeEl = document.getElementById("guest-room-code");
+      const pinEl = document.getElementById("guest-pin");
+      const code = String(codeEl ? codeEl.value : "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+      const pin = String(pinEl ? pinEl.value : "").trim();
+      guestEntryCode = code;
+      if (!code) { guestEntryErr = "방 번호를 입력해 주세요."; render(); return; }
+      if (!pin) { guestEntryErr = "인증번호를 입력해 주세요."; render(); return; }
+      guestEntryErr = ""; guestEntryBusy = true;
+      const btn = document.querySelector('[data-act="guest-enter"]');
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ 확인 중..."; }
+      const gres = await trGuestEnter(code, pin);
+      guestEntryBusy = false;
+      if (gres && gres.ok) {
+        render();
+        toast(`✅ 비회원 여행 함께 올리기 입장 완료 · 방 ${guestCoopCode}`);
+      } else {
+        guestEntryErr = (gres && gres.msg) || "입장하지 못했어요. 다시 시도해 주세요.";
+        render();
+      }
+      return;
+    }
+    if (a === "guest-exit") {
+      if (!isGuestCoop) return;
+      if (!confirm("비회원 여행 함께 올리기에서 나갈까요?")) return;
+      trGuestExit();
+      return;
+    }
+    if (a === "tr-room-open") { openHostRoomModal("create"); return; }
+    if (a === "tr-room-guest-share") { await trShareGuestInvite(); return; }
 
     if (a === "open-photo") {
       openMediaGallery(t.dataset.src, "photo");
@@ -2889,6 +3370,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     }
     if (a === "cancel-live") {
       if (!confirm("작성 중인 라이브 기록을 취소할까요?")) return;
+      if (hostRoom) clearHostRoomLocal();
       liveDraft = null; saveLiveDraft(); render(); toast("취소했어요."); return;
     }
     if (a === "tr-undo") {
@@ -2983,11 +3465,21 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       finalTrip._saved = true;
       finalTrip.savedAt = Date.now();
       if (gm) mergeGuestIntoTrip(finalTrip, gm);
+      if (hostRoom && hostRoom.code) {
+        try {
+          const roomNow = await trFetchRoom(hostRoom.code);
+          if (roomNow && roomNow.guestMedia) mergeGuestIntoTrip(finalTrip, normalizeGuestMedia(roomNow.guestMedia));
+        } catch(_) {}
+      }
       const idx = trips.findIndex(x => x.id === finalTrip.id);
       if (idx >= 0) trips[idx] = finalTrip; else trips.unshift(finalTrip);
       const ok = await saveTrips();
       if (!ok) { toast("저장에 실패했어요. 다시 시도해 주세요."); return; }
       await uploadJson(`travel-live/${currentUser.id}/${sid}.json`, finalTrip);
+      if (hostRoom && hostRoom.code) {
+        try { await trHostPushRoomWithDraft(finalTrip); } catch(_) {}
+        clearHostRoomLocal();
+      }
       liveDraft = null; saveLiveDraft();
       openedTripId = finalTrip.id;
       tab = "list";
@@ -3242,7 +3734,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       uploadJson(`travel-live/${currentUser.id}/${sid}.json`, payload);
       return;
     }
-    if (a === "lv-refresh") { loadLiveViewer(true); return; }
+    if (a === "lv-refresh") { if (isGuestCoop) { trGuestPull(true); } else { loadLiveViewer(true); } return; }
     if (a === "lv-unlock") {
       const pin = String(document.getElementById("lv-pin-inp")?.value || "").trim();
       const targetPin = String(liveViewerTrip?.livePin || "").trim();
@@ -3257,10 +3749,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     }
     if (a === "lv-spot-prev") { liveViewerSpotIdx = Math.max(0, liveViewerSpotIdx - 1); render(); return; }
     if (a === "lv-spot-next") { liveViewerSpotIdx = Math.min((liveViewerTrip?.spots?.length||1)-1, liveViewerSpotIdx + 1); render(); return; }
-    if (a === "lv-toggle-add-spot" && isLiveViewer && liveViewerUnlocked) {
+    if (a === "lv-toggle-add-spot" && ((isLiveViewer && liveViewerUnlocked) || isGuestCoop)) {
       liveViewerAddOpen = !liveViewerAddOpen; render(); return;
     }
-    if (a === "lv-add-spot-submit" && isLiveViewer && liveViewerUnlocked) {
+    if (a === "lv-add-spot-submit" && ((isLiveViewer && liveViewerUnlocked) || isGuestCoop)) {
       const title = String(document.getElementById("lv-new-sp-title")?.value || "").trim() || `동반자 장면 ${(liveViewerTrip?.spots?.length||0) + 1}`;
       const place = String(document.getElementById("lv-new-sp-place")?.value || "").trim();
       const note = String(document.getElementById("lv-new-sp-note")?.value || "").trim();
@@ -3269,7 +3761,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       liveGuestMedia.addedSpots.push(newSp);
       liveGuestUploading = true;
       try {
-        const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+        const ok = await guestPersistMedia();
         if (!ok) { toast("장면 추가에 실패했어요."); return; }
         mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
         liveViewerSpotIdx = (liveViewerTrip?.spots?.length || 1) - 1;
@@ -3308,6 +3800,12 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   });
 
   document.addEventListener("input", (e) => {
+    if (e.target && e.target.id === "guest-room-code") {
+      const up = String(e.target.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (e.target.value !== up) e.target.value = up;
+      guestEntryCode = up;
+      return;
+    }
     if (!liveDraft) return;
     const sp = liveDraft.spots?.[liveDraft.spotIdx || 0];
     const id = e.target.id;
@@ -3337,6 +3835,13 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           : e.target.value;
       }
       return;
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target && (e.target.id === "guest-pin" || e.target.id === "guest-room-code")) {
+      e.preventDefault();
+      const btn = document.querySelector('[data-act="guest-enter"]');
+      if (btn) btn.click();
     }
   });
   document.addEventListener("change", async (e) => {
@@ -3489,7 +3994,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       return;
     }
 
-    if ((id === "tr-guest-cam" || id === "tr-guest-file" || id === "tr-guest-all-file" || id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && isLiveViewer && liveViewerUnlocked) {
+    if ((id === "tr-guest-cam" || id === "tr-guest-file" || id === "tr-guest-all-file" || id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && ((isLiveViewer && liveViewerUnlocked) || isGuestCoop)) {
       const isCamShot = id === "tr-guest-cam";
       const isVidCam = id === "tr-guest-vid-cam";
       const fs = [...e.target.files];
@@ -3520,7 +4025,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
               const dh = dataUrlSigHash(d);
               if (dh && pStore.hashes.includes(dh)) { dupP++; continue; }
               if (d) {
-                spot.photos.push(await uploadPhotoToCloud(d, liveId));
+                spot.photos.push(await uploadPhotoToCloud(d, guestUploadTripId()));
                 if (sig) { pStore.sigs.push(sig); seenSigs.add("p:" + sig); }
                 if (dh) pStore.hashes.push(dh);
                 addedP++;
@@ -3535,7 +4040,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
               if (isVidCam) saveCapturedToPhone(f, makeMediaFilename(`travel_s${s + 1}`, (f.name||"").split(".").pop() || "mp4"));
               const mb = (f.size / (1024 * 1024)).toFixed(1);
               setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편)`, false, false);
-              const up = await uploadVideoToCloud(f, liveId, pct => {
+              const up = await uploadVideoToCloud(f, guestUploadTripId(), pct => {
                 setStatusBox("lv-guest-upload-status", `⏳ #${s+1} 동영상 올리는 중... (${vIdx + 1}/${vidFiles.length}편) ${pct}% (${mb}MB)`, false, false);
               });
               if (up) { spot.videos.push(up); if (sig) { vSigs.push(sig); seenSigs.add("v:" + sig); } addedV++; }
@@ -3544,7 +4049,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           const dupTotal = dupP + dupV;
           if (addedP || addedV) {
             setStatusBox("lv-guest-upload-status", `⏳ 저장 마무리 중...`, false, false);
-            const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+            const ok = await guestPersistMedia();
             if (!ok) throw new Error("저장에 실패했어요.");
             mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
             setStatusBox("lv-guest-upload-status", failed ? `⚠️ ${failed}개 파일은 건너뛰었어요.` : (dupTotal ? `중복 ${dupTotal}개는 빼고 올렸어요.` : ""), false, false);
@@ -3611,12 +4116,12 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         if (item.kind === "video") {
           const f = item.file;
           if (item.mode === "guest") {
-            if (!isLiveViewer || !liveViewerUnlocked) continue;
+            if (!((isLiveViewer && liveViewerUnlocked) || isGuestCoop)) continue;
             if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
-            const up = await uploadVideoToCloud(f, liveId, pct => { burstCam.vidPct = pct; updateBurstStatusUI(); });
+            const up = await uploadVideoToCloud(f, guestUploadTripId(), pct => { burstCam.vidPct = pct; updateBurstStatusUI(); });
             if (up) {
               liveGuestMedia.spots[s].videos.push(up);
-              const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+              const ok = await guestPersistMedia();
               if (ok) {
                 mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
                 burstCam.vidUploaded++;
@@ -3638,10 +4143,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           }
         } else {
           if (item.mode === "guest") {
-            if (!isLiveViewer || !liveViewerUnlocked) continue;
+            if (!((isLiveViewer && liveViewerUnlocked) || isGuestCoop)) continue;
             if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
-            liveGuestMedia.spots[s].photos.push(await uploadPhotoToCloud(item.dataUrl, liveId));
-            const ok = await uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
+            liveGuestMedia.spots[s].photos.push(await uploadPhotoToCloud(item.dataUrl, guestUploadTripId()));
+            const ok = await guestPersistMedia();
             if (ok) {
               mergeGuestIntoTrip(liveViewerTrip, liveGuestMedia);
               burstCam.uploaded++;
@@ -3901,7 +4406,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   async function openBurstCamera(mode, mediaType = "photo") {
     const m = mode === "guest" ? "guest" : "host";
     const mt = mediaType === "video" ? "video" : "photo";
-    if (m === "guest" && (!isLiveViewer || !liveViewerUnlocked)) return;
+    if (m === "guest" && !((isLiveViewer && liveViewerUnlocked) || isGuestCoop)) return;
     if (m === "host" && !liveDraft) return;
     const s = m === "guest" ? (liveViewerSpotIdx || 0) : (liveDraft.spotIdx || 0);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || (mt === "video" && typeof MediaRecorder === "undefined")) {
@@ -4024,10 +4529,21 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (isLiveViewer) {
       await loadLiveViewer(true);
       if (!liveViewerTimer) liveViewerTimer = setInterval(() => loadLiveViewer(false), 1500);
+    } else if (guestRoomParam) {
+      // ?room= / ?coop= : 로그인 화면 대신 방 번호가 미리 채워진 비회원 인증번호 입력 화면
+      currentUser = null;
+      guestEntryOpen = true;
+      guestEntryCode = guestRoomParam;
+      render();
     } else {
       currentUser = loadUserFromStorage();
       liveDraft = loadLiveDraft();
+      hostRoom = loadHostRoom();
       render();
+      if (hostRoom) {
+        if (liveDraft && liveDraft.active && currentUser) startHostRoomSync();
+        else clearHostRoomLocal();
+      }
       if (currentUser) {
         try {
           // 일시 오류로 목록을 못 읽었을 때는 로그아웃시키지 않고 저장된 로그인 상태를 유지합니다.
@@ -4085,7 +4601,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       setTimeout(() => { leaving = false; }, 1500);
       return;
     }
-    const opener = t.closest("[data-act='live-hole-pop'],[data-act='sb-coop-open'],[data-act='open-auth'],[data-act='open-auth-signup'],[data-act='view-photo'],[data-act='view-video'],#btn-coop-open,#btn-share-img,[data-edit-p],[data-hole-tap]");
+    const opener = t.closest("[data-act='live-hole-pop'],[data-act='sb-coop-open'],[data-act='tr-room-open'],[data-act='tr-room-guest-share'],[data-act='open-guest-entry'],[data-act='open-auth'],[data-act='open-auth-signup'],[data-act='view-photo'],[data-act='view-video'],#btn-coop-open,#btn-share-img,[data-edit-p],[data-hole-tap]");
     if (opener) pushPopupGuard();
   }, true);
   function exitNow() {
@@ -4151,6 +4667,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const sbc = document.getElementById("sb-coop-ov");
     if (sbc && sbc.style.display !== "none" && getComputedStyle(sbc).display !== "none") {
       sbc.style.display = "none";
+      return true;
+    }
+    const trmOv = document.getElementById("tr-room-ov");
+    if (trmOv && trmOv.style.display !== "none" && getComputedStyle(trmOv).display !== "none") {
+      trmOv.style.display = "none";
       return true;
     }
     const openOv = document.querySelector(".ov.open");
