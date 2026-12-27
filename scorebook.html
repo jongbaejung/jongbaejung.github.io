@@ -3173,6 +3173,8 @@ async function pushGuestMedia(uid, sid, gm) {
 }
 async function deleteLiveShareFromCloud(sid) {
   if (!sid || !currentUser || !navigator.onLine) return;
+  const isDraftId = /^live-/.test(String(sid || ""));
+  if (!isDraftId) return;
   try {
     await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/live/${currentUser.id}/${sid}.json`, {
       method: "DELETE",
@@ -9284,7 +9286,7 @@ document.addEventListener("click", async e=>{
     if(confirm(wasEdit ? "라운드 수정을 취소할까요?" : "진행 중인 라운드 입력을 삭제할까요?")){
       liveDraft = { active: false };
       saveLiveDraft();
-      if(oldSid) deleteLiveShareFromCloud(oldSid);
+      if (!wasEdit && oldSid && /^live-/.test(String(oldSid))) deleteLiveShareFromCloud(oldSid);
       if(wasEdit) tab = "rounds";
       render();
       toast(wasEdit ? "수정을 취소했어요" : "입력을 삭제했어요");
