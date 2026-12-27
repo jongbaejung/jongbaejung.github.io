@@ -5590,11 +5590,8 @@ function roundFun(r){
 }
 function funBlock(r){
   const fl=roundFun(r);
-  return `<div class="gp-sec">${fl.length?`<h4>🎙️ 오늘의 라운드 리포트 <small>스코어로 본 재미 분석</small></h4><ul class="gp-notes">${fl.map(l=>`<li><span aria-hidden="true">${l.e}</span><span>${esc(l.t)}</span></li>`).join("")}</ul>`:""}
-    <div class="row" style="gap:8px;margin-top:10px;">
-      <button class="btn small primary" style="background:#1b4332;border-color:#1b4332;color:#fff;font-weight:700;" data-act="share-card-img" data-id="${esc(r.id)}">📸 스코어카드 이미지로 공유</button>
-      <button class="btn small" data-act="share" data-kind="round" data-id="${esc(r.id)}">📝 텍스트로 공유</button>
-    </div></div>`;
+  if(!fl.length) return "";
+  return `<div class="gp-sec"><h4>🎙️ 오늘의 라운드 리포트 <small>스코어로 본 재미 분석</small></h4><ul class="gp-notes">${fl.map(l=>`<li><span aria-hidden="true">${l.e}</span><span>${esc(l.t)}</span></li>`).join("")}</ul></div>`;
 }
 /* 부가 설명을 바탕으로 쓰는 라운드 이야기 */
 let storyBusy=null;
