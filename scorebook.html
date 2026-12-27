@@ -4272,11 +4272,12 @@ function viewLiveInput() {
       <button type="button" data-act="live-share-card-img" style="min-height:58px;border-radius:12px;border:1.5px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">📸</span><span>스코어카드<br>저장</span></button>
       <button type="button" data-act="guest-exit" style="min-height:58px;border-radius:12px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🚪</span><span>나가기</span></button>
     </div>`
-    : `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px">
-  <button type="button" data-act="sb-coop-open" style="min-height:58px;border-radius:12px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🔗</span><span>방 만들기<br>·입장</span></button>
-  <button type="button" data-act="live-share-card-img" style="min-height:58px;border-radius:12px;border:1.5px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">📸</span><span>스코어카드<br>저장</span></button>
-  <button type="button" data-act="live-save" style="min-height:58px;border-radius:12px;border:1.5px solid #4ade80;background:#dcfce7;color:#166534;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">💾</span><span>${liveDraft.editingId ? "라운드<br>수정저장" : "라운드<br>종료저장"}</span></button>
-  <button type="button" data-act="live-cancel" style="min-height:58px;border-radius:12px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🗑️</span><span>${liveDraft.editingId ? "수정<br>취소" : "이 라운드<br>삭제"}</span></button>
+    : `<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:8px">
+  <button type="button" data-act="sb-coop-open" style="min-height:58px;border-radius:12px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:11px;font-weight:900;cursor:pointer;padding:6px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🔗</span><span>방 만들기<br>·입장</span></button>
+  <button type="button" data-act="sb-coop-guest-share" style="min-height:58px;border-radius:12px;border:1.5px solid #e5ce00;background:#fee500;color:#191919;font-size:11px;font-weight:900;cursor:pointer;padding:6px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">💬</span><span>비회원<br>함께 입력</span></button>
+  <button type="button" data-act="live-share-card-img" style="min-height:58px;border-radius:12px;border:1.5px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:11px;font-weight:900;cursor:pointer;padding:6px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">📸</span><span>스코어카드<br>저장</span></button>
+  <button type="button" data-act="live-save" style="min-height:58px;border-radius:12px;border:1.5px solid #4ade80;background:#dcfce7;color:#166534;font-size:11px;font-weight:900;cursor:pointer;padding:6px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">💾</span><span>${liveDraft.editingId ? "라운드<br>수정저장" : "라운드<br>종료저장"}</span></button>
+  <button type="button" data-act="live-cancel" style="min-height:58px;border-radius:12px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:11px;font-weight:900;cursor:pointer;padding:6px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🗑️</span><span>${liveDraft.editingId ? "수정<br>취소" : "이 라운드<br>삭제"}</span></button>
 </div>`;
   return `<div class="card live-card">
     ${lvTravelRow}
@@ -4285,7 +4286,6 @@ function viewLiveInput() {
     <div id="sb-coop-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 10px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd">
       <span id="sb-coop-status" style="font-size:12px;font-weight:800;color:#074f7e"></span>
       <div style="display:flex;gap:4px;flex-shrink:0">
-        <button type="button" data-act="sb-coop-invite" id="sb-coop-invite-btn" style="border:1px solid #fca5a5;background:#fff;color:#b91c1c;font-size:11.5px;font-weight:900;padding:4px 8px;border-radius:8px;cursor:pointer">🔗 비회원 초대</button>
         <button type="button" data-act="sb-coop-sync" id="sb-coop-sync-btn" style="border:1px solid #93c5fd;background:#fff;color:#074f7e;font-size:11.5px;font-weight:900;padding:4px 8px;border-radius:8px;cursor:pointer">🔄 동기화</button>
       </div>
     </div>
@@ -11424,12 +11424,22 @@ window.__sbBridge = {
   function guestInviteUrl(){
     return `${location.origin}${location.pathname}?room=${encodeURIComponent(coop ? coop.code : "")}`;
   }
-  async function copyGuestInvite(){
-    if (!coop || !coop.code){ if (typeof toast === "function") toast("먼저 방을 만들거나 입장해 주세요"); return; }
+  async function shareGuestInvite(){
+    if (!coop || !coop.code){
+      openModal();
+      if (typeof toast === "function") toast("먼저 방을 만들면 카톡으로 공유할 수 있어요!");
+      return;
+    }
     const url = guestInviteUrl();
-    const copied = await copyFallback(url);
-    if (typeof toast === "function") toast(copied ? "📋 비회원 초대 링크 복사 완료! 방 번호·인증번호를 함께 알려 주세요" : "링크 복사에 실패했어요");
-    if (!copied) alert(url);
+    const title = "정종배 스코어북 비회원 함께 입력";
+    const text = `⛳ 정종배 스코어북 비회원 함께 입력 초대\n방 번호: ${coop.code}\n인증번호: ${coop.guestPwHint ? coop.guestPwHint : "인증번호는 따로 알려 드립니다"}\n${url}`;
+    if (navigator.share){
+      try { await navigator.share({ title, text }); return; }
+      catch(_) {}
+    }
+    const copied = await copyFallback(text);
+    if (typeof toast === "function") toast(copied ? "📋 초대 문구를 복사했어요! 카톡 채팅방에 붙여넣기 하세요" : "공유를 열지 못해 링크 복사에 실패했어요");
+    if (!copied) alert(text);
   }
   function updateBar(){
     const bar = document.getElementById("sb-coop-bar");
@@ -11461,7 +11471,6 @@ window.__sbBridge = {
             <button type="button" id="sbc-copy" style="flex:1;min-height:36px;border:0;background:#0966a0;color:#fff;border-radius:8px;font-weight:800;cursor:pointer">📋 링크 복사</button>
             <button type="button" id="sbc-leave" style="min-height:36px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:8px;padding:0 9px;font-weight:800;cursor:pointer">나가기</button>
           </div>
-          <button type="button" id="sbc-invite" style="width:100%;margin-top:6px;min-height:34px;border:1px dashed #fca5a5;background:#fff;color:#b91c1c;border-radius:8px;font-weight:900;cursor:pointer">🔗 비회원 초대 링크 복사 (?room=${coop ? coop.code : ""})</button>
         </div>
         <div style="display:flex;gap:5px;margin-bottom:10px">
           <button type="button" id="sbc-tab-c" style="flex:1;min-height:36px;border:0;background:#0966a0;color:#fff;border-radius:8px;font-weight:800;cursor:pointer">👑 방 만들기 (메인)</button>
@@ -11510,7 +11519,7 @@ window.__sbBridge = {
         updateBar(); refreshActive();
         const act = ov.querySelector("#sbc-active");
         if (act) act.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        if (typeof toast === "function") toast(`✅ 방 ${code} 생성 완료! 아래 [카톡/공유]로 초대하세요`);
+        if (typeof toast === "function") toast(`✅ 방 ${code} 생성 완료! 한 번 닫고 위 [비회원 함께 입력] 또는 아래 [카톡/공유]로 초대하세요`);
       };
       ov.querySelector("#sbc-do-join").onclick = async () => {
         const code = (ov.querySelector("#sbc-j-code").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -11547,8 +11556,6 @@ window.__sbBridge = {
         if (typeof toast === "function") toast(copied ? "📋 링크 복사 완료!" : "링크 복사에 실패했어요");
         if (!copied) alert(url);
       };
-      const invBtn = ov.querySelector("#sbc-invite");
-      if (invBtn) invBtn.onclick = () => copyGuestInvite();
       ov.querySelector("#sbc-leave").onclick = () => {
         coop = null; saveCoop(); updateBar(); refreshActive();
         if (typeof toast === "function") toast("방에서 나갔어요");
@@ -11570,7 +11577,7 @@ window.__sbBridge = {
     ov.style.display = "flex";
   }
   document.addEventListener("click", (e) => {
-    const b = e.target && e.target.closest && e.target.closest("[data-act='sb-coop-open'],[data-act='sb-coop-sync'],[data-act='sb-coop-invite']");
+    const b = e.target && e.target.closest && e.target.closest("[data-act='sb-coop-open'],[data-act='sb-coop-sync'],[data-act='sb-coop-guest-share']");
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
     if (b.dataset.act === "sb-coop-open") {
@@ -11578,7 +11585,10 @@ window.__sbBridge = {
       openModal();
     }
     else if (b.dataset.act === "sb-coop-sync") pullRoom(false);
-    else if (b.dataset.act === "sb-coop-invite") copyGuestInvite();
+    else if (b.dataset.act === "sb-coop-guest-share") {
+      if (window.__sbGuest && window.__sbGuest.isGuest && window.__sbGuest.isGuest()) { if (typeof toast === "function") toast("비회원 공동 입력 모드에서는 공유할 수 없어요"); return; }
+      shareGuestInvite();
+    }
   }, true);
   // Sync bar after any render & handle ?sbroom= URL param
   let pushTimer = null;
@@ -11706,7 +11716,7 @@ window.__sbBridge = {
       setTimeout(() => { leaving = false; }, 1500);
       return;
     }
-    const opener = t.closest("[data-act='live-hole-pop'],[data-act='sb-coop-open'],[data-act='open-auth'],[data-act='open-auth-signup'],[data-act='view-photo'],[data-act='view-video'],#btn-coop-open,#btn-share-img,[data-edit-p],[data-hole-tap]");
+    const opener = t.closest("[data-act='live-hole-pop'],[data-act='sb-coop-open'],[data-act='sb-coop-guest-share'],[data-act='open-auth'],[data-act='open-auth-signup'],[data-act='view-photo'],[data-act='view-video'],#btn-coop-open,#btn-share-img,[data-edit-p],[data-hole-tap]");
     if (opener) {
       const alreadyOpen = !!(window.__livePopOpen || document.querySelector(".ov.open") || ((document.getElementById("sb-coop-ov")||{}).style||{}).display === "flex");
       if (!alreadyOpen) pushPopupGuard();
