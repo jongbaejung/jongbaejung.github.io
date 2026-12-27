@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1228trclean">
+<meta name="hub-version" content="1228trguestexp">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -213,7 +213,7 @@ textarea.inp{min-height:74px;resize:vertical}
   });
   let liveDraft = null;
   let liveViewerTrip = null;
-  let liveGuestMedia = { spots: {}, addedSpots: [] };
+  let liveGuestMedia = { spots: {}, addedSpots: [], addedExpenses: [] };
   let liveViewerUnlocked = false;
   let liveViewerAddOpen = false;
   let liveViewerSpotIdx = 0;
@@ -832,7 +832,8 @@ textarea.inp{min-height:74px;resize:vertical}
     const expKey = mode === "live" ? "live" : `${mode}:${tripId}`;
     const es = window.__expEditState;
     const canEdit = mode !== "family";
-    const isEditingThis = canEdit && es && es.mode === mode && String(es.tripId || "") === String(tripId || "");
+    const canModify = mode === "live" || mode === "saved";
+    const isEditingThis = canModify && es && es.mode === mode && String(es.tripId || "") === String(tripId || "");
     const isOpen = isEditingThis ? true : !!window.__expOpenMap[expKey];
     const catMap = {};
     list.forEach(e => {
@@ -842,8 +843,8 @@ textarea.inp{min-height:74px;resize:vertical}
     const catChips = Object.entries(catMap).map(([c, amt]) =>
       `<span style="background:#fff;border:1px solid #fed7aa;color:#9a3412;border-radius:999px;padding:2px 8px;font-size:11.5px;font-weight:800">${esc(c)} ${fmtWon(amt)}</span>`
     ).join("");
-    const prefix = mode === "live" ? "exp-live" : `exp-saved-${esc(tripId)}`;
-    const addAct = mode === "live" ? "exp-add-live" : "exp-add-saved";
+    const prefix = mode === "live" ? "exp-live" : (mode === "guest" ? "exp-guest" : `exp-saved-${esc(tripId)}`);
+    const addAct = mode === "live" ? "exp-add-live" : (mode === "guest" ? "exp-add-guest" : "exp-add-saved");
     const delAct = mode === "live" ? "exp-del-live" : "exp-del-saved";
     const editAct = mode === "live" ? "exp-edit-live" : "exp-edit-saved";
     const editingItem = isEditingThis ? list.find((x, idx) => (es.eid && x.id === es.eid) || (!es.eid && idx === es.idx)) : null;
@@ -862,16 +863,26 @@ textarea.inp{min-height:74px;resize:vertical}
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
           <b style="color:#c2410c;font-size:13px;white-space:nowrap">${fmtWon(e.amount)}</b>
-          ${canEdit ? `<button type="button" data-act="${editAct}" data-id="${esc(tripId)}" data-eid="${esc(e.id)}" data-idx="${i}" style="border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:800;cursor:pointer" title="수정">✏️</button><button type="button" data-act="${delAct}" data-id="${esc(tripId)}" data-eid="${esc(e.id)}" data-idx="${i}" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:800;cursor:pointer" title="삭제">✕</button>` : ""}
+          ${canModify ? `<button type="button" data-act="${editAct}" data-id="${esc(tripId)}" data-eid="${esc(e.id)}" data-idx="${i}" style="border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:800;cursor:pointer" title="수정">✏️</button><button type="button" data-act="${delAct}" data-id="${esc(tripId)}" data-eid="${esc(e.id)}" data-idx="${i}" style="border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:800;cursor:pointer" title="삭제">✕</button>` : ""}
         </div>
       </div>`;
     }).join("") : `<div style="font-size:12.5px;color:#64748b;padding:4px 2px">아직 입력된 경비가 없어요. 아래에서 바로 추가할 수 있어요.</div>`;
-    const fDate = editingItem ? (editingItem.date || todayStr()) : todayStr();
-    const fCat = editingItem ? (editingItem.category || "기타") : EXP_CATS[0];
-    const fItem = editingItem ? (editingItem.item || "") : "";
-    const fAmt = editingItem ? String(editingItem.amount ?? "") : "";
-    const fMethod = editingItem ? (editingItem.method || "") : "";
-    const fMemo = editingItem ? (editingItem.memo || "") : "";
+    let fDate = editingItem ? (editingItem.date || todayStr()) : todayStr();
+    let fCat = editingItem ? (editingItem.category || "기타") : EXP_CATS[0];
+    let fItem = editingItem ? (editingItem.item || "") : "";
+    let fAmt = editingItem ? String(editingItem.amount ?? "") : "";
+    let fMethod = editingItem ? (editingItem.method || "") : "";
+    let fMemo = editingItem ? (editingItem.memo || "") : "";
+    if (mode === "guest" && !editingItem) {
+      // v1228trguestexp: 방장 동기화로 화면이 다시 그려져도 비회원이 입력 중인 경비 값이 날아가지 않게 유지
+      const gd = window.__trGuestExpDraft || {};
+      if (gd.date) fDate = gd.date;
+      if (gd.cat) fCat = gd.cat;
+      if (gd.item != null) fItem = gd.item;
+      if (gd.amt != null) fAmt = gd.amt;
+      if (gd.method != null) fMethod = gd.method;
+      if (gd.memo != null) fMemo = gd.memo;
+    }
     const ocrBusy = window.__expOcrBusy && window.__expOcrBusy.key === expKey;
     const ocrPending = window.__expOcrPending && window.__expOcrPending.key === expKey ? window.__expOcrPending : null;
     const ocrCamId = `${prefix}-ocr-cam`;
@@ -1333,6 +1344,22 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         });
       }
     });
+    // v1228trguestexp: 비회원이 올린 경비를 방장 초안·저장 기록에 중복 없이 합칩니다 (id 기준, id 없는 항목은 내용 서명으로 비교)
+    if (Array.isArray(gm.addedExpenses) && gm.addedExpenses.length) {
+      if (!Array.isArray(trip.expenses)) trip.expenses = [];
+      const expSig = x => [x?.date || "", x?.category || "", String(x?.item || "").trim(), Number(x?.amount) || 0, x?.method || "", x?.memo || ""].join("|");
+      gm.addedExpenses.forEach(ge => {
+        if (!ge || typeof ge !== "object") return;
+        const gid = String(ge.id || "");
+        const item = String(ge.item || "").trim();
+        const amt = Number(ge.amount) || 0;
+        if (!item && !amt) return;
+        if (gid) {
+          if (trip.expenses.some(x => String(x?.id || "") === gid)) return;
+        } else if (trip.expenses.some(x => expSig(x) === expSig(ge))) return;
+        trip.expenses.push({ ...ge, id: gid || newId("gexp"), _byGuest: true });
+      });
+    }
   }
 
   async function loadTrips() {
@@ -1369,8 +1396,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         fetchJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`)
       ]);
       liveGuestMedia = (gmData && typeof gmData === "object")
-        ? { spots: gmData.spots || {}, addedSpots: Array.isArray(gmData.addedSpots) ? gmData.addedSpots : [] }
-        : { spots: {}, addedSpots: [] };
+        ? { spots: gmData.spots || {}, addedSpots: Array.isArray(gmData.addedSpots) ? gmData.addedSpots : [], addedExpenses: Array.isArray(gmData.addedExpenses) ? gmData.addedExpenses : [] }
+        : { spots: {}, addedSpots: [], addedExpenses: [] };
       if (tData) {
         mergeGuestIntoTrip(tData, liveGuestMedia);
         const pin = String(tData.livePin || "").trim();
@@ -1413,8 +1440,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   }
   function normalizeGuestMedia(gm) {
     return (gm && typeof gm === "object")
-      ? { spots: (gm.spots && typeof gm.spots === "object") ? gm.spots : {}, addedSpots: Array.isArray(gm.addedSpots) ? gm.addedSpots : [] }
-      : { spots: {}, addedSpots: [] };
+      ? { spots: (gm.spots && typeof gm.spots === "object") ? gm.spots : {}, addedSpots: Array.isArray(gm.addedSpots) ? gm.addedSpots : [], addedExpenses: Array.isArray(gm.addedExpenses) ? gm.addedExpenses : [] }
+      : { spots: {}, addedSpots: [], addedExpenses: [] };
   }
   async function trFetchRoom(code) {
     try {
@@ -1488,11 +1515,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const hasMedia = Object.keys(gm.spots).some(k => {
         const x = gm.spots[k];
         return x && ((Array.isArray(x.photos) && x.photos.length) || (Array.isArray(x.videos) && x.videos.length));
-      }) || gm.addedSpots.length > 0;
+      }) || gm.addedSpots.length > 0 || gm.addedExpenses.length > 0;
       if (!hasMedia) return;
-      const before = JSON.stringify(liveDraft.spots || []);
+      const before = JSON.stringify([liveDraft.spots || [], liveDraft.expenses || []]);
       mergeGuestIntoTrip(liveDraft, gm);
-      const after = JSON.stringify(liveDraft.spots || []);
+      const after = JSON.stringify([liveDraft.spots || [], liveDraft.expenses || []]);
       if (after !== before) { saveLiveDraft(); render(); }
     } catch(_) {} finally { hostRoomBusy = false; }
   }
@@ -1606,7 +1633,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     guestEntryBusy = false;
     guestEntryCode = "";
     liveViewerTrip = null;
-    liveGuestMedia = { spots: {}, addedSpots: [] };
+    liveGuestMedia = { spots: {}, addedSpots: [], addedExpenses: [] };
+    window.__trGuestExpDraft = null;
+    if (window.__expOcrPending && String(window.__expOcrPending.mode || "") === "guest") window.__expOcrPending = null;
     liveViewerUnlocked = false;
     liveViewerLastSig = "";
     liveViewerLastAt = 0;
@@ -2201,6 +2230,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           ${t.memo ? `<div style="margin-top:4px;white-space:pre-wrap">📝 ${esc(t.memo)}</div>` : ""}
         </div>` : ""}
       ${guestBox}
+      ${isGuestCoop ? renderExpenseBlock(t, "guest", guestCoopCode) : ""}
       ${spots.map((sp, i) => `
         <div class="spot-card">
           <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px">
@@ -2266,7 +2296,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       ${guestEntryErr ? `<div style="margin-top:10px;padding:8px 10px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;font-size:12.5px;color:#991b1b;font-weight:700">⚠️ ${esc(guestEntryErr)}</div>` : ""}
       <div style="margin-top:14px"><button type="button" class="btn primary" data-act="guest-enter" ${guestEntryBusy ? "disabled" : ""} style="width:100%;min-height:46px;font-size:15px;font-weight:900">${guestEntryBusy ? "⏳ 확인 중..." : "✓ 입장하기"}</button></div>
       <button type="button" class="btn small" data-act="guest-entry-back" style="width:100%;min-height:40px;margin-top:8px;justify-content:center;font-weight:800">← 일반 로그인 화면</button>
-      <div style="margin-top:12px;padding:9px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.5">비회원 모드에서는 이 방의 여행 장면 보기와<br>사진·동영상 함께 올리기만 가능해요.</div>
+      <div style="margin-top:12px;padding:9px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.5">비회원 모드에서는 이 방의 장면 보기와<br>사진·동영상·경비 함께 올리기만 가능해요.</div>
     </div>`;
   }
 
@@ -3005,7 +3035,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const a = t.dataset.act;
 
     if (isGuestCoop) {
-      const guestAllowed = ["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","lv-refresh","lv-spot-prev","lv-spot-next","lv-toggle-add-spot","lv-add-spot-submit","open-burst-cam"];
+      const guestAllowed = ["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","lv-refresh","lv-spot-prev","lv-spot-next","lv-toggle-add-spot","lv-add-spot-submit","open-burst-cam","exp-toggle","exp-add-guest","exp-ocr-apply","exp-ocr-cancel","exp-ocr-abort"];
       if (!guestAllowed.includes(a)) { toast("비회원 여행 함께 올리기에서는 이 방 보기와 함께 올리기만 할 수 있어요"); return; }
     }
     if (a === "open-guest-entry") {
@@ -3614,6 +3644,25 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         window.__expOcrPending = null;
         saveLiveDraft(); scheduleLivePush(); render();
         toast(`✅ 경비 ${toAdd.length}건 한 번에 추가됨 (총 ${fmtWon(sum)})`);
+      } else if (pend.mode === "guest") {
+        if (!isGuestCoop) { toast("비회원 함께 올리기 방에서만 추가할 수 있어요."); return; }
+        if (!Array.isArray(liveGuestMedia.addedExpenses)) liveGuestMedia.addedExpenses = [];
+        const gAdd = toAdd.map(x => ({ ...x, _byGuest: true }));
+        liveGuestMedia.addedExpenses.push(...gAdd);
+        window.__expOcrPending = null;
+        liveGuestUploading = true;
+        try {
+          const ok = await guestPersistMedia();
+          if (!ok) {
+            liveGuestMedia.addedExpenses = liveGuestMedia.addedExpenses.filter(x => !gAdd.some(g => g.id === x.id));
+            toast("⚠️ 경비 저장에 실패했어요. 다시 시도해 주세요.");
+            return;
+          }
+          render();
+          toast(`✅ 경비 ${toAdd.length}건 한 번에 추가됨 (총 ${fmtWon(sum)})`);
+        } finally {
+          liveGuestUploading = false;
+        }
       } else {
         const found = trips.find(x => x.id === pend.tripId);
         if (!found) { toast("여행 기록을 찾지 못했어요."); return; }
@@ -3624,6 +3673,34 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         window.__expOcrPending = null;
         render();
         toast(`✅ 경비 ${toAdd.length}건 한 번에 추가됨 (총 ${fmtWon(sum)})`);
+      }
+      return;
+    }
+    if (a === "exp-add-guest" && isGuestCoop) {
+      const date = String(document.getElementById("exp-guest-date")?.value || todayStr()).trim();
+      const cat = String(document.getElementById("exp-guest-cat")?.value || "기타").trim();
+      const item = String(document.getElementById("exp-guest-item")?.value || "").trim();
+      const amtRaw = String(document.getElementById("exp-guest-amt")?.value || "").replace(/[^\d.-]/g, "");
+      const amount = amtRaw === "" ? 0 : Math.round(Number(amtRaw) || 0);
+      const method = String(document.getElementById("exp-guest-method")?.value || "").trim();
+      const memo = String(document.getElementById("exp-guest-memo")?.value || "").trim();
+      if (!item) { toast("항목명을 입력해 주세요."); return; }
+      if (!Array.isArray(liveGuestMedia.addedExpenses)) liveGuestMedia.addedExpenses = [];
+      const ne = { id: newId("gexp"), date, category: cat, item, amount, method, memo, _byGuest: true };
+      liveGuestMedia.addedExpenses.push(ne);
+      liveGuestUploading = true;
+      try {
+        const ok = await guestPersistMedia();
+        if (!ok) {
+          liveGuestMedia.addedExpenses = liveGuestMedia.addedExpenses.filter(x => x.id !== ne.id);
+          toast("⚠️ 경비 저장에 실패했어요. 다시 시도해 주세요.");
+          return;
+        }
+        window.__trGuestExpDraft = null;
+        render();
+        toast(`경비 추가됨 (${fmtWon(amount)})`);
+      } finally {
+        liveGuestUploading = false;
       }
       return;
     }
@@ -3812,6 +3889,12 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const up = String(e.target.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
       if (e.target.value !== up) e.target.value = up;
       guestEntryCode = up;
+      return;
+    }
+    if (isGuestCoop && e.target && e.target.id && e.target.id.startsWith("exp-guest-")) {
+      const gd = window.__trGuestExpDraft = window.__trGuestExpDraft || {};
+      const fld = e.target.id.slice("exp-guest-".length);
+      if (fld === "date" || fld === "cat" || fld === "item" || fld === "amt" || fld === "method" || fld === "memo") gd[fld] = e.target.value;
       return;
     }
     if (!liveDraft) return;
