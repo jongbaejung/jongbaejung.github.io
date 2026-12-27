@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1228trguest">
+<meta name="hub-version" content="1228trclean">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -65,6 +65,9 @@ input.inp, select.inp, textarea.inp{
 textarea.inp{min-height:74px;resize:vertical}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media (max-width:480px){.row2{grid-template-columns:1fr}}
+.tr-top-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+@media (max-width:560px){.tr-top-acts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tr-sec-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .chip{
   padding:5px 10px; border-radius:999px; font-size:12.5px; font-weight:700;
@@ -1851,18 +1854,17 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           </div>
           <button type="button" class="btn small danger" data-act="cancel-live" style="padding:4px 9px;min-height:30px;font-size:11.5px;font-weight:800;flex-shrink:0">✕ 취소</button>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
-          <button type="button" data-act="tr-room-open" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;line-height:1.18"><span style="font-size:17px;line-height:1">🔗</span><span>방 만들기·입장</span></button>
-          <button type="button" data-act="tr-room-guest-share" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:12px;border:1.5px solid #e5ce00;background:#fee500;color:#191919;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;line-height:1.18"><span style="font-size:17px;line-height:1">💬</span><span>비회원 함께 올리기</span></button>
+        <div class="tr-top-acts">
+          <button type="button" data-act="tr-room-open" style="${lsqBtn("#dbeafe","#60a5fa","#1e3a8a",false,false)}"><span style="font-size:18px;line-height:1">🔗</span><span>방 만들기·입장</span></button>
+          <button type="button" data-act="tr-room-guest-share" style="${lsqBtn("#fee500","#e5ce00","#191919",false,false)}"><span style="font-size:18px;line-height:1">💬</span><span>비회원 함께 올리기</span></button>
+          <button type="button" data-act="tr-undo" style="${lsqBtn("#fef3c7","#fcd34d","#92400e",false,!hasUndo)}" ${hasUndo?"":"disabled"}><span style="font-size:18px;line-height:1">↩️</span><span>되돌리기</span></button>
+          <button type="button" data-act="save-live" style="${lsqBtn("#bbf7d0","#16a34a","#14532d",false,false)}"><span style="font-size:18px;line-height:1">💾</span><span>저장</span></button>
         </div>
         ${hostRoom ? `<div style="margin:-2px 0 8px;padding:6px 9px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;font-size:11.5px;font-weight:800;color:#854d0e;display:flex;align-items:center;justify-content:space-between;gap:6px"><span>💬 비회원 함께 올리기 방 <b>${esc(hostRoom.code)}</b> 연결 중 · 방장</span><span style="font-weight:700;color:#a16207">자동 동기화</span></div>` : ""}
-        <div style="display:grid;grid-template-columns:repeat(6, minmax(0, 1fr));gap:6px">
+        <div class="tr-sec-acts">
           <button type="button" data-act="live-sec" data-sec="basic" style="${lsqBtn("#dcfce7","#86efac","#166534",liveSec==="basic",false)}"><span style="font-size:18px;line-height:1">📝</span><span>기본</span></button>
           <button type="button" data-act="live-sec" data-sec="exp" style="${lsqBtn("#ffedd5","#fdba74","#9a3412",liveSec==="exp",false)}"><span style="font-size:18px;line-height:1">💰</span><span>경비${expCnt?`(${expCnt})`:""}</span></button>
           <button type="button" data-act="live-sec" data-sec="spots" style="${lsqBtn("#dbeafe","#93c5fd","#1d4ed8",liveSec==="spots",false)}"><span style="font-size:18px;line-height:1">📸</span><span>장면(${spots.length})</span></button>
-          <button type="button" data-act="share-live" style="${lsqBtn("#ede9fe","#c4b5fd","#6d28d9",false,false)}"><span style="font-size:18px;line-height:1">🔗</span><span>공유</span></button>
-          <button type="button" data-act="tr-undo" style="${lsqBtn("#fef3c7","#fcd34d","#92400e",false,!hasUndo)}" ${hasUndo?"":"disabled"}><span style="font-size:18px;line-height:1">↩️</span><span>되돌</span></button>
-          <button type="button" data-act="save-live" style="${lsqBtn("#bbf7d0","#16a34a","#14532d",false,false)}"><span style="font-size:18px;line-height:1">💾</span><span>저장</span></button>
         </div>
       </div>`;
 
