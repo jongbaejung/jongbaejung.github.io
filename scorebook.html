@@ -524,6 +524,14 @@ const isGroupViewer = !!(shareUid && shareGroup);
 const liveUid = urlParams.get("live_uid") || "";
 const liveId = urlParams.get("live_id") || "";
 const isLiveViewer = !!(liveUid && liveId);
+// v1228guestlive: 비회원 라이브 공동 입력(방 번호 + 인증번호) 상태
+const guestRoomParam = String(urlParams.get("room") || urlParams.get("coop") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+let isGuestCoop = false;
+let guestCoopCode = "";
+let guestEntryOpen = false;
+let guestEntryCode = guestRoomParam;
+let guestEntryErr = "";
+let guestEntryBusy = false;
 const isGroupLiveEditor = false;
 let pendingGliveCode = String(urlParams.get("glive") || "").trim().replace(/[^0-9a-zA-Z]/g, "").slice(0, 8);
 let liveGroupRoomMeta = null;
@@ -806,6 +814,12 @@ if (isGroupViewer || isLiveViewer) {
     } catch(_) {}
   }
   authModalOpen = false;
+} else if (guestRoomParam) {
+  // ?room= / ?coop= : 로그인 화면 대신 방 번호가 미리 채워진 비회원 인증번호 입력 화면
+  currentUser = null;
+  authModalOpen = false;
+  guestEntryOpen = true;
+  guestEntryCode = guestRoomParam;
 } else {
   try {
     const savedUser = localStorage.getItem("golf-scorebook-user");
@@ -1819,10 +1833,12 @@ async function deleteRound(id){
 /* ---------- 렌더 ---------- */
 function render(){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===tab));
-  const tbEl = document.querySelector(".tabbar"); if (tbEl) tbEl.hidden = isGroupViewer || isLiveViewer;
+  const tbEl = document.querySelector(".tabbar"); if (tbEl) tbEl.hidden = isGroupViewer || isLiveViewer || isGuestCoop;
   const v = $("#view");
   try {
-    if (isLiveViewer) {
+    if (isGuestCoop) {
+      v.innerHTML = viewGuestLive();
+    } else if (isLiveViewer) {
       v.innerHTML = viewLiveViewer();
     } else {
       if(tab==="input") v.innerHTML = viewInput();
@@ -1851,7 +1867,10 @@ function render(){
   
   const st = $("#syncState");
   if (st) {
-    if (isLiveViewer) {
+    if (isGuestCoop) {
+      st.innerHTML = `🔴 <b>비회원 라이브 공동 입력 중</b> · 방 ${esc(guestCoopCode)} ` +
+        `<button class="btn small" data-act="guest-exit" style="margin-left:6px;padding:3px 10px;font-size:12px;background:#fef2f2;border-color:#fca5a5;color:#b91c1c;font-weight:800">🚪 나가기</button>`;
+    } else if (isLiveViewer) {
       st.innerHTML = `🔴 <b>실시간 스코어 관전 중</b> · 1.5초 자동 갱신`;
     } else if (isGroupViewer) {
       st.innerHTML = `👀 <b>단체전 뷰어 모드</b> · 읽기 전용 · 라운드 ${rounds.length}개`;
@@ -1877,7 +1896,7 @@ function render(){
     m.id = "auth-modal-root";
     document.body.appendChild(m);
   }
-  m.innerHTML = authModalOpen ? renderAuthModal() : "";
+  m.innerHTML = guestEntryOpen ? renderGuestEntryModal() : (authModalOpen ? renderAuthModal() : "");
 
   // PWA Modal
   let pm = $("#pwa-modal-root");
@@ -1898,7 +1917,7 @@ function render(){
 
   if (isLiveViewer) {
     updateLiveViewerPreview();
-  } else if (tab === "live" && currentUser && liveDraft && liveDraft.active) {
+  } else if (tab === "live" && (currentUser || isGuestCoop) && liveDraft && liveDraft.active) {
     updateLiveScorecardPreview();
   }
 }
@@ -1969,6 +1988,86 @@ function renderPwaModal() {
     </div>
   </div>`;
 }
+
+function renderGuestEntryModal() {
+  return `<div class="shr" style="background:rgba(0,0,0,0.6);display:flex;align-items:flex-start;justify-content:center;position:fixed;inset:0;z-index:100;padding:8px 10px 40vh;overflow-y:auto;-webkit-overflow-scrolling:touch;">
+    <div class="card" style="width:min(100%,400px);position:relative;background:#fff;border-radius:12px;padding:16px;margin:0;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+      <h3 style="margin:0 0 6px 0;font-size:18px;color:#0f172a;">🔴 비회원 라이브 함께 입력</h3>
+      <p style="font-size:12.5px;color:#475569;margin:0 0 14px 0;line-height:1.5;">방장에게 받은 <b>방 번호</b>와 <b>인증번호</b>를 입력하면<br>로그인 없이 진행 중인 라운드 스코어를 함께 보고 입력할 수 있어요.</p>
+      <div class="field" style="margin-bottom:10px;">
+        <label class="label" for="guest-room-code">방 번호</label>
+        <input id="guest-room-code" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="예: SB1234" maxlength="12" value="${esc(guestEntryCode || "")}" style="text-transform:uppercase;letter-spacing:.06em;font-weight:900;font-size:16px;">
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label class="label" for="guest-pin">인증번호 (PIN)</label>
+        <input id="guest-pin" type="password" autocomplete="off" autocapitalize="off" placeholder="인증번호 입력">
+      </div>
+      ${guestEntryErr ? `<div style="margin-bottom:10px;padding:8px 10px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;font-size:12.5px;color:#991b1b;font-weight:700;">⚠️ ${esc(guestEntryErr)}</div>` : ""}
+      <button type="button" class="btn primary" data-act="guest-enter" ${guestEntryBusy ? "disabled" : ""} style="width:100%;padding:11px;font-size:15px;font-weight:800;">${guestEntryBusy ? "⏳ 확인 중..." : "✓ 입장하기"}</button>
+      <button type="button" class="btn small" data-act="guest-entry-back" style="width:100%;margin-top:8px;min-height:38px;justify-content:center;font-weight:800;">← 일반 로그인 화면</button>
+      <div style="margin-top:12px;padding:9px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:11.5px;color:#475569;text-align:center;line-height:1.45;">비회원 모드에서는 라이브 공동 입력만 가능하며<br>개인 기록·통계·관리자 기능에는 접근하지 않아요.</div>
+    </div>
+  </div>`;
+}
+
+function viewGuestLive() {
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;font-size:12.5px;font-weight:900;color:#991b1b">
+      <span>🔴 비회원 라이브 공동 입력 중 · 방 ${esc(guestCoopCode)}</span>
+      <button type="button" class="btn small" data-act="guest-exit" style="min-height:34px;font-weight:900;background:#fff;border:1px solid #fca5a5;color:#b91c1c;">🚪 나가기</button>
+    </div>` + viewLiveInput();
+}
+
+window.__sbGuest = {
+  isGuest: () => isGuestCoop,
+  enter: (code) => {
+    isGuestCoop = true;
+    guestCoopCode = String(code || "").trim().toUpperCase();
+    guestEntryOpen = false;
+    guestEntryErr = "";
+    guestEntryBusy = false;
+    guestEntryCode = guestCoopCode;
+    currentUser = null;
+    authModalOpen = false;
+    liveDraft = { active: false, _guestRoom: guestCoopCode };
+    window.__livePopOpen = false;
+    tab = "live";
+    try { const u = new URL(location.href); u.searchParams.delete("room"); u.searchParams.delete("coop"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch(_) {}
+  },
+  fail: () => {
+    isGuestCoop = false;
+    guestCoopCode = "";
+    liveDraft = { active: false };
+    guestEntryOpen = true;
+    guestEntryBusy = false;
+    guestEntryErr = "";
+    render();
+  },
+  exit: () => {
+    isGuestCoop = false;
+    guestCoopCode = "";
+    guestEntryOpen = false;
+    guestEntryErr = "";
+    guestEntryBusy = false;
+    guestEntryCode = "";
+    liveDraft = { active: false };
+    window.__livePopOpen = false;
+    try { localStorage.removeItem(LIVE_KEY); } catch(_) {}
+    let restored = false;
+    try {
+      const savedUser = localStorage.getItem("golf-scorebook-user");
+      if (savedUser) { currentUser = JSON.parse(savedUser); restored = !!currentUser; }
+    } catch(_) {}
+    if (!restored) currentUser = null;
+    authModalOpen = !restored;
+    tab = "live";
+    try { const u = new URL(location.href); u.searchParams.delete("room"); u.searchParams.delete("coop"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch(_) {}
+    render();
+    toast("비회원 라이브 공동 입력에서 나왔어요");
+    if (restored && currentUser && typeof loadCloudRounds === "function") {
+      loadCloudRounds().then(() => render()).catch(() => {});
+    }
+  }
+};
 
 function renderAuthModal() {
   const isMaster = !!(currentUser && (currentUser.username === "jongbaejung" || currentUser.username === "jongbae" || currentUser.is_admin));
@@ -2108,6 +2207,7 @@ function renderAuthModal() {
         <div style="margin-top:12px;padding:9px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;color:#475569;text-align:center;">
           일반 회원가입은 닫혀 있어요. 계정이 필요하면 관리자에게 요청해 주세요.
         </div>
+        <button class="btn" data-act="open-guest-entry" style="width:100%;margin-top:10px;padding:11px;font-size:14px;font-weight:800;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;">🔴 방 번호로 라이브 함께 입력 (비회원)</button>
       `}
     </div>
   </div>`;
@@ -2149,6 +2249,11 @@ let liveDraft = (() => {
   } catch(_) {}
   return { active: false };
 })();
+if (liveDraft && liveDraft._guestRoom && !isGuestCoop) {
+  // 이전 비회원 공동 입력 임시 데이터는 일반 로그인 세션에 남기지 않는다
+  try { localStorage.removeItem(LIVE_KEY); } catch(_) {}
+  liveDraft = { active: false };
+}
 if (!isGroupViewer && !isLiveViewer && liveDraft && liveDraft.active) {
   tab = "live";
 }
@@ -4156,23 +4261,33 @@ function viewLiveInput() {
   const curHolePhotos = (liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : []; const curHoleVideos = (liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
   const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
 
-  return `<div class="card live-card">
-    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:${travelActive ? "#f0fdf4" : "#f8fafc"};border:1px solid ${travelActive ? "#86efac" : "var(--line)"}">
-      ${travelJumpBtn}
-      ${travelActive ? `<button type="button" class="btn small ${travelOn ? "primary" : ""}" data-act="toggle-travel-sync" style="min-height:34px;font-weight:800">${travelOn ? "☑" : "☐"} ✈️ 사진·동영상 여행 기록에도 저장</button>
-      <button type="button" class="btn small" data-act="live-to-travel-note" style="min-height:34px;font-weight:800;background:#fefce8;border-color:#fde047;color:#854d0e">📝 스코어 요약 남기기</button>
-      <span style="font-size:11px;color:${travelOn ? "#166534" : "var(--muted)"};font-weight:700;width:100%">${esc(travelSpotTitle(tDraft))}${travelOn && travelLastSync ? ` · 마지막 동시 저장 ${travelLastSync.hole + 1}번 홀 ${new Date(travelLastSync.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} (사진 ${travelLastSync.photos} · 영상 ${travelLastSync.videos})` : ""}</span>` : `<span style="font-size:11.5px;color:var(--muted)">여행 기록을 시작하면 올린 사진이 그 기록에도 함께 쌓여요</span>`}
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px">
-      <button type="button" data-act="sb-coop-open" style="min-height:58px;border-radius:12px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🔗</span><span>방 만들기<br>·입장</span></button>
+  const lvTravelRow = isGuestCoop ? "" : `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:${travelActive ? "#f0fdf4" : "#f8fafc"};border:1px solid ${travelActive ? "#86efac" : "var(--line)"}">
+  ${travelJumpBtn}
+  ${travelActive ? `<button type="button" class="btn small ${travelOn ? "primary" : ""}" data-act="toggle-travel-sync" style="min-height:34px;font-weight:800">${travelOn ? "☑" : "☐"} ✈️ 사진·동영상 여행 기록에도 저장</button>
+  <button type="button" class="btn small" data-act="live-to-travel-note" style="min-height:34px;font-weight:800;background:#fefce8;border-color:#fde047;color:#854d0e">📝 스코어 요약 남기기</button>
+  <span style="font-size:11px;color:${travelOn ? "#166534" : "var(--muted)"};font-weight:700;width:100%">${esc(travelSpotTitle(tDraft))}${travelOn && travelLastSync ? ` · 마지막 동시 저장 ${travelLastSync.hole + 1}번 홀 ${new Date(travelLastSync.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} (사진 ${travelLastSync.photos} · 영상 ${travelLastSync.videos})` : ""}</span>` : `<span style="font-size:11.5px;color:var(--muted)">여행 기록을 시작하면 올린 사진이 그 기록에도 함께 쌓여요</span>`}
+</div>`;
+  const lvActionGrid = isGuestCoop
+    ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px">
       <button type="button" data-act="live-share-card-img" style="min-height:58px;border-radius:12px;border:1.5px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">📸</span><span>스코어카드<br>저장</span></button>
-      <button type="button" data-act="live-save" style="min-height:58px;border-radius:12px;border:1.5px solid #4ade80;background:#dcfce7;color:#166534;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">💾</span><span>${liveDraft.editingId ? "라운드<br>수정저장" : "라운드<br>종료저장"}</span></button>
-      <button type="button" data-act="live-cancel" style="min-height:58px;border-radius:12px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🗑️</span><span>${liveDraft.editingId ? "수정<br>취소" : "이 라운드<br>삭제"}</span></button>
-    </div>
+      <button type="button" data-act="guest-exit" style="min-height:58px;border-radius:12px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🚪</span><span>나가기</span></button>
+    </div>`
+    : `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px">
+  <button type="button" data-act="sb-coop-open" style="min-height:58px;border-radius:12px;border:1.5px solid #60a5fa;background:#dbeafe;color:#1e3a8a;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🔗</span><span>방 만들기<br>·입장</span></button>
+  <button type="button" data-act="live-share-card-img" style="min-height:58px;border-radius:12px;border:1.5px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">📸</span><span>스코어카드<br>저장</span></button>
+  <button type="button" data-act="live-save" style="min-height:58px;border-radius:12px;border:1.5px solid #4ade80;background:#dcfce7;color:#166534;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">💾</span><span>${liveDraft.editingId ? "라운드<br>수정저장" : "라운드<br>종료저장"}</span></button>
+  <button type="button" data-act="live-cancel" style="min-height:58px;border-radius:12px;border:1.5px solid #fca5a5;background:#fee2e2;color:#991b1b;font-size:11.5px;font-weight:900;cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18"><span style="font-size:17px;line-height:1">🗑️</span><span>${liveDraft.editingId ? "수정<br>취소" : "이 라운드<br>삭제"}</span></button>
+</div>`;
+  return `<div class="card live-card">
+    ${lvTravelRow}
+    ${lvActionGrid}
 
     <div id="sb-coop-bar" style="display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 10px;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd">
       <span id="sb-coop-status" style="font-size:12px;font-weight:800;color:#074f7e"></span>
-      <button type="button" data-act="sb-coop-sync" id="sb-coop-sync-btn" style="border:1px solid #93c5fd;background:#fff;color:#074f7e;font-size:11.5px;font-weight:900;padding:4px 8px;border-radius:8px;cursor:pointer">🔄 동기화</button>
+      <div style="display:flex;gap:4px;flex-shrink:0">
+        <button type="button" data-act="sb-coop-invite" id="sb-coop-invite-btn" style="border:1px solid #fca5a5;background:#fff;color:#b91c1c;font-size:11.5px;font-weight:900;padding:4px 8px;border-radius:8px;cursor:pointer">🔗 비회원 초대</button>
+        <button type="button" data-act="sb-coop-sync" id="sb-coop-sync-btn" style="border:1px solid #93c5fd;background:#fff;color:#074f7e;font-size:11.5px;font-weight:900;padding:4px 8px;border-radius:8px;cursor:pointer">🔄 동기화</button>
+      </div>
     </div>
 
     <div class="live-topbar">
@@ -4181,13 +4296,13 @@ function viewLiveInput() {
         <div id="lv-top-summary" class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력${(() => { const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, tot=g+ca+cd+ot; return tot ? ` · 총 비용 ${won(tot)}` : ""; })()}</div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
-        <button class="btn small${hc===18?" primary":""}" data-act="live-hole-count" data-hc="18" style="padding:5px 9px">18홀</button>
+        ${isGuestCoop ? "" : `<button class="btn small${hc===18?" primary":""}" data-act="live-hole-count" data-hc="18" style="padding:5px 9px">18홀</button>
         <button class="btn small${hc===9?" primary":""}" data-act="live-hole-count" data-hc="9" style="padding:5px 9px">9홀만</button>
-        <button class="btn small" data-act="live-toggle-setup">${liveDraft.showSetup?"▲ 설정 닫기":"⚙️ 구장·동반자"}</button>
+        <button class="btn small" data-act="live-toggle-setup">${liveDraft.showSetup?"▲ 설정 닫기":"⚙️ 구장·동반자"}</button>`}
       </div>
     </div>
 
-    ${liveDraft.showSetup ? `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px">
+    ${(liveDraft.showSetup && !isGuestCoop) ? `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:10px">
       <div style="background:#dcfce7;border:1.5px solid #22c55e;border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:6px">
         <div style="display:flex;gap:6px">
           <label for="lv-setup-ocr-cam" class="btn primary" style="flex:1;min-height:40px;justify-content:center;font-weight:900;font-size:13.5px;cursor:pointer;box-sizing:border-box">📸 카메라 촬영</label>
@@ -4421,7 +4536,7 @@ function viewLiveInput() {
             <button type="button" class="btn" data-act="live-all-par" ${isLocked?"disabled":""} style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;padding:4px 2px;opacity:${isLocked?".4":"1"}"><span style="font-size:15px;line-height:1">⭕</span><span>전원 파</span></button>
             <button type="button" class="btn" data-act="live-all-bogey" ${isLocked?"disabled":""} style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;padding:4px 2px;opacity:${isLocked?".4":"1"}"><span style="font-size:15px;line-height:1">🟦</span><span>전원 보기</span></button>
             <button type="button" class="btn" data-act="live-all-double" ${isLocked?"disabled":""} style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:#e0e7ff;border:1.5px solid #818cf8;color:#3730a3;padding:4px 2px;opacity:${isLocked?".4":"1"}"><span style="font-size:15px;line-height:1">🟦</span><span>전원 더블</span></button>
-            <button type="button" class="btn" data-act="live-toggle-hole-lock" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:${isLocked?"#fef3c7":"#fff7ed"};border:1.5px solid ${isLocked?"#f59e0b":"#fb923c"};color:${isLocked?"#92400e":"#9a3412"};padding:4px 2px"><span style="font-size:15px;line-height:1">${isLocked?"🔒":"🔓"}</span><span>${isLocked?"마감됨":"홀 마감"}</span></button>
+            ${isGuestCoop ? "" : `<button type="button" class="btn" data-act="live-toggle-hole-lock" style="min-height:54px;border-radius:12px;flex-direction:column;justify-content:center;gap:2px;font-size:12px;font-weight:900;background:${isLocked?"#fef3c7":"#fff7ed"};border:1.5px solid ${isLocked?"#f59e0b":"#fb923c"};color:${isLocked?"#92400e":"#9a3412"};padding:4px 2px"><span style="font-size:15px;line-height:1">${isLocked?"🔒":"🔓"}</span><span>${isLocked?"마감됨":"홀 마감"}</span></button>`}
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;opacity:${isLocked?".55":"1"};pointer-events:${isLocked?"none":"auto"}">${playerCards}</div>
           <div style="display:flex;gap:8px">
@@ -4467,11 +4582,11 @@ function viewLiveInput() {
         <textarea id="lv-hole-memo" rows="2" placeholder="특이사항, 바람, OB, 퍼팅 등 이 홀 기록을 남겨 보세요" style="width:100%;box-sizing:border-box;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.45;background:#fff;color:#0f172a;resize:vertical;font-family:inherit">${esc(curHoleMemo)}</textarea>
       </div>
 
-      <button type="button" class="btn small" data-act="live-reset-scores" style="width:100%;min-height:38px;margin-bottom:8px;justify-content:center;font-size:13px;font-weight:800;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca">🧹 전체 스코어 초기화 (모든 홀 미입력으로)</button>
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+      ${isGuestCoop ? "" : `<button type="button" class="btn small" data-act="live-reset-scores" style="width:100%;min-height:38px;margin-bottom:8px;justify-content:center;font-size:13px;font-weight:800;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca">🧹 전체 스코어 초기화 (모든 홀 미입력으로)</button>`}
+      ${isGuestCoop ? "" : `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
         <span style="font-size:12px;font-weight:700;color:#475569;white-space:nowrap">🔐 동반자 업로드 비번</span>
         <input id="lv-live-pin" type="text" placeholder="비밀번호 설정 (예: 1234)" value="${esc(liveDraft.livePin || "")}" style="flex:1;min-height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
-      </div>
+      </div>`}
       ${Array.isArray(liveScoreRequests) && liveScoreRequests.length ? `
         <div style="margin-bottom:10px;padding:10px 12px;border-radius:10px;background:#fff7ed;border:1.5px solid #fdba74">
           <div style="font-size:13px;font-weight:800;color:#c2410c;margin-bottom:6px">🔔 동반자 타수 수정 요청 (${liveScoreRequests.length}건)</div>
@@ -8124,6 +8239,7 @@ document.addEventListener("click", async e=>{
     return;
   }
   if(t.dataset.tab){
+    if (isGuestCoop) { tab = "live"; toast("비회원 공동 입력 모드에서는 라이브 화면만 사용할 수 있어요"); return; }
     tab=t.dataset.tab;
     pendingDelete=null;
     editingRoundId=null;
@@ -8144,6 +8260,10 @@ document.addEventListener("click", async e=>{
     return;
   }
   const a=t.dataset.act;
+  if (isGuestCoop) {
+    const guestBlockedActs = ["live-save","live-cancel","live-start","sb-coop-open","live-reset-scores","live-toggle-hole-lock","share-saved-round","open-auth","open-auth-signup","do-login","do-logout","do-signup","switch-auth","sync-cloud","save","reset","score-edit","save-when","score-save","toggle-edit","del","del-yes","star","del-round-photo","del-round-video","admin-create-user","refresh-admin-users","do-admin-reset-pw","delete-user-account","do-change-pw","open-reset-pw","save-np-holes","save-grp-hdcp","save-grp-awards"];
+    if (guestBlockedActs.includes(a)) { toast("비회원 라이브 공동 입력 모드에서는 사용할 수 없어요"); return; }
+  }
   const _roId = t.dataset.id;
   if (_roId && ["toggle-edit","del","del-yes","star","score-edit","save-when","score-save","del-round-photo","del-round-video"].includes(a)) {
     const _roR = rounds.find(x => x.id === _roId);
@@ -8439,6 +8559,48 @@ document.addEventListener("click", async e=>{
   }
   if(a==="open-auth"){ authMode = "login"; authModalOpen = true; render(); return; }
   if(a==="open-auth-signup"){ toast("회원가입은 닫혀 있습니다. 관리자에게 계정을 요청하세요."); return; }
+  if(a==="open-guest-entry"){
+    guestEntryOpen = true; guestEntryErr = ""; guestEntryBusy = false;
+    render();
+    setTimeout(() => { try { const el = document.getElementById(guestEntryCode ? "guest-pin" : "guest-room-code"); if (el) el.focus(); } catch(_) {} }, 80);
+    return;
+  }
+  if(a==="guest-entry-back"){
+    if (isGuestCoop) { if (window.__sbCoop && window.__sbCoop.leaveGuest) window.__sbCoop.leaveGuest(); return; }
+    guestEntryOpen = false; guestEntryErr = ""; guestEntryBusy = false;
+    if (!currentUser) authModalOpen = true;
+    try { const u = new URL(location.href); u.searchParams.delete("room"); u.searchParams.delete("coop"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch(_) {}
+    render();
+    return;
+  }
+  if(a==="guest-enter"){
+    if (!window.__sbCoop || !window.__sbCoop.enterGuest) { toast("앱을 다시 열어 주세요"); return; }
+    const codeEl = document.getElementById("guest-room-code");
+    const pinEl = document.getElementById("guest-pin");
+    const code = String(codeEl ? codeEl.value : "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+    const pin = String(pinEl ? pinEl.value : "").trim();
+    guestEntryCode = code;
+    if (!code) { guestEntryErr = "방 번호를 입력해 주세요."; render(); return; }
+    if (!pin) { guestEntryErr = "인증번호를 입력해 주세요."; render(); return; }
+    guestEntryErr = ""; guestEntryBusy = true;
+    t.disabled = true; t.textContent = "⏳ 확인 중...";
+    const gres = await window.__sbCoop.enterGuest(code, pin);
+    guestEntryBusy = false;
+    if (gres && gres.ok) {
+      render();
+      toast(`✅ 비회원 라이브 입장 완료 · 방 ${guestCoopCode}`);
+    } else {
+      guestEntryErr = (gres && gres.msg) || "입장하지 못했어요. 다시 시도해 주세요.";
+      render();
+    }
+    return;
+  }
+  if(a==="guest-exit"){
+    if (!isGuestCoop) return;
+    if (!confirm("비회원 라이브 공동 입력에서 나갈까요?")) return;
+    if (window.__sbCoop && window.__sbCoop.leaveGuest) window.__sbCoop.leaveGuest();
+    return;
+  }
   if(a==="toggle-edit"){
     const id = t.dataset.id;
     editingRoundId = (editingRoundId === id ? null : id);
@@ -9477,6 +9639,12 @@ document.addEventListener("click", async e=>{
   }
 });
 document.addEventListener("input", e=>{
+  if (e.target && e.target.id === "guest-room-code") {
+    const up = String(e.target.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (e.target.value !== up) e.target.value = up;
+    guestEntryCode = up;
+    return;
+  }
   if(!liveDraft || !liveDraft.active) return;
   if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
@@ -9538,6 +9706,11 @@ document.addEventListener("keydown", e=>{
   if(e.key==="Enter" && (e.target.id==="signup-username" || e.target.id==="signup-name" || e.target.id==="signup-password")){
     e.preventDefault();
     const btn = document.querySelector('[data-act="do-signup"]');
+    if(btn) btn.click();
+  }
+  if(e.key==="Enter" && (e.target.id==="guest-pin" || e.target.id==="guest-room-code")){
+    e.preventDefault();
+    const btn = document.querySelector('[data-act="guest-enter"]');
     if(btn) btn.click();
   }
 });
@@ -10484,7 +10657,7 @@ render();
       }, 5000);
     } else {
       rounds = [];
-      authModalOpen = true;
+      if (guestEntryOpen) { authModalOpen = false; } else { authModalOpen = true; }
     }
     loaded = true;
     render();
@@ -11120,6 +11293,7 @@ window.__sbBridge = {
   const KEY = "jjb_sb_coop_v1";
   let coop = null;
   try { coop = JSON.parse(localStorage.getItem(KEY) || "null"); } catch(_) {}
+  if (coop && coop.guestMode) { coop = null; try { localStorage.removeItem(KEY); } catch(_) {} }
   function saveCoop(){ try { if (coop) localStorage.setItem(KEY, JSON.stringify(coop)); else localStorage.removeItem(KEY); } catch(_) {} }
   function randCode(){
     const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -11247,6 +11421,16 @@ window.__sbBridge = {
   function inviteUrl(){
     return `${location.origin}${location.pathname}?sbroom=${encodeURIComponent(coop ? coop.code : "")}`;
   }
+  function guestInviteUrl(){
+    return `${location.origin}${location.pathname}?room=${encodeURIComponent(coop ? coop.code : "")}`;
+  }
+  async function copyGuestInvite(){
+    if (!coop || !coop.code){ if (typeof toast === "function") toast("먼저 방을 만들거나 입장해 주세요"); return; }
+    const url = guestInviteUrl();
+    const copied = await copyFallback(url);
+    if (typeof toast === "function") toast(copied ? "📋 비회원 초대 링크 복사 완료! 방 번호·인증번호를 함께 알려 주세요" : "링크 복사에 실패했어요");
+    if (!copied) alert(url);
+  }
   function updateBar(){
     const bar = document.getElementById("sb-coop-bar");
     const st = document.getElementById("sb-coop-status");
@@ -11277,6 +11461,7 @@ window.__sbBridge = {
             <button type="button" id="sbc-copy" style="flex:1;min-height:36px;border:0;background:#0966a0;color:#fff;border-radius:8px;font-weight:800;cursor:pointer">📋 링크 복사</button>
             <button type="button" id="sbc-leave" style="min-height:36px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:8px;padding:0 9px;font-weight:800;cursor:pointer">나가기</button>
           </div>
+          <button type="button" id="sbc-invite" style="width:100%;margin-top:6px;min-height:34px;border:1px dashed #fca5a5;background:#fff;color:#b91c1c;border-radius:8px;font-weight:900;cursor:pointer">🔗 비회원 초대 링크 복사 (?room=${coop ? coop.code : ""})</button>
         </div>
         <div style="display:flex;gap:5px;margin-bottom:10px">
           <button type="button" id="sbc-tab-c" style="flex:1;min-height:36px;border:0;background:#0966a0;color:#fff;border-radius:8px;font-weight:800;cursor:pointer">👑 방 만들기 (메인)</button>
@@ -11362,6 +11547,8 @@ window.__sbBridge = {
         if (typeof toast === "function") toast(copied ? "📋 링크 복사 완료!" : "링크 복사에 실패했어요");
         if (!copied) alert(url);
       };
+      const invBtn = ov.querySelector("#sbc-invite");
+      if (invBtn) invBtn.onclick = () => copyGuestInvite();
       ov.querySelector("#sbc-leave").onclick = () => {
         coop = null; saveCoop(); updateBar(); refreshActive();
         if (typeof toast === "function") toast("방에서 나갔어요");
@@ -11383,11 +11570,15 @@ window.__sbBridge = {
     ov.style.display = "flex";
   }
   document.addEventListener("click", (e) => {
-    const b = e.target && e.target.closest && e.target.closest("[data-act='sb-coop-open'],[data-act='sb-coop-sync']");
+    const b = e.target && e.target.closest && e.target.closest("[data-act='sb-coop-open'],[data-act='sb-coop-sync'],[data-act='sb-coop-invite']");
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    if (b.dataset.act === "sb-coop-open") openModal();
+    if (b.dataset.act === "sb-coop-open") {
+      if (window.__sbGuest && window.__sbGuest.isGuest && window.__sbGuest.isGuest()) { if (typeof toast === "function") toast("비회원 공동 입력 모드에서는 방 설정을 열 수 없어요"); return; }
+      openModal();
+    }
     else if (b.dataset.act === "sb-coop-sync") pullRoom(false);
+    else if (b.dataset.act === "sb-coop-invite") copyGuestInvite();
   }, true);
   // Sync bar after any render & handle ?sbroom= URL param
   let pushTimer = null;
@@ -11409,7 +11600,44 @@ window.__sbBridge = {
     try { localStorage.removeItem(COOP_KEY); } catch(_) {}
     updateBar();
   }
-  window.__sbCoop = { schedulePush, push: pushRoom, pull: pullRoom, disconnectOnSave };
+  async function enterGuest(rawCode, rawPin){
+    const code = String(rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+    const pin = String(rawPin || "").trim();
+    if (!code) return { ok: false, msg: "방 번호를 입력해 주세요." };
+    if (!pin) return { ok: false, msg: "인증번호를 입력해 주세요." };
+    const room = await fetchRoom(code);
+    if (!room || !room.draft) return { ok: false, msg: "방을 찾지 못했어요. 방 번호를 확인해 주세요." };
+    let h = "";
+    try { h = await sha256(pin); } catch(_) { return { ok: false, msg: "인증을 확인하지 못했어요. 다시 시도해 주세요." }; }
+    const okGuest = !!(room.guestHash && h === room.guestHash);
+    const okMain = !!(room.mainHash && h === room.mainHash);
+    if (!okGuest && !okMain) return { ok: false, msg: "인증번호가 맞지 않아요." };
+    if (!window.__sbGuest || !window.__sbGuest.enter) return { ok: false, msg: "앱을 다시 열어 주세요." };
+    coop = { code, role: "guest", guestMode: true, mainHash: room.mainHash || "", guestHash: room.guestHash || "" };
+    saveCoop();
+    lastPulledStamp = "";
+    lastLocalPhotoCount = 0;
+    window.__sbGuest.enter(code);
+    let ok = await pullRoom(false, true);
+    if (!ok){
+      await new Promise(r => setTimeout(r, 700));
+      ok = await pullRoom(false, true);
+    }
+    if (!ok){
+      coop = null; saveCoop();
+      if (window.__sbGuest.fail) window.__sbGuest.fail();
+      return { ok: false, msg: "방 데이터를 불러오지 못했어요. 잠시 후 다시 시도해 주세요." };
+    }
+    return { ok: true };
+  }
+  function leaveGuest(){
+    if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+    if (coop && coop.guestMode) { coop = null; saveCoop(); }
+    lastPulledStamp = "";
+    if (window.__sbGuest && window.__sbGuest.exit) window.__sbGuest.exit();
+    else updateBar();
+  }
+  window.__sbCoop = { schedulePush, push: pushRoom, pull: pullRoom, disconnectOnSave, enterGuest, leaveGuest, inviteUrl: guestInviteUrl };
   let lastLocalPhotoCount = 0;
   function countMedia(){
     const d = window.__sbBridge && window.__sbBridge.getDraft ? window.__sbBridge.getDraft() : null;
