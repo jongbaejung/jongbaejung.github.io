@@ -3383,17 +3383,21 @@ function ensureGuestMediaInputs() {
   wrap.style.cssText = "position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;";
   wrap.innerHTML = [
     `<input id="lv-hole-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
-    `<input id="lv-hole-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+    `<input id="lv-hole-file" class="cam-input" type="file" accept="image/*" multiple>`,
     `<input id="lv-hole-all-file" class="cam-input" type="file" accept="*/*" multiple>`,
     `<input id="lv-hole-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
-    `<input id="lv-hole-vid-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+    `<input id="lv-hole-vid-file" class="cam-input" type="file" accept="video/*" multiple>`,
     `<input id="lv-guest-cam" class="cam-input" type="file" accept="image/*" capture="environment">`,
-    `<input id="lv-guest-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`,
+    `<input id="lv-guest-file" class="cam-input" type="file" accept="image/*" multiple>`,
     `<input id="lv-guest-all-file" class="cam-input" type="file" accept="*/*" multiple>`,
     `<input id="lv-guest-vid-cam" class="cam-input" type="file" accept="video/*" capture="environment">`,
-    `<input id="lv-guest-vid-file" class="cam-input" type="file" accept="image/*,video/*,.heic,.heif" multiple>`
+    `<input id="lv-guest-vid-file" class="cam-input" type="file" accept="video/*" multiple>`
   ].join("");
   document.body.appendChild(wrap);
+}
+// 비회원·라이브 사진/동영상 버튼: 큰 정사각형 타일(아이콘 위 · 글자 아래)
+function lvMediaTile(tag, attrs, icon, label, bg, bd, fg) {
+  return `<${tag} ${attrs} class="btn" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:80px;padding:6px 2px;border-radius:12px;font-size:11.5px;font-weight:800;line-height:1.15;text-align:center;white-space:normal;word-break:keep-all;background:${bg};border:1.5px solid ${bd};color:${fg};cursor:pointer"><span style="font-size:22px;line-height:1">${icon}</span><span>${label}</span></${tag}>`;
 }
 function hideCamChainBar() {
   const old = document.getElementById("cam-chain-bar");
@@ -3475,14 +3479,12 @@ function viewLiveViewer() {
               <button class="btn small" data-act="lv-viewer-hole-next">▶</button>
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px">
-            <label for="lv-guest-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
-            <label for="lv-guest-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
-            <button type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:0 4px;font-size:13px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
-          </div>
-          <div style="display:flex;gap:8px">
-            <label for="lv-guest-file" class="btn small" style="flex:1;min-height:38px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
-            <label for="lv-guest-all-file" class="btn small" style="min-height:38px;justify-content:center;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
+          <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:6px">
+            ${lvMediaTile("label", 'for="lv-guest-cam"', "📷", "카메라", "#fef2f2", "#fca5a5", "#b91c1c")}
+            ${lvMediaTile("label", 'for="lv-guest-vid-cam"', "🎥", "동영상 찍기", "#dbeafe", "#60a5fa", "#1d4ed8")}
+            ${lvMediaTile("button", 'type="button" data-act="open-burst-cam" data-mode="guest" data-media="photo"', "⚡", "연속 촬영", "#dcfce7", "#4ade80", "#166534")}
+            ${lvMediaTile("label", 'for="lv-guest-file"', "🖼️", "사진 여러 장", "#fff7ed", "#fdba74", "#9a3412")}
+            ${lvMediaTile("label", 'for="lv-guest-vid-file"', "🎬", "동영상 여러 개", "#ede9fe", "#a78bfa", "#5b21b6")}
           </div>
           <div id="lv-guest-upload-status" style="display:${(liveGuestUploadMsg||liveGuestUploadErr)?"block":"none"};margin-top:8px;padding:7px 10px;border-radius:8px;border:1px solid ${liveGuestUploadErr?"#fecaca":"#bfdbfe"};background:${liveGuestUploadErr?"#fef2f2":"#eff6ff"};color:${liveGuestUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveGuestUploadErr || liveGuestUploadMsg)}</div>
         </div>`);
@@ -3951,14 +3953,12 @@ function viewGroupLiveEditor() {
         <span style="font-size:11px;color:var(--muted)">자동 업로드 · 호스트 화면에 바로 표시</span>
       </div>
       <div id="lv-guest-upload-status" style="display:none;padding:7px 10px;border-radius:8px;font-size:12.5px;font-weight:700"></div>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
-        <label for="lv-guest-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
-        <label for="lv-guest-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
-        <button type="button" data-act="open-burst-cam" data-mode="glv" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <label for="lv-guest-file" class="btn small" style="min-height:34px;justify-content:center;cursor:pointer">🖼️ 앨범에서 사진</label>
-        <label for="lv-guest-vid-file" class="btn small" style="min-height:34px;justify-content:center;cursor:pointer">🎬 동영상 올리기</label>
+      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px">
+        ${lvMediaTile("label", 'for="lv-guest-cam"', "📷", "카메라", "#fef2f2", "#fca5a5", "#b91c1c")}
+        ${lvMediaTile("label", 'for="lv-guest-vid-cam"', "🎥", "동영상 찍기", "#dbeafe", "#60a5fa", "#1d4ed8")}
+        ${lvMediaTile("button", 'type="button" data-act="open-burst-cam" data-mode="glv" data-media="photo"', "⚡", "연속 촬영", "#dcfce7", "#4ade80", "#166534")}
+        ${lvMediaTile("label", 'for="lv-guest-file"', "🖼️", "사진 여러 장", "#fff7ed", "#fdba74", "#9a3412")}
+        ${lvMediaTile("label", 'for="lv-guest-vid-file"', "🎬", "동영상 여러 개", "#ede9fe", "#a78bfa", "#5b21b6")}
       </div>
       ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="glv-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
         ${curHolePhotos.map((pid, idx) => `<div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
@@ -4557,14 +4557,12 @@ function viewLiveInput() {
           </div>
           <button type="button" data-act="live-hole" data-h="${Math.min(hc-1,h+1)}" ${h>=hc-1?"disabled":""} style="min-height:36px;padding:0 11px;border-radius:9px;border:1.5px solid #cbd5e1;background:${h>=hc-1?"#f1f5f9":"#fff"};color:${h>=hc-1?"#94a3b8":"#0f172a"};font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap">다음 ▶</button>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
-          <label for="lv-hole-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;cursor:pointer;white-space:nowrap">📷 기본 사진</label>
-          <label for="lv-hole-vid-cam" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dbeafe;border:1.5px solid #60a5fa;color:#1d4ed8;cursor:pointer;white-space:nowrap">🎥 동영상</label>
-          <button type="button" data-act="open-burst-cam" data-mode="host" data-media="photo" class="btn" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:0 4px;font-size:12.5px;font-weight:800;border-radius:10px;background:#dcfce7;border:1.5px solid #4ade80;color:#166534;cursor:pointer;white-space:nowrap">⚡ 연속 사진</button>
-        </div>
-        <div style="display:flex;gap:8px">
-          <label for="lv-hole-file" class="btn small" style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:36px;cursor:pointer">🖼️ 앨범에서 사진·동영상</label>
-          <label for="lv-hole-all-file" class="btn small" style="display:flex;align-items:center;justify-content:center;text-align:center;min-height:36px;padding:0 12px;cursor:pointer" title="앨범에서 안 보이는 사진·파일 찾기">📁 전체 파일</label>
+        <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px">
+          ${lvMediaTile("label", 'for="lv-hole-cam"', "📷", "카메라", "#fef2f2", "#fca5a5", "#b91c1c")}
+          ${lvMediaTile("label", 'for="lv-hole-vid-cam"', "🎥", "동영상 찍기", "#dbeafe", "#60a5fa", "#1d4ed8")}
+          ${lvMediaTile("button", 'type="button" data-act="open-burst-cam" data-mode="host" data-media="photo"', "⚡", "연속 촬영", "#dcfce7", "#4ade80", "#166534")}
+          ${lvMediaTile("label", 'for="lv-hole-file"', "🖼️", "사진 여러 장", "#fff7ed", "#fdba74", "#9a3412")}
+          ${lvMediaTile("label", 'for="lv-hole-vid-file"', "🎬", "동영상 여러 개", "#ede9fe", "#a78bfa", "#5b21b6")}
         </div>
         <div id="lv-host-upload-status" style="display:${(liveHostUploadMsg||liveHostUploadErr)?"block":"none"};margin-top:6px;padding:7px 10px;border-radius:8px;border:1px solid ${liveHostUploadErr?"#fecaca":"#bfdbfe"};background:${liveHostUploadErr?"#fef2f2":"#eff6ff"};color:${liveHostUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveHostUploadErr || liveHostUploadMsg)}</div>
         ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="live-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
@@ -4585,10 +4583,6 @@ function viewLiveInput() {
       </div>
 
       ${isGuestCoop ? "" : `<button type="button" class="btn small" data-act="live-reset-scores" style="width:100%;min-height:38px;margin-bottom:8px;justify-content:center;font-size:13px;font-weight:800;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca">🧹 전체 스코어 초기화 (모든 홀 미입력으로)</button>`}
-      ${isGuestCoop ? "" : `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
-        <span style="font-size:12px;font-weight:700;color:#475569;white-space:nowrap">🔐 동반자 업로드 비번</span>
-        <input id="lv-live-pin" type="text" placeholder="비밀번호 설정 (예: 1234)" value="${esc(liveDraft.livePin || "")}" style="flex:1;min-height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px">
-      </div>`}
       ${Array.isArray(liveScoreRequests) && liveScoreRequests.length ? `
         <div style="margin-bottom:10px;padding:10px 12px;border-radius:10px;background:#fff7ed;border:1.5px solid #fdba74">
           <div style="font-size:13px;font-weight:800;color:#c2410c;margin-bottom:6px">🔔 동반자 타수 수정 요청 (${liveScoreRequests.length}건)</div>
