@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>해순이네 게임방 · 폰스윙 골프</title>
+<title>JB 홈 골프</title>
 <link rel="icon" href="/favicon.ico">
 <meta name="claude:search" content="휴대폰을 골프채처럼 쥐고 휘둘러서 치는 골프 게임입니다. 동작 센서로 스윙 속도와 페이스 각도를 읽고, 센서가 없으면 손가락으로 당겼다 올려 칩니다. 연습장, 기본 3홀·9홀에 더해 자유로CC 대한·민국·통일 코스 27홀을 실제 홀 지도로 즐길 수 있고, 클럽 선택, 바람, 벙커, 해저드, 퍼팅 경사, 스코어카드가 나오는 3D 시점의 모바일 골프 게임입니다.">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
@@ -653,10 +653,10 @@ body.tvLite *,body.tvLite *::before,body.tvLite *::after{backdrop-filter:none!im
 body.tvLite #cv{image-rendering:auto}
 </style>
 <section id="home" class="sheet">
-  <a class="back" href="https://golf-score-1905.web.app/hub">← 해순이네 게임방</a>
+  <a class="back" href="../">← 정종배 허브</a>
   <div>
-  <h1>폰스윙 골프</h1>
-  <p>휴대폰·워치를 골프채처럼 휘두르세요.</p>
+  <h1>JB 홈 골프</h1>
+  <p>내 허브 전용 420곳 · 휴대폰·워치 스윙 골프</p>
   <div id="authBar"><span id="authTxt">💡 구글 로그인 시 내 세팅 자동 동기화</span><button id="authBtn" type="button">Google 로그인</button></div>
   <div id="resumeBox" hidden>
     <button id="resumeBtn" type="button">▶ 이어서 하기<small id="resumeSub"></small></button>
@@ -5193,7 +5193,7 @@ function wStatePayload(){
  const windTxt=ws<.3?'바람없음':windWord(ws,wf,wr)+' '+ws.toFixed(1)+'m';
  const d=hole.range?0:dPin();
  const remTxt=hole.range?'':(d<10?d.toFixed(1)+'m':Math.round(d)+'m');
- return {name:'폰스윙 골프',mode:WCH.mode,phase:phase,
+ return {name:'JB 홈 골프',mode:WCH.mode,phase:phase,
   club:club,clubName:wClubName(),aim:Math.round(wAim),
   rem:remTxt,lie:lieTxt,wind:windTxt,
   canMull:(canMull()||canCancelMull()),mullLeft:mp?mp.mull:0,t:Date.now()};
