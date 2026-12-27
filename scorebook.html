@@ -11291,6 +11291,7 @@ window.__sbBridge = {
   const SB_URL = "https://vozgiidslylrrhopemvv.supabase.co";
   const SB_KEY = "sb_publishable_kCSfX7g5f9yhV_d827iHKg_4waXKsZY";
   const KEY = "jjb_sb_coop_v1";
+  function showToast(msg){ const b = window.__sbBridge; if (b && typeof b.toast === "function") b.toast(msg); }
   let coop = null;
   try { coop = JSON.parse(localStorage.getItem(KEY) || "null"); } catch(_) {}
   if (coop && coop.guestMode) { coop = null; try { localStorage.removeItem(KEY); } catch(_) {} }
@@ -11427,7 +11428,7 @@ window.__sbBridge = {
   async function shareGuestInvite(){
     if (!coop || !coop.code){
       openModal();
-      if (typeof toast === "function") toast("먼저 방을 만들면 카톡으로 공유할 수 있어요!");
+      showToast("먼저 방을 만들면 카톡으로 공유할 수 있어요!");
       return;
     }
     const url = guestInviteUrl();
@@ -11438,7 +11439,7 @@ window.__sbBridge = {
       catch(_) {}
     }
     const copied = await copyFallback(text);
-    if (typeof toast === "function") toast(copied ? "📋 초대 문구를 복사했어요! 카톡 채팅방에 붙여넣기 하세요" : "공유를 열지 못해 링크 복사에 실패했어요");
+    showToast(copied ? "📋 초대 문구를 복사했어요! 카톡 채팅방에 붙여넣기 하세요" : "공유를 열지 못해 링크 복사에 실패했어요");
     if (!copied) alert(text);
   }
   function updateBar(){
@@ -11519,7 +11520,7 @@ window.__sbBridge = {
         updateBar(); refreshActive();
         const act = ov.querySelector("#sbc-active");
         if (act) act.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        if (typeof toast === "function") toast(`✅ 방 ${code} 생성 완료! 한 번 닫고 위 [비회원 함께 입력] 또는 아래 [카톡/공유]로 초대하세요`);
+        showToast(`✅ 방 ${code} 생성 완료! 한 번 닫고 위 [비회원 함께 입력] 또는 아래 [카톡/공유]로 초대하세요`);
       };
       ov.querySelector("#sbc-do-join").onclick = async () => {
         const code = (ov.querySelector("#sbc-j-code").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -11538,7 +11539,7 @@ window.__sbBridge = {
         saveCoop();
         await pullRoom(true, true);
         ov.style.display = "none";
-        if (typeof toast === "function") toast(`✅ ${code} 입장 완료 (${role==="main"?"메인":role==="guest"?"동반자":"보기전용"})`);
+        showToast(`✅ ${code} 입장 완료 (${role==="main"?"메인":role==="guest"?"동반자":"보기전용"})`);
       };
       ov.querySelector("#sbc-share").onclick = async () => {
         const url = inviteUrl();
@@ -11553,12 +11554,12 @@ window.__sbBridge = {
       ov.querySelector("#sbc-copy").onclick = async () => {
         const url = inviteUrl();
         const copied = await copyFallback(url);
-        if (typeof toast === "function") toast(copied ? "📋 링크 복사 완료!" : "링크 복사에 실패했어요");
+        showToast(copied ? "📋 링크 복사 완료!" : "링크 복사에 실패했어요");
         if (!copied) alert(url);
       };
       ov.querySelector("#sbc-leave").onclick = () => {
         coop = null; saveCoop(); updateBar(); refreshActive();
-        if (typeof toast === "function") toast("방에서 나갔어요");
+        showToast("방에서 나갔어요");
       };
     }
     function refreshActive(){
@@ -11581,12 +11582,12 @@ window.__sbBridge = {
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
     if (b.dataset.act === "sb-coop-open") {
-      if (window.__sbGuest && window.__sbGuest.isGuest && window.__sbGuest.isGuest()) { if (typeof toast === "function") toast("비회원 공동 입력 모드에서는 방 설정을 열 수 없어요"); return; }
+      if (window.__sbGuest && window.__sbGuest.isGuest && window.__sbGuest.isGuest()) { showToast("비회원 공동 입력 모드에서는 방 설정을 열 수 없어요"); return; }
       openModal();
     }
     else if (b.dataset.act === "sb-coop-sync") pullRoom(false);
     else if (b.dataset.act === "sb-coop-guest-share") {
-      if (window.__sbGuest && window.__sbGuest.isGuest && window.__sbGuest.isGuest()) { if (typeof toast === "function") toast("비회원 공동 입력 모드에서는 공유할 수 없어요"); return; }
+      if (window.__sbGuest && window.__sbGuest.isGuest && window.__sbGuest.isGuest()) { showToast("비회원 공동 입력 모드에서는 공유할 수 없어요"); return; }
       shareGuestInvite();
     }
   }, true);
