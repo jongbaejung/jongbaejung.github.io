@@ -1611,9 +1611,15 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     liveViewerAddOpen = false;
     try { const u = new URL(location.href); u.searchParams.delete("room"); u.searchParams.delete("coop"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch(_) {}
     currentUser = loadUserFromStorage();
+    liveDraft = loadLiveDraft();
+    hostRoom = currentUser ? loadHostRoom() : null;
     render();
     if (wasGuest) toast("비회원 여행 함께 올리기에서 나왔어요");
     if (currentUser) {
+      if (hostRoom) {
+        if (liveDraft && liveDraft.active) startHostRoomSync();
+        else clearHostRoomLocal();
+      }
       (async () => { try { await loadFamilyAccounts(); await Promise.all([loadTrips(), loadFamilyTrips()]); } catch(_) {} render(); })();
     }
   }
