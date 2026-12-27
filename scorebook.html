@@ -1762,7 +1762,7 @@ function roundActionChips(r){
   const del = pendingDelete === id
     ? `<div class="confirm">이 라운드를 지울까요? <button class="btn small danger" data-act="del-yes" data-id="${id}">지우기</button> <button class="btn small" data-act="del-no">취소</button></div>`
     : `<button class="btn small" data-act="del" data-id="${id}">삭제</button>`;
-  return badge + shareLink + star + photo + video + edit + liveEdit + share + del;
+  return badge + star + photo + video + edit + liveEdit + share + del + shareLink;
 }
 function sorted(list){ return list.slice().sort((a,b)=> (b.date||"").localeCompare(a.date||"") || (b.createdAt||0)-(a.createdAt||0)); }
 function knownNames(){ const s=new Set(); rounds.forEach(r=>r.players.forEach(p=>s.add(p.name))); return [...s]; }
