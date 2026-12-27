@@ -626,8 +626,8 @@ table.sc td.sc-ed.sc-just-edited{animation:scEdFlash .75s ease}
 #camBar button{min-height:34px;padding:0 2px;border-radius:10px;font-size:12px;font-weight:900;letter-spacing:-.02em;background:rgba(15,24,31,.92);color:#e8f4ee;border:1px solid rgba(255,255,255,.22);white-space:nowrap}
 #camBar button[aria-pressed=true]{background:linear-gradient(180deg,#ffd666,#efb01c);color:#12301f;border-color:#ffd666;box-shadow:0 2px 10px rgba(255,214,102,.35)}
 /* ── 시작화면 정사각형 타일 메뉴 (v1227puttline3x2) ── */
-#home .homeGrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 8px}
-#home .homeGrid3 button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;min-height:92px!important;aspect-ratio:1/0.92;padding:10px 6px!important;margin:0!important;border-radius:18px!important;font-size:12.5px!important;font-weight:900!important;line-height:1.2!important;text-align:center!important;background:rgba(255,255,255,.08)!important;border:1.5px solid rgba(255,255,255,.18)!important;color:#eef6f0!important}
+#home .homeGrid3{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 8px}
+#home .homeGrid3 button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;min-height:82px!important;aspect-ratio:1/0.92;padding:8px 3px!important;margin:0!important;border-radius:18px!important;font-size:11.5px!important;font-weight:900!important;line-height:1.2!important;text-align:center!important;background:rgba(255,255,255,.08)!important;border:1.5px solid rgba(255,255,255,.18)!important;color:#eef6f0!important}
 #home .homeGrid3 .sqIco{font-size:26px;line-height:1;display:block}
 #home .homeGrid3 .sqSub{font-size:10.5px;font-weight:700;color:#9ff3c0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 #home .homeGrid2{display:none!important}
@@ -648,9 +648,9 @@ table.sc td.sc-ed.sc-just-edited{animation:scEdFlash .75s ease}
 #home #authBar{padding:6px 9px!important;font-size:11.5px!important;margin-bottom:6px!important}
 #home .homeAcc{margin:6px 0!important;border-radius:14px!important}
 #home .homeAcc>summary{padding:10px 12px!important;font-size:13px!important}
-#npAcc>summary{display:none!important}
-#npAcc:not([open]){display:none!important}
-#npAcc[open]>.accBody{padding-top:10px!important}
+#npAcc>summary,#olAcc>summary{display:none!important}
+#npAcc:not([open]),#olAcc:not([open]){display:none!important}
+#npAcc[open]>.accBody,#olAcc[open]>.accBody{padding-top:10px!important}
 body.tvLite #caddyBox,body.tvLite #kReact,body.tvLite .fxP,body.tvLite .fxEm{display:none!important}
 body.tvLite *,body.tvLite *::before,body.tvLite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important;animation:none!important;transition:none!important}
 body.tvLite #cv{image-rendering:auto}
@@ -666,9 +666,10 @@ body.tvLite #cv{image-rendering:auto}
     <button id="resumeDel" type="button" aria-label="저장된 라운드 지우기">×</button>
   </div>
   <div class="homeGrid3">
-    <button id="npTileBtn" type="button" onclick="const d=document.getElementById('npAcc');if(d)d.open=!d.open"><span class="sqIco">👥</span><span>플레이 인원</span><span class="sqSub" id="npTileSub" style="color:#ffd666">1명 · 개인전</span></button>
+    <button id="npTileBtn" type="button" onclick="const d=document.getElementById('npAcc'),o=document.getElementById('olAcc');if(d){d.open=!d.open;if(d.open&&o)o.open=false}"><span class="sqIco">👥</span><span>플레이 인원</span><span class="sqSub" id="npTileSub" style="color:#ffd666">1명 · 개인전</span></button>
     <button id="pickMapBtn" type="button"><span class="sqIco">🗺️</span><span>코스 · 맵</span><span class="sqSub" id="pickMapNm">기본 9홀</span></button>
     <button class="alt" id="openSet" type="button"><span class="sqIco">⚙️</span><span>설정</span><span class="sqSub" style="color:rgba(255,255,255,.65)">거리 · 리모컨</span></button>
+    <button class="alt" id="olTileBtn" type="button" onclick="const d=document.getElementById('olAcc'),n=document.getElementById('npAcc');if(d){d.open=!d.open;if(d.open&&n)n.open=false}"><span class="sqIco">🌐</span><span>온라인 대전</span><span class="sqSub" id="olTileSub" style="color:#9ee3ff">방 번호</span></button>
   </div>
   <div class="start-row">
     <button class="go go-w" id="goW" type="button" aria-pressed="false"><span class="ico">⌚</span><span>워치로 치자</span></button>
@@ -6756,9 +6757,10 @@ function olMyName(){return (String((homeP[0]&&homeP[0].name)||'').trim()||'플�
 function olTurnName(){const c=cur();if(!c)return '';return (c.mates&&c.mates[c.mateIdx])?c.mates[c.mateIdx].name:c.name}
 function olMyTurn(){return !OL.on||olTurnName()===OL.myName}
 function olPaint(){
- const bx=$('olRoomBox'),st=$('olStat'),mb=$('olMembers'),sm=$('olSum');
+ const bx=$('olRoomBox'),st=$('olStat'),mb=$('olMembers'),sm=$('olSum'),ots=$('olTileSub');
  if(bx)bx.hidden=!OL.on;
  if(sm)sm.textContent=OL.on?`방 ${OL.code} (${OL.members.length}명)`:'방 만들기 · 번호 참가';
+ if(ots)ots.textContent=OL.on?sm.textContent:'방 번호';
  if(!OL.on)return;
  if(st)st.textContent=OL.host?`🏠 방 번호: ${OL.code} (방장 · 시작 버튼을 누르세요)`:`🚪 방 ${OL.code} 참가 중 (방장 시작 대기)`;
  if(mb)mb.textContent='👥 참가자: '+(OL.members.length?OL.members.map(m=>m.name).join(' · '):OL.myName);
