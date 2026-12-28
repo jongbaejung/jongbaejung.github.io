@@ -344,9 +344,10 @@
     btn.addEventListener("click", function () {
       var willOpen = !item.classList.contains("is-open");
       if (isDesktopNav()) {
-        closeAllDrops();
-        item.classList.toggle("is-open", willOpen);
-        btn.setAttribute("aria-expanded", String(willOpen));
+        /* 데스크톱: 호버로 열린 상태에서 클릭해도 닫히지 않게 항상 열린 상태 유지 */
+        closeAllDrops(item);
+        item.classList.add("is-open");
+        btn.setAttribute("aria-expanded", "true");
       } else {
         closeAllDrops(item);
         item.classList.toggle("is-open", willOpen);

@@ -287,7 +287,7 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 .lead strong { color: var(--navy-900); font-weight: 700; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-.hero-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.hero-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; max-width: 520px; }
 .chip {
   display: inline-flex; align-items: center;
   height: 34px; padding: 0 14px; border-radius: 999px;
@@ -810,14 +810,14 @@ input, select, textarea { font: inherit; color: inherit; }
   .menu-btn { display: inline-flex; }
 
   .nav {
+    display: none;
     position: fixed; top: 0; right: 0; bottom: 0; z-index: 1001;
     width: min(88vw, 380px); margin: 0; padding: 0 20px 28px;
     background: #fff; overflow-y: auto; overscroll-behavior: contain;
-    transform: translateX(102%);
-    transition: transform .26s cubic-bezier(.2, .7, .2, 1);
     box-shadow: -20px 0 60px -24px rgba(0, 0, 0, .35);
   }
-  .nav.open { transform: none; }
+  .nav.open { display: block; animation: navIn .26s cubic-bezier(.2, .7, .2, 1); }
+  @keyframes navIn { from { transform: translateX(100%); } to { transform: none; } }
   .nav-head {
     display: flex; align-items: center; justify-content: space-between;
     position: sticky; top: 0; z-index: 2; background: #fff;
@@ -836,6 +836,7 @@ input, select, textarea { font: inherit; color: inherit; }
     position: static; min-width: 0; width: auto; padding: 0;
     border: 0; border-radius: 0; box-shadow: none;
     opacity: 1; visibility: visible; transform: none;
+    transition: none;
     display: none; background: transparent;
   }
   .nav-item.is-open > .nav-drop { display: block; }
