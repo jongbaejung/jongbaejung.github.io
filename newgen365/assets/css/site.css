@@ -570,7 +570,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .modal-badge.star { background: var(--navy-900); color: #fff; }
 .modal-title { margin-top: 14px; font-size: 1.5rem; font-weight: 800; color: var(--navy-900); letter-spacing: -.025em; }
 .modal-alias { margin-top: 4px; font-size: .88rem; color: var(--faint); }
-.modal-summary { margin-top: 12px; font-size: .95rem; line-height: 1.75; color: var(--text); }
+.modal-summary { margin-top: 12px; margin-bottom: 18px; font-size: .95rem; line-height: 1.75; color: var(--text); }
 .modal-sec-title { margin-top: 20px; font-size: .8rem; font-weight: 800; letter-spacing: .08em; color: var(--blue-600); text-transform: uppercase; }
 .modal-features { margin-top: 10px; display: grid; gap: 8px; }
 .modal-features li {
