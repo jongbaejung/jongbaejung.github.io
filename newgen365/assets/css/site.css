@@ -43,25 +43,25 @@
 /* ---------- Design tokens ---------- */
 :root {
   color-scheme: light;
-  --navy-950: #07162b;
-  --navy-900: #0b1f3a;
-  --navy-800: #102a4e;
-  --navy-700: #173a69;
-  --blue-700: #1a46a8;
-  --blue-600: #1f54c4;
-  --blue-500: #2a63d8;
-  --blue-200: #b9cff5;
-  --blue-100: #dbe7fa;
-  --blue-50: #eef4fc;
+  --navy-950: #02142f;
+  --navy-900: #011d43;
+  --navy-800: #0a357a;
+  --navy-700: #0d448f;
+  --blue-700: #0568c8;
+  --blue-600: #098fff;
+  --blue-500: #2aa6ff;
+  --blue-200: #9ed8ff;
+  --blue-100: #cdeaff;
+  --blue-50: #eaf6ff;
   --ink: #131c2a;
   --text: #2c3747;
   --muted: #5e6a7b;
   --faint: #8591a3;
-  --line: #dce3ed;
-  --line-soft: #eaeff5;
+  --line: #d7e0ec;
+  --line-soft: #e8eef6;
   --bg: #ffffff;
-  --bg-soft: #f4f6fa;
-  --bg-tint: #f9fbfd;
+  --bg-soft: #edf2f8;
+  --bg-tint: #f6f9fd;
   --radius-s: 6px;
   --radius: 10px;
   --radius-l: 16px;
@@ -960,3 +960,134 @@ input, select, textarea { font: inherit; color: inherit; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* ==========================================================================
+   v2 — NewZen 본사(newzensolution.co.kr) 블루 테마
+   신뢰감 있는 NewZen 블루(#098fff) · 스카이 블루(#3ab2fd) · 딥 네이비(#011d43)
+   ========================================================================== */
+:focus-visible { outline-color: #098fff; }
+::selection { background: #b9e3ff; color: #011d43; }
+
+/* header */
+.header-cta .btn-primary {
+  border-radius: 999px; padding: 0 22px;
+  background: linear-gradient(135deg, #098fff 0%, #3ab2fd 100%);
+  box-shadow: 0 10px 20px -10px rgba(9, 143, 255, .7);
+}
+.header-cta .btn-primary:hover { background: linear-gradient(135deg, #0a7be0 0%, #2aa6ff 100%); }
+.tel-link .ico { color: #098fff; }
+.btn-primary { background: #098fff; }
+.btn-primary:hover { background: #0a7be0; }
+.btn-outline { border-color: #bfd6f0; color: #0a3c86; }
+.btn-outline:hover { border-color: #098fff; color: #0a7be0; }
+
+/* hero — deep NewZen blue */
+.hero {
+  background:
+    radial-gradient(820px 460px at 88% 8%, rgba(58, 178, 253, .34), transparent 68%),
+    linear-gradient(112deg, #082e6c 0%, #0b3f8f 36%, #0a2c63 66%, #051a3c 100%);
+  border-bottom: 0; color: #fff;
+}
+.hero::before {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, .07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, .07) 1px, transparent 1px);
+}
+.hero-eyebrow, .hero-eyebrow span { color: #7dcbff; }
+.hero-eyebrow::before { background: #3ab2fd; }
+.hero-copy h1 { color: #fff; }
+.hero-copy h1 .accent { color: #5cc4ff; }
+.lead { color: rgba(255, 255, 255, .84); }
+.lead strong { color: #fff; }
+.hero .btn { border-radius: 6px; }
+.hero .btn-primary { background: #098fff; box-shadow: 0 14px 28px -14px rgba(9, 143, 255, .8); }
+.hero .btn-primary:hover { background: #0a7be0; }
+.hero .btn-outline { background: transparent; border-color: rgba(255, 255, 255, .55); color: #fff; }
+.hero .btn-outline:hover { background: rgba(255, 255, 255, .12); border-color: #fff; color: #fff; }
+.chip { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .28); color: #fff; }
+.chip:hover { background: rgba(255, 255, 255, .16); border-color: #7dcbff; color: #fff; }
+.hero-trust { color: rgba(255, 255, 255, .74); }
+.hero-trust b { color: #66caff; }
+.hero-panel {
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .16);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+.hero-panel::before { background: linear-gradient(90deg, #3ab2fd, #098fff); }
+.hero-panel::after { border-color: rgba(255, 255, 255, .14); }
+.hp-kicker { color: #7dcbff; }
+.hp-stat { border-top-color: rgba(255, 255, 255, .14); }
+.hp-stat:last-child { border-bottom-color: rgba(255, 255, 255, .14); }
+.hp-stat dt span { color: #8fd6ff; }
+.hp-notes li::before { background: #3ab2fd; }
+
+/* product lineup — NewZen sky blue section with white cards (HQ "Info." tone) */
+.lineup { background: linear-gradient(180deg, #0e8cf1 0%, #27a4f8 42%, #3ab2fd 100%); }
+.lineup .sec-tag { color: #d9f1ff; }
+.lineup h2 { color: #fff; }
+.lineup-hint { color: rgba(255, 255, 255, .88) !important; }
+.prod-card { border-color: transparent; box-shadow: 0 10px 24px -18px rgba(1, 29, 67, .4); }
+.prod-card::before { background: #098fff; }
+.prod-card:hover { border-color: #fff; box-shadow: 0 20px 36px -18px rgba(1, 29, 67, .5); }
+.prod-ico { background: #e6f4ff; color: #098fff; }
+.prod-name { color: #011d43; }
+.prod-more { color: #098fff; }
+
+/* stats strip — light gray like HQ numbers band */
+.stats { background: #e9edf3; border-color: #d5dee9; }
+.stat { border-left-color: #d5dee9; }
+.stat b { color: #011d43; }
+
+/* process */
+.step { border-color: #d4e0ef; }
+.step-num { background: linear-gradient(135deg, #098fff, #3ab2fd); }
+.step h3 { color: #011d43; }
+
+/* form focus */
+.field input:focus, .field select:focus, .field textarea:focus,
+.talk-field input:focus, .talk-field select:focus, .talk-field textarea:focus {
+  border-color: #098fff; box-shadow: 0 0 0 3px rgba(9, 143, 255, .18);
+}
+
+/* contact banner — NewZen CTA blue */
+.contact-banner { background: linear-gradient(135deg, #0688ef 0%, #22a2f8 52%, #3ab2fd 100%); }
+.contact-banner::after { border-color: rgba(255, 255, 255, .22); }
+.contact-banner .sec-tag-on-dark { color: #e6f6ff; }
+.contact-banner p { color: rgba(255, 255, 255, .92); }
+.contact-rep { background: rgba(1, 29, 67, .22); border-color: rgba(255, 255, 255, .35); }
+.cr-top, .cr-ext { color: rgba(255, 255, 255, .88); }
+.cr-ext b { color: #d9f1ff; }
+.tel-hours { color: rgba(255, 255, 255, .8); }
+
+/* footer — light, like HQ */
+.site-footer { background: #fff; color: #5e6a7b; border-top: 1px solid var(--line); }
+.footer-grid { border-bottom-color: var(--line); }
+.footer-col h4 { color: #011d43; }
+.footer-col p { color: #5e6a7b; }
+.footer-phones { color: #5e6a7b; }
+.footer-phones a, .footer-phones strong { color: #011d43; }
+.fp-sep { background: #cfd9e6; }
+.footer-bottom { color: #8591a3; }
+.footer-link-btn, .footer-staff-link { color: #0b6dc9; }
+.footer-link-btn:hover, .footer-staff-link:hover { color: #098fff; }
+.font-switch { border-color: var(--line); }
+.fs-lbl { color: #8591a3; }
+.fs-btn { color: #5e6a7b; }
+.fs-btn:hover { color: #011d43; }
+.fs-btn.is-active { background: #eaf6ff; color: #0b6dc9; }
+
+/* quick actions */
+.quick-consult {
+  background: linear-gradient(135deg, #098fff, #3ab2fd); border-color: transparent;
+  box-shadow: 0 10px 24px -10px rgba(9, 143, 255, .65);
+}
+.quick-consult:hover { background: linear-gradient(135deg, #0a7be0, #2aa6ff); border-color: transparent; }
+.quick-promo .ico, .quick-tel .ico { color: #098fff; }
+
+/* popups & modals accent */
+.promo-cta-strip, .modal-tel-box { background: #011d43; }
+.promo-cta, .promo-cta:hover { color: #011d43; }
+.modal-badge { background: #098fff; }
+.modal-badge.star { background: #011d43; }
+.notice-popup-badge { background: #098fff; }
