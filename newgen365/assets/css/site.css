@@ -1352,3 +1352,10 @@ body { font-size: 1rem; line-height: 1.68; }
   .partner-logos .pl-logo { height: 13px; }
   .partner-logos .pl-kacpta { height: 16px; }
 }
+
+/* v1228i — quick tile text nowrap fine-tuning */
+@media (min-width: 721px) {
+  .quick-txt strong, .quick-txt em { white-space: nowrap; }
+  .quick-promo .quick-txt strong { font-size: .8rem; letter-spacing: -.04em; }
+  .quick-buy .quick-txt em { font-size: .78rem; letter-spacing: -.04em; }
+}
