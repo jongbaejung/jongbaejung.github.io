@@ -665,8 +665,8 @@ input, select, textarea { font: inherit; color: inherit; }
 .popup-bar { display: flex; align-items: center; border-top: 1px solid var(--line); }
 .popup-bar button, .popup-bar a {
   flex: 1; display: inline-flex; align-items: center; justify-content: center;
-  min-height: 48px; padding: 10px 8px; font-size: .86rem; font-weight: 600; color: var(--muted);
-  text-align: center;
+  min-height: 48px; padding: 10px 6px; font-size: .86rem; font-weight: 600; color: var(--muted);
+  text-align: center; white-space: nowrap;
 }
 .popup-bar button:hover, .popup-bar a:hover { color: var(--navy-900); background: var(--bg-tint); }
 .pb-sep { width: 1px; height: 16px; background: var(--line); }
@@ -806,6 +806,8 @@ input, select, textarea { font: inherit; color: inherit; }
 
 @media (max-width: 960px) {
   :root { --header-h: 64px; }
+  /* backdrop-filter는 fixed 자손의 포함 블록이 되므로 모바일 드로어가 뷰포트 기준으로 뜨도록 해제 */
+  .site-header { -webkit-backdrop-filter: none; backdrop-filter: none; background: #fff; }
   .logo img { height: 38px; }
   .menu-btn { display: inline-flex; }
 
@@ -921,7 +923,8 @@ input, select, textarea { font: inherit; color: inherit; }
   .promo-benefit { padding: 12px; }
   .pb-val { font-size: 1.08rem; }
   .promo-cta-strip { padding: 14px; }
-  .popup-bar button, .popup-bar a { font-size: .8rem; }
+  .popup-bar button, .popup-bar a { font-size: .78rem; padding: 10px 4px; }
+  .fp-sep { display: none; }
 
   .pm-showcase { grid-template-columns: 1fr; gap: 14px; }
   .modal-card { padding: 22px 18px; border-radius: 14px; }
