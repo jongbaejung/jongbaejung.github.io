@@ -18,7 +18,7 @@
   <link rel="icon" type="image/png" href="assets/icons/nz-icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/nz-icon-180.png" />
   <link rel="preload" href="assets/fonts/SUIT-Variable.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/css/site.css?v=1228g" />
+  <link rel="stylesheet" href="assets/css/site.css?v=1228h" />
 </head>
 <body>
 
@@ -69,9 +69,16 @@
 <!-- ============ Header ============ -->
 <header class="site-header" id="siteHeader">
   <div class="container header-inner">
-    <a href="#top" class="logo" aria-label="(주)뉴젠경인 · (주)뉴젠리더스 전국총판 홈으로">
-      <img src="assets/img/logo-gyeongin-leaders.png" alt="(주)뉴젠경인 · (주)뉴젠리더스 전국총판" width="516" height="208" />
-    </a>
+    <div class="brand-group">
+      <a href="#top" class="logo" aria-label="(주)뉴젠경인 · (주)뉴젠리더스 전국총판 홈으로">
+        <img src="assets/img/logo-gyeongin-leaders.png" alt="(주)뉴젠경인 · (주)뉴젠리더스 전국총판" width="516" height="208" />
+      </a>
+      <div class="partner-logos" aria-label="(주)뉴젠솔루션 · 한국세무사회">
+        <img class="pl-logo pl-newzen" src="assets/img/logo-newzensolution.png" alt="(주)뉴젠솔루션" width="178" height="27" />
+        <span class="pl-dot" aria-hidden="true">•</span>
+        <img class="pl-logo pl-kacpta" src="assets/img/logo-kacpta.gif" alt="한국세무사회" width="272" height="46" />
+      </div>
+    </div>
 
     <nav class="nav" id="primaryNav" aria-label="주메뉴">
       <div class="nav-head">
@@ -84,13 +91,18 @@
           <div class="nav-drop" id="drop-products">
             <ul class="drop-grid">
               <li><button type="button" class="drop-link" data-product="nooguna">NOOGUNA</button></li>
-              <li><button type="button" class="drop-link" data-product="kclep365a">케이렙365A</button></li>
-              <li><button type="button" class="drop-link" data-product="semusarang">세무사랑Pro</button></li>
-              <li><button type="button" class="drop-link" data-product="zenithx">제닉스X</button></li>
+              <li><button type="button" class="drop-link" data-product="zenithx">Zenith X</button></li>
+              <li><button type="button" class="drop-link" data-product="bizbooks">bizbooks</button></li>
+              <li><button type="button" class="drop-link" data-product="taxbizbookpro">택스비즈북PRO</button></li>
+              <li><button type="button" class="drop-link" data-product="kclep365a">뉴젠 케이렙365A</button></li>
+              <li><button type="button" class="drop-link" data-product="semusarang">세무사랑Pro2.0</button></li>
+              <li><button type="button" class="drop-link" data-product="kclep">뉴젠 케이렙</button></li>
+              <li><button type="button" class="drop-link" data-product="kerp">뉴젠 K-ERP</button></li>
+              <li><button type="button" class="drop-link" data-product="cms">뉴젠 CMS</button></li>
               <li><button type="button" class="drop-link" data-product="yerp">Y-ERP</button></li>
-              <li><button type="button" class="drop-link" data-product="kerp">K-ERP</button></li>
+              <li><button type="button" class="drop-link" data-product="nowlink">Now Link</button></li>
+              <li><button type="button" class="drop-link" data-product="egongdan">e공단</button></li>
               <li><button type="button" class="drop-link" data-product="smartbackup">스마트백업</button></li>
-              <li><button type="button" class="drop-link" data-product="nowlink">Now Link (외부접속)</button></li>
               <li><button type="button" class="drop-link" data-product="work365">Work 365</button></li>
             </ul>
           </div>
@@ -182,7 +194,7 @@
             <dd>컨설팅 · 유지보수 업력</dd>
           </div>
           <div class="hp-stat">
-            <dt>12<span>종</span></dt>
+            <dt>14<span>종</span></dt>
             <dd>회계·ERP·부가서비스 라인업</dd>
           </div>
         </dl>
@@ -207,91 +219,115 @@
       </div>
 
       <div class="prod-grid" role="group" aria-label="주요 제품 목록">
-        <button type="button" class="prod-card" data-product="nooguna" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-cloud"></use></svg></span>
+        <button type="button" class="prod-card has-image" data-product="nooguna" aria-haspopup="dialog" aria-label="NOOGUNA 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/nooguna/cover.webp" alt="NOOGUNA 클라우드 회계 화면" loading="lazy" decoding="async" width="720" height="450" /></span>
           <span class="prod-body">
             <span class="prod-name">NOOGUNA</span>
             <span class="prod-cat">클라우드 회계·업무</span>
             <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
           </span>
         </button>
-        <button type="button" class="prod-card" data-product="semusarang" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-doc"></use></svg></span>
-          <span class="prod-body">
-            <span class="prod-name">세무사랑Pro2.0</span>
-            <span class="prod-cat">세무·회계 표준 솔루션</span>
-            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
-          </span>
-        </button>
-        <button type="button" class="prod-card" data-product="kclep365a" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-calendar"></use></svg></span>
-          <span class="prod-body">
-            <span class="prod-name">뉴젠 케이렙365A</span>
-            <span class="prod-cat">클라우드 세무회계</span>
-            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
-          </span>
-        </button>
-        <button type="button" class="prod-card" data-product="taxbizbookpro" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-book"></use></svg></span>
-          <span class="prod-body">
-            <span class="prod-name">택스비즈북PRO</span>
-            <span class="prod-cat">세무 기장·관리</span>
-            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
-          </span>
-        </button>
-        <button type="button" class="prod-card" data-product="zenithx" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-grid"></use></svg></span>
+        <button type="button" class="prod-card has-image" data-product="zenithx" aria-haspopup="dialog" aria-label="Zenith X 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/zenithx/cover.webp" alt="Zenith X 개요 및 구성도" loading="lazy" decoding="async" width="720" height="450" /></span>
           <span class="prod-body">
             <span class="prod-name">Zenith X</span>
-            <span class="prod-cat">통합 ERP 솔루션</span>
+            <span class="prod-cat">ERP·그룹웨어 통합</span>
             <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
           </span>
         </button>
-        <button type="button" class="prod-card" data-product="kerp" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-building"></use></svg></span>
+        <button type="button" class="prod-card has-image" data-product="bizbooks" aria-haspopup="dialog" aria-label="bizbooks 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/bizbooks/cover.webp" alt="bizbooks 대시보드 화면" loading="lazy" decoding="async" width="720" height="450" /></span>
+          <span class="prod-body">
+            <span class="prod-name">bizbooks</span>
+            <span class="prod-cat">경리장부·사업장부</span>
+            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
+          </span>
+        </button>
+        <button type="button" class="prod-card has-image" data-product="taxbizbookpro" aria-haspopup="dialog" aria-label="택스비즈북PRO 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/taxbizbookpro/cover.webp" alt="택스비즈북PRO 소개" loading="lazy" decoding="async" width="720" height="450" /></span>
+          <span class="prod-body">
+            <span class="prod-name">택스비즈북PRO</span>
+            <span class="prod-cat">세무사 전용 업무 솔루션</span>
+            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
+          </span>
+        </button>
+        <button type="button" class="prod-card has-image" data-product="kclep365a" aria-haspopup="dialog" aria-label="뉴젠 케이렙365A 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/kclep365a/cover.webp" alt="뉴젠 케이렙365A 소개" loading="lazy" decoding="async" width="720" height="450" /></span>
+          <span class="prod-body">
+            <span class="prod-name">뉴젠 케이렙365A</span>
+            <span class="prod-cat">월 구독 세무회계</span>
+            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
+          </span>
+        </button>
+        <button type="button" class="prod-card has-image" data-product="semusarang" aria-haspopup="dialog" aria-label="세무사랑Pro2.0 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/semusarang/cover.webp" alt="세무사랑Pro2.0 화면" loading="lazy" decoding="async" width="720" height="450" /></span>
+          <span class="prod-body">
+            <span class="prod-name">세무사랑Pro2.0</span>
+            <span class="prod-cat">세무회계사무소용</span>
+            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
+          </span>
+        </button>
+        <button type="button" class="prod-card has-image" data-product="kclep" aria-haspopup="dialog" aria-label="뉴젠 케이렙 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/kclep/cover.webp" alt="뉴젠 케이렙 화면" loading="lazy" decoding="async" width="720" height="450" /></span>
+          <span class="prod-body">
+            <span class="prod-name">뉴젠 케이렙</span>
+            <span class="prod-cat">기업 자체 세무신고 회계</span>
+            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
+          </span>
+        </button>
+        <button type="button" class="prod-card has-image" data-product="kerp" aria-haspopup="dialog" aria-label="뉴젠 K-ERP 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/kerp/cover.webp" alt="뉴젠 K-ERP 화면" loading="lazy" decoding="async" width="720" height="450" /></span>
           <span class="prod-body">
             <span class="prod-name">뉴젠 K-ERP</span>
-            <span class="prod-cat">중소기업 맞춤 ERP</span>
+            <span class="prod-cat">중견기업용 표준 ERP</span>
             <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
           </span>
         </button>
-        <button type="button" class="prod-card" data-product="yerp" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-flow"></use></svg></span>
+        <button type="button" class="prod-card has-image" data-product="cms" aria-haspopup="dialog" aria-label="뉴젠 CMS 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/cms/cover.webp" alt="뉴젠 CMS 서비스 개요" loading="lazy" decoding="async" width="720" height="450" /></span>
+          <span class="prod-body">
+            <span class="prod-name">뉴젠 CMS</span>
+            <span class="prod-cat">SC제일은행 X 뉴젠 CMS</span>
+            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
+          </span>
+        </button>
+        <button type="button" class="prod-card has-image" data-product="yerp" aria-haspopup="dialog" aria-label="Y-ERP 제품 상세 보기">
+          <span class="prod-thumb"><img src="assets/img/products/yerp/cover.webp" alt="뉴젠 Y-ERP 구성도" loading="lazy" decoding="async" width="720" height="450" /></span>
           <span class="prod-body">
             <span class="prod-name">Y-ERP</span>
-            <span class="prod-cat">기업 자원 통합관리</span>
+            <span class="prod-cat">생산관리 중심 ERP</span>
             <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
           </span>
         </button>
-        <button type="button" class="prod-card" data-product="work365" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-clock"></use></svg></span>
+        <button type="button" class="prod-card prod-type" data-product="nowlink" aria-haspopup="dialog" aria-label="Now Link 제품 상세 보기">
+          <span class="prod-thumb prod-thumb-type"><span class="prod-type-ico"><svg class="ico"><use href="#i-globe"></use></svg></span><span class="prod-type-name">Now Link</span></span>
           <span class="prod-body">
-            <span class="prod-name">Work 365</span>
-            <span class="prod-cat">근태·연차 관리</span>
+            <span class="prod-name">Now Link</span>
+            <span class="prod-cat">외부접속·원격접속</span>
             <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
           </span>
         </button>
-        <button type="button" class="prod-card" data-product="nowlink" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-globe"></use></svg></span>
-          <span class="prod-body">
-            <span class="prod-name">Now Link (외부접속)</span>
-            <span class="prod-cat">언제 어디서나 원격 접속</span>
-            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
-          </span>
-        </button>
-        <button type="button" class="prod-card" data-product="smartbackup" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-shield"></use></svg></span>
-          <span class="prod-body">
-            <span class="prod-name">스마트백업</span>
-            <span class="prod-cat">안전한 데이터 자동 백업</span>
-            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
-          </span>
-        </button>
-        <button type="button" class="prod-card" data-product="egongdan" aria-haspopup="dialog">
-          <span class="prod-ico"><svg class="ico"><use href="#i-users"></use></svg></span>
+        <button type="button" class="prod-card prod-type" data-product="egongdan" aria-haspopup="dialog" aria-label="e공단 제품 상세 보기">
+          <span class="prod-thumb prod-thumb-type"><span class="prod-type-ico"><svg class="ico"><use href="#i-users"></use></svg></span><span class="prod-type-name">e공단</span></span>
           <span class="prod-body">
             <span class="prod-name">e공단</span>
-            <span class="prod-cat">4대보험 업무 자동화</span>
+            <span class="prod-cat">4대보험 사무대행</span>
+            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
+          </span>
+        </button>
+        <button type="button" class="prod-card prod-type" data-product="smartbackup" aria-haspopup="dialog" aria-label="스마트백업 제품 상세 보기">
+          <span class="prod-thumb prod-thumb-type"><span class="prod-type-ico"><svg class="ico"><use href="#i-shield"></use></svg></span><span class="prod-type-name">스마트백업</span></span>
+          <span class="prod-body">
+            <span class="prod-name">스마트백업</span>
+            <span class="prod-cat">기업 데이터 백업</span>
+            <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
+          </span>
+        </button>
+        <button type="button" class="prod-card prod-type" data-product="work365" aria-haspopup="dialog" aria-label="Work 365 제품 상세 보기">
+          <span class="prod-thumb prod-thumb-type"><span class="prod-type-ico"><svg class="ico"><use href="#i-clock"></use></svg></span><span class="prod-type-name">Work 365</span></span>
+          <span class="prod-body">
+            <span class="prod-name">Work 365</span>
+            <span class="prod-cat">클라우드 근태·연차</span>
             <span class="prod-more">상세보기 <svg class="ico"><use href="#i-arrow"></use></svg></span>
           </span>
         </button>
@@ -304,7 +340,7 @@
     <div class="container">
       <div class="stats-grid">
         <div class="stat"><b>5,180+</b><span>경인 · 리더스 누적 등록업체</span></div>
-        <div class="stat"><b>12종</b><span>회계·ERP·부가서비스 라인업</span></div>
+        <div class="stat"><b>14종</b><span>회계·ERP·부가서비스 라인업</span></div>
         <div class="stat"><b>원격·방문</b><span>신속한 설치 · A/S 지원</span></div>
         <div class="stat"><b>정기 교육</b><span>부가세 · 원천세 · 법인조정</span></div>
       </div>
@@ -552,12 +588,13 @@
 
 <!-- ============ Floating quick actions ============ -->
 <div class="quick" aria-label="빠른 메뉴">
+  <a href="tel:1661-4632" class="quick-btn quick-buy"><span class="quick-ico"><svg class="ico"><use href="#i-phone"></use></svg></span><span class="quick-txt"><strong>구매문의</strong><em>1661-4632</em></span></a>
   <a href="tel:1661-4632" class="quick-btn quick-tel"><svg class="ico"><use href="#i-phone"></use></svg><span>전화 상담</span></a>
-  <button type="button" class="quick-btn quick-promo" id="fabPromo"><svg class="ico"><use href="#i-tag"></use></svg><span id="fabPromoLabel">12월 프로모션</span></button>
-  <button type="button" class="quick-btn quick-consult" id="fabConsult"><svg class="ico"><use href="#i-chat"></use></svg><span>상담 신청</span></button>
+  <button type="button" class="quick-btn quick-promo" id="fabPromo"><span class="quick-ico"><svg class="ico"><use href="#i-tag"></use></svg></span><span class="quick-txt"><strong id="fabPromoLabel">12월 프로모션</strong></span></button>
+  <button type="button" class="quick-btn quick-consult" id="fabConsult"><span class="quick-ico"><svg class="ico"><use href="#i-chat"></use></svg></span><span class="quick-txt"><strong>상담 신청</strong></span></button>
   <button type="button" class="quick-btn quick-talk" id="talkFabBtn" aria-haspopup="dialog" aria-controls="talkOverlay" aria-label="뉴젠 구매톡 상담톡 열기">
-    <span class="quick-talk-ico"><img src="assets/img/newzen-talkbot.png" alt="" width="360" height="432" decoding="async" /></span>
-    <span>뉴젠 구매톡</span>
+    <span class="quick-ico quick-talk-ico"><img src="assets/img/newzen-talkbot.png" alt="" width="360" height="432" decoding="async" /></span>
+    <span class="quick-txt"><strong>뉴젠 구매톡</strong></span>
   </button>
 </div>
 
@@ -675,6 +712,7 @@
   ]
 }
 </script>
-<script src="assets/js/site.js?v=1228g" defer></script>
+<script src="assets/js/products-data.js?v=1228h" defer></script>
+<script src="assets/js/site.js?v=1228h" defer></script>
 </body>
 </html>

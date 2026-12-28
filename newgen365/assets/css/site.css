@@ -1096,3 +1096,259 @@ input, select, textarea { font: inherit; color: inherit; }
 @media (min-width: 721px) {
   .site-footer { padding-bottom: 164px; }
 }
+/* ==========================================================================
+   v1228h — 14종 제품 라인업(실제 화면 커버), 인페이지 상세, 헤더 제휴 로고,
+   대형 라운드 퀵 타일(구매문의·프로모션·상담·구매톡), 타이포그래피 확대
+   ========================================================================== */
+html { font-size: 16px; }
+@media (min-width: 721px) { html { font-size: 17px; } }
+body { font-size: 1rem; line-height: 1.68; }
+
+/* ---------- Header: 브랜드 로고 + (주)뉴젠솔루션 • 한국세무사회 ---------- */
+.header-inner { gap: 14px; }
+.brand-group { display: flex; align-items: center; gap: 12px; flex: none; }
+.brand-group .logo img { height: 42px; }
+.partner-logos {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  padding-left: 12px; border-left: 1px solid var(--line);
+}
+.partner-logos .pl-logo { display: block; width: auto; height: 22px; }
+.partner-logos .pl-kacpta { height: 27px; }
+.partner-logos .pl-dot { color: #9fb0c7; font-size: .82rem; line-height: 1; transform: translateY(-1px); }
+.nav { margin-inline: auto; }
+.nav-link { font-size: 1.04rem; padding: 10px 12px; }
+.header-cta { gap: 8px; }
+.tel-link { font-size: .84rem; }
+.tel-link strong { font-size: .96rem; }
+
+@media (max-width: 1180px) {
+  .partner-logos .pl-logo { height: 20px; }
+  .partner-logos .pl-kacpta { height: 24px; }
+  .brand-group { gap: 10px; }
+  .partner-logos { padding-left: 10px; gap: 6px; }
+}
+
+/* ---------- Typography: 본문·카드·지표·CTA 한 단계 확대 ---------- */
+.hero-copy h1 { font-size: clamp(2.1rem, 1.2rem + 3vw, 3.55rem); line-height: 1.22; }
+.lead { font-size: clamp(1.05rem, .98rem + .3vw, 1.18rem); line-height: 1.78; }
+.hero-chips .chip { height: 36px; padding: 0 14px; font-size: .88rem; }
+.hero-trust { font-size: .94rem; }
+.hp-stat dd { font-size: .95rem; }
+.hp-notes li { font-size: .9rem; }
+.sec-tag { font-size: .82rem; }
+.sec-head h2 { font-size: clamp(1.7rem, 1.28rem + 1.65vw, 2.55rem); }
+.sec-head p { font-size: 1.06rem; line-height: 1.7; }
+.lineup-hint { font-size: .95rem !important; }
+.step h3 { font-size: 1.22rem; }
+.step p { font-size: 1rem; line-height: 1.72; }
+.stat b { font-size: clamp(1.55rem, 1.2rem + .95vw, 2.1rem); }
+.stat span { font-size: .94rem; }
+
+/* ---------- 제품 라인업 (14종, 실제 화면 커버) ---------- */
+.prod-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.prod-card {
+  display: flex; flex-direction: column; gap: 0; align-items: stretch;
+  padding: 0; border-radius: 16px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .65);
+  box-shadow: 0 16px 34px -22px rgba(1, 29, 67, .55);
+  transition: transform .18s, box-shadow .18s;
+}
+.prod-card::before { display: none; }
+.prod-card:hover { transform: translateY(-4px); box-shadow: 0 26px 46px -24px rgba(1, 29, 67, .62); border-color: #fff; }
+.prod-thumb {
+  position: relative; display: block; width: 100%; aspect-ratio: 16 / 10;
+  background: #eef5fd; overflow: hidden;
+}
+.prod-thumb::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 -1px 0 rgba(1, 29, 67, .08);
+}
+.prod-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.prod-card:hover .prod-thumb img { transform: scale(1.035); }
+.prod-body { display: flex; flex-direction: column; flex: 1; padding: 14px 16px 16px; min-width: 0; }
+.prod-name { font-size: 1.14rem; font-weight: 800; color: #011d43; line-height: 1.32; letter-spacing: -.02em; }
+.prod-cat { margin-top: 4px; font-size: .88rem; color: #5e6a7b; line-height: 1.45; }
+.prod-more { margin-top: auto; padding-top: 12px; font-size: .88rem; }
+
+/* 실제 화면이 없는 제품 — 절제된 타이포그래피 커버 */
+.prod-thumb-type {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 14px; text-align: center;
+  background: radial-gradient(120% 120% at 85% 0%, #3ab2fd 0%, #0e8cf1 42%, #082e6c 100%);
+}
+.prod-thumb-type::before {
+  content: ""; position: absolute; inset: 0; opacity: .35; pointer-events: none;
+  background-image: linear-gradient(to right, rgba(255,255,255,.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.16) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(ellipse at 80% 10%, #000, transparent 75%);
+  mask-image: radial-gradient(ellipse at 80% 10%, #000, transparent 75%);
+}
+.prod-type-ico {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 46px; border-radius: 14px; background: rgba(255,255,255,.16);
+  border: 1px solid rgba(255,255,255,.35); color: #fff;
+}
+.prod-type-ico .ico { width: 25px; height: 25px; }
+.prod-type-name { position: relative; z-index: 1; color: #fff; font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; word-break: keep-all; }
+.prod-type-short { display: none; }
+
+@media (max-width: 1120px) {
+  .prod-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+}
+@media (max-width: 880px) {
+  .prod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+
+/* ---------- 제품 상세 (인페이지 상세 모달) ---------- */
+.modal-card.pd-modal-card { width: min(100%, 1060px); max-height: 92dvh; padding: 0; border-radius: 20px; overflow-y: auto; }
+.pd-topbar {
+  position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; background: rgba(255, 255, 255, .96);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.pd-back-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px;
+  border-radius: 999px; background: var(--blue-50); color: var(--blue-700);
+  font-size: .93rem; font-weight: 800;
+}
+.pd-back-btn:hover { background: #d9efff; }
+.pd-back-ico { transform: rotate(180deg); width: 16px; height: 16px; }
+.pd-topbar-name { font-size: .95rem; font-weight: 700; color: var(--muted); }
+.pd-close-x { position: static; margin-left: auto; background: var(--bg-soft); }
+.pd-hero { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: clamp(18px, 3vw, 34px); align-items: center; padding: clamp(20px, 3vw, 34px); background: linear-gradient(180deg, #f3f9ff 0%, #fff 100%); }
+.pd-hero-media { border-radius: 14px; overflow: hidden; background: #fff; border: 1px solid #dce8f6; box-shadow: 0 20px 44px -26px rgba(1, 29, 67, .45); aspect-ratio: 16 / 10; }
+.pd-hero-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pd-hero-type { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(120% 120% at 85% 0%, #3ab2fd 0%, #0e8cf1 42%, #082e6c 100%); color: #fff; text-align: center; padding: 20px; }
+.pd-type-ico { width: 64px; height: 64px; border-radius: 18px; background: rgba(255,255,255,.16); display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.35); }
+.pd-type-ico .ico { width: 34px; height: 34px; }
+.pd-type-name { font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.3rem); font-weight: 800; }
+.pd-type-short { font-size: .95rem; opacity: .86; }
+.pd-pill { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; background: var(--blue-50); color: var(--blue-700); font-size: .82rem; font-weight: 800; }
+.pd-title { margin-top: 10px; font-size: clamp(1.6rem, 1.25rem + 1.3vw, 2.3rem); font-weight: 800; color: #011d43; letter-spacing: -.03em; line-height: 1.22; }
+.pd-alias { margin-top: 2px; font-size: .9rem; color: var(--faint); }
+.pd-sub { margin-top: 12px; font-size: clamp(1.02rem, .95rem + .3vw, 1.16rem); font-weight: 700; color: #0a3c86; line-height: 1.55; }
+.pd-desc { margin-top: 10px; font-size: .98rem; line-height: 1.75; color: var(--text); }
+.pd-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.pd-hero-actions .btn { height: 50px; border-radius: 10px; font-size: .96rem; }
+.pd-body { padding: clamp(18px, 3vw, 34px); display: grid; gap: 26px; }
+.pd-sec-title { font-size: .88rem; font-weight: 800; letter-spacing: .06em; color: var(--blue-600); }
+.pd-checks { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+.pd-checks li { position: relative; padding-left: 26px; font-size: 1rem; line-height: 1.62; color: var(--text); }
+.pd-checks li::before {
+  content: ""; position: absolute; left: 2px; top: .36em; width: 16px; height: 16px; background: var(--blue-600);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pd-groups { margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pd-group { border: 1px solid var(--line); border-radius: 12px; padding: 15px 16px; background: var(--bg-tint); }
+.pd-group h5 { font-size: .98rem; font-weight: 800; color: #011d43; line-height: 1.45; }
+.pd-list { margin-top: 8px; display: grid; gap: 6px; }
+.pd-list li { position: relative; padding-left: 13px; font-size: .93rem; line-height: 1.62; color: var(--text); }
+.pd-list li::before { content: ""; position: absolute; left: 0; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--blue-500); }
+.pd-list-tight li { font-size: .9rem; }
+.pd-sections { margin-top: 12px; display: grid; gap: 14px; }
+.pd-block { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.pd-block h5 { font-size: 1.02rem; font-weight: 800; color: #011d43; line-height: 1.45; }
+.pd-block p { margin-top: 8px; font-size: .95rem; line-height: 1.75; color: var(--text); }
+.pd-specs { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pd-specs > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); border-top: 1px solid var(--line-soft); }
+.pd-specs > div:first-child { border-top: 0; }
+.pd-specs dt { padding: 11px 14px; background: var(--bg-tint); font-size: .88rem; font-weight: 800; color: #0a357a; }
+.pd-specs dd { padding: 11px 14px; font-size: .93rem; line-height: 1.6; color: var(--text); }
+.pd-gallery { margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pd-shot { display: block; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; aspect-ratio: 16 / 10; cursor: zoom-in; }
+.pd-shot img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .25s; }
+.pd-shot:hover img { transform: scale(1.03); }
+.pd-lightbox { position: fixed; inset: 0; z-index: 1200; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(4, 14, 30, .88); }
+.pd-lightbox.open { display: flex; }
+.pd-lightbox img { max-width: min(96vw, 1400px); max-height: 92vh; width: auto; height: auto; border-radius: 10px; background: #fff; }
+.pd-lightbox-x { position: absolute; top: 14px; right: 14px; width: 42px; height: 42px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.pd-lightbox-x .ico { width: 20px; height: 20px; }
+.pd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px; border-radius: 14px; background: #011d43; color: #fff; }
+.pd-foot-tel span { display: block; font-size: .8rem; color: rgba(255,255,255,.68); }
+.pd-foot-tel a { display: block; font-size: 1.6rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; color: #fff; font-variant-numeric: tabular-nums; }
+.pd-foot-tel small { display: block; font-size: .78rem; color: rgba(255,255,255,.62); }
+.pd-foot-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pd-foot-actions .btn-white { background: #fff; }
+.pd-official { text-align: center; font-size: .84rem; }
+.pd-official a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.pd-official a:hover { color: var(--blue-700); }
+
+/* ---------- 우측 하단 퀵 타일 (데스크톱: 둥근 정사각형 4개) ---------- */
+@media (min-width: 721px) {
+  .quick { right: 18px; bottom: 16px; gap: 8px; align-items: center; }
+  .quick .quick-btn {
+    width: 86px; height: 86px; padding: 8px 6px; border-radius: 18px;
+    flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+    text-align: center; white-space: normal; font-size: .84rem; line-height: 1.2;
+    border: 1px solid #cfe0f4; background: #fff; color: #0a357a;
+    box-shadow: 0 12px 26px -14px rgba(1, 29, 67, .45);
+  }
+  .quick .quick-btn:hover { transform: translateY(-3px); box-shadow: 0 18px 32px -14px rgba(1, 29, 67, .5); border-color: #7ec4ff; }
+  .quick-ico { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: #098fff; }
+  .quick-ico .ico { width: 27px; height: 27px; }
+  .quick-txt { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .quick-txt strong { font-size: .9rem; font-weight: 800; letter-spacing: -.02em; color: inherit; }
+  .quick-txt em { font-style: normal; font-size: .82rem; font-weight: 800; letter-spacing: -.03em; color: inherit; font-variant-numeric: tabular-nums; }
+  .quick .quick-buy { border-color: #9fd0ff; background: #f2f9ff; color: #0a357a; }
+  .quick .quick-buy .quick-ico { color: #098fff; }
+  .quick .quick-promo { color: #33465f; }
+  .quick .quick-promo .quick-ico { color: #098fff; }
+  .quick .quick-consult { background: linear-gradient(135deg, #098fff, #3ab2fd); border-color: transparent; color: #fff; }
+  .quick .quick-consult .quick-ico { color: #fff; }
+  .quick .quick-talk { color: #0a357a; }
+  .quick-talk-ico { width: 34px; height: 34px; border-radius: 50%; background: #e6f4ff; overflow: hidden; }
+  .quick-talk-ico img { width: 26px; height: 32px; object-fit: contain; display: block; }
+  .quick-tel { display: none; }
+  .site-footer { padding-bottom: 420px; }
+}
+
+/* ---------- 모바일 ---------- */
+@media (max-width: 960px) {
+  .brand-group { gap: 7px; }
+  .brand-group .logo img { height: 34px; }
+  .partner-logos { padding-left: 7px; gap: 4px; }
+  .partner-logos .pl-logo { height: 15px; }
+  .partner-logos .pl-kacpta { height: 19px; }
+  .partner-logos .pl-dot { font-size: .7rem; }
+  .header-inner { gap: 8px; }
+}
+@media (max-width: 720px) {
+  .prod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .prod-card { border-radius: 13px; }
+  .prod-body { padding: 10px 11px 12px; }
+  .prod-name { font-size: .98rem; }
+  .prod-cat { font-size: .76rem; margin-top: 2px; }
+  .prod-more { padding-top: 8px; font-size: .78rem; }
+  .prod-type-ico { width: 36px; height: 36px; border-radius: 10px; }
+  .prod-type-ico .ico { width: 20px; height: 20px; }
+  .prod-type-name { font-size: .98rem; }
+  .prod-thumb-type { gap: 5px; padding: 8px; }
+
+  .quick .quick-buy { display: none; }
+  .quick .quick-btn { height: 50px; border-radius: 12px; }
+  .quick .quick-txt strong { font-size: .82rem; }
+  .quick-ico { width: 24px; height: 24px; }
+  .quick-ico .ico { width: 21px; height: 21px; }
+  .quick-talk-ico { width: 26px; height: 26px; }
+  .quick-talk-ico img { width: 18px; height: 22px; }
+
+  .modal-card.pd-modal-card { border-radius: 14px; max-height: 94dvh; }
+  .pd-topbar { padding: 10px 12px; }
+  .pd-back-btn { height: 36px; padding: 0 11px; font-size: .86rem; }
+  .pd-hero { grid-template-columns: 1fr; gap: 16px; padding: 16px; }
+  .pd-hero-actions .btn { flex: 1 1 auto; height: 46px; font-size: .9rem; }
+  .pd-body { padding: 16px; gap: 22px; }
+  .pd-checks { grid-template-columns: 1fr; }
+  .pd-groups { grid-template-columns: 1fr; }
+  .pd-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pd-specs > div { grid-template-columns: 104px minmax(0, 1fr); }
+  .pd-foot { padding: 16px; }
+  .pd-foot-actions .btn { flex: 1 1 auto; }
+}
+@media (max-width: 380px) {
+  .brand-group .logo img { height: 30px; }
+  .partner-logos .pl-logo { height: 13px; }
+  .partner-logos .pl-kacpta { height: 16px; }
+}

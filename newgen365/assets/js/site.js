@@ -39,253 +39,33 @@
     toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 3400);
   }
 
-  /* ================= Product data (12종) ================= */
-  var PRODUCT_ORDER = [
-    "nooguna", "kclep365a", "semusarang", "zenithx", "yerp", "kerp",
-    "smartbackup", "nowlink", "egongdan", "kclep", "taxbizbookpro", "bizbooks"
-  ];
-  var PRODUCTS = {
-    nooguna: {
-      name: "NOOGUNA", alias: "누구나 · 클라우드 회계", major: true,
-      official: "https://nooguna.kr/",
-      category: "클라우드 회계·업무 솔루션",
-      summary: "회계·세무·자금 업무를 설치 없이 브라우저에서, 언제 어디서나.",
-      features: [
-        "웹 기반 클라우드 — 설치 없이 브라우저로 접속",
-        "회계·자금·증빙 관리",
-        "세무사랑Pro2.0과 데이터 연동"
-      ],
-      target: "클라우드로 회계 업무를 바꾸려는 세무회계사무소·기업",
-      select: "NOOGUNA (클라우드)"
-    },
-    zenithx: {
-      name: "Zenith X", alias: "제닉스X · ERP & 그룹웨어", major: true,
-      official: "https://www.newzensolution.co.kr/productintro/zenith.jsp",
-      category: "ERP · 그룹웨어 통합",
-      summary: "재무·회계, 인사·급여부터 전자결재·메신저까지 하나의 통합 플랫폼으로.",
-      features: [
-        "재무·회계, 인사·급여, 물류 관리",
-        "전자결재·메신저 그룹웨어 통합",
-        "웹 기반으로 언제 어디서나 협업",
-        "중견·대기업 규모에 맞춘 확장성"
-      ],
-      target: "중견·대기업, 부서 간 협업과 통합 경영 인프라가 필요한 기업",
-      select: "Zenith X (ERP·그룹웨어)"
-    },
-    work365: {
-      name: "Work 365", alias: "WORK 365 · 근태·연차 관리 서비스", major: false,
-      official: "https://work365.newzensolution.co.kr/",
-      category: "클라우드 근태·연차 관리",
-      summary: "GPS·WiFi 출퇴근부터 연차·외근·출장 기록, 급여명세서 조회까지 웹과 모바일 앱 하나로 처리하는 클라우드 근태 솔루션입니다.",
-      features: [
-        "GPS·WiFi 기반 출퇴근 기록(위치 조작 자동 차단)",
-        "연차·반차·외근·출장 간편 기록과 실시간 현황",
-        "정시·시차 근무유형 등 회사 근무 정책 반영",
-        "케이렙A·K-ERP 급여 전송 연동 급여명세서·연말정산 조회"
-      ],
-      target: "복잡한 설치 없이 근태·연차와 급여명세서를 함께 관리하려는 기업",
-      select: "Work 365 (근태·연차)"
-    },
-    bizbooks: {
-      name: "bizbooks", alias: "비즈북스 · 경리장부", major: true,
-      category: "경리장부 · 세무 비즈니스",
-      summary: "홈택스·은행·카드 거래내역 자동수집으로 경영정보를 쉽고 간편하게.",
-      features: [
-        "홈택스·은행·신용카드 거래내역 자동수집",
-        "월별 경영정보·장부 실시간 확인",
-        "별도 자료 제출 없는 비대면 세무 서비스",
-        "언제 어디서나 사업 관리"
-      ],
-      target: "세무대리를 받는 사업자·소규모 기업",
-      select: "bizbooks (경리장부)"
-    },
-    taxbizbookpro: {
-      name: "택스비즈북PRO", alias: "세무사 비즈니스 성장 솔루션", major: true,
-      official: "https://tax.bizbooks.kr/",
-      category: "세무사 전용 업무 솔루션",
-      summary: "자료수집부터 신고·검증까지 원스톱으로 처리하는 세무·회계사무소 전용 솔루션.",
-      features: [
-        "국세청·금융기관 자료 자동수집",
-        "AI 분석 리포트·신고검증",
-        "실시간 수임처 관리(스마트세무서비스)",
-        "민원증명 자동발급·월결산 보고서"
-      ],
-      target: "수임처 관리와 업무 효율을 높이고 싶은 세무회계사무소·세무법인",
-      select: "택스비즈북PRO (세무사 비즈니스)"
-    },
-    kclep365a: {
-      name: "뉴젠 케이렙365A", alias: "월 구독형 한국형 회계장부", major: true,
-      official: "https://newzensolution.co.kr/k365a/#s1_anchor",
-      category: "월 구독 회계·인사급여",
-      summary: "중소기업 회계·인사급여·영업·재고관리를 한 번에 쓰는 월 구독형 솔루션.",
-      features: [
-        "월 구독형으로 초기 도입 부담 최소화",
-        "회계·인사급여·영업·재고관리 통합",
-        "세무사랑Pro2.0과 데이터 연동",
-        "세무사 100% 연결 서비스"
-      ],
-      target: "초기 비용 부담 없이 회계 프로그램을 시작하려는 중소기업",
-      select: "뉴젠 케이렙365A (월 구독)"
-    },
-    semusarang: {
-      name: "세무사랑Pro2.0", alias: "세무회계사무소용", major: true,
-      official: "https://www.newzensolution.co.kr/productintro/semusarangPro.jsp",
-      category: "세무회계사무소용",
-      summary: "부가세·원천세·법인세·소득세 국세청 전자신고를 지원하는 검증된 프로그램.",
-      features: [
-        "국세청 전자신고(부가세·원천세·법인세·소득세)",
-        "결산·재무제표·법인조정",
-        "자료 자동수집·전표 처리",
-        "정기 신고교육·원격 A/S"
-      ],
-      target: "세무회계사무소",
-      select: "세무사랑Pro2.0 (세무회계사무소)"
-    },
-    kclep: {
-      name: "뉴젠 케이렙", alias: "기장대리 회계 프로그램", major: false,
-      category: "기장대리 회계 프로그램",
-      summary: "세무사랑Pro2.0과 완벽하게 연동되는 기업 자체 세무신고용 회계 프로그램.",
-      features: [
-        "세무사랑Pro2.0과 완벽 연동",
-        "부가세·원천세·법인세·소득세 자체 신고",
-        "재무회계·인사급여·고정자산",
-        "영업·생산·재고관리 연계"
-      ],
-      target: "기장 대리를 받으면서 자체 장부 관리가 필요한 기업",
-      select: "뉴젠 케이렙 (기장대리 회계)"
-    },
-    kerp: {
-      name: "뉴젠 K-ERP", alias: "중견기업용", major: false,
-      official: "https://www.newzensolution.co.kr/productintro/krp.jsp",
-      category: "중견기업용 ERP",
-      summary: "권한관리·사업장별 통합관리·관리회계에 특화된 한국형 표준 ERP.",
-      features: [
-        "사용자별·메뉴별 권한관리",
-        "멀티사업장 통합관리",
-        "회계·영업·구매자재·인사급여",
-        "자금계획·발생전표 반제관리"
-      ],
-      target: "업무 분업화와 사업장이 늘어난 중견·대기업",
-      select: "뉴젠 K-ERP (중견기업)"
-    },
-    yerp: {
-      name: "Y-ERP", alias: "한국형 프리미엄 ERP", major: true,
-      official: "https://www.newzensolution.co.kr/productintro/yerp.jsp",
-      category: "생산관리 중심 ERP",
-      summary: "MES 연동부터 영업·구매·자재·외주·무역·원가·회계·인사급여까지 하나로.",
-      features: [
-        "MES 연동·생산관리",
-        "영업·구매·자재·외주·무역",
-        "원가관리·회계",
-        "인사급여 통합 관리"
-      ],
-      target: "생산·제조 중심의 중견·대기업",
-      select: "Y-ERP (생산·제조)"
-    },
-    nowlink: {
-      name: "Now Link (외부접속)", alias: "NOW LINK · 외부접속 서비스", major: false,
-      category: "외부접속 서비스",
-      summary: "고정 IP 없이 언제 어디서나 사무실과 동일하게 접속하는 원격접속 프로그램.",
-      features: [
-        "사설 IP 세팅 없이 원격 접속",
-        "세무사랑Pro2.0·케이렙 데이터 그대로 사용",
-        "재택·외근·출장 업무 지원",
-        "사무실과 동일한 업무 환경"
-      ],
-      target: "재택·외근으로 사무실 프로그램을 써야 하는 사무소·기업",
-      select: "Now Link (외부접속)"
-    },
-    egongdan: {
-      name: "e공단", alias: "4대보험 관리 프로그램", major: true,
-      official: "https://www.newzensolution.co.kr/productintro/eGongdan.jsp",
-      category: "4대보험 관리 프로그램",
-      summary: "고용보험·산재보험 신고를 쉽고 빠르게, 세무사랑Pro2.0과 데이터를 공유합니다.",
-      features: [
-        "고용보험·산재보험 신고 간소화",
-        "세무사랑Pro2.0 데이터 공유",
-        "같은 플랫폼의 직관적 화면",
-        "4대보험 관리 업무 지원"
-      ],
-      target: "4대보험 신고 업무를 처리하는 세무회계사무소",
-      select: "e공단 (4대보험)"
-    },
-    smartbackup: {
-      name: "스마트백업", alias: "SMART BACKUP · 기업 데이터 보관", major: true,
-      official: "https://www.newzensolution.co.kr/productintro/service_tab2.jsp",
-      category: "기업 데이터 백업",
-      summary: "대용량 데이터 백업과 암호화 압축 보안을 한 번에, 최대 90% 압축으로 400GB까지.",
-      features: [
-        "7z 압축으로 최대 90% 압축(실용량 400GB)",
-        "매일 자동 백업",
-        "클릭 한 번으로 간편 복구",
-        "Microsoft Cloud 보안·10년 이상 보관"
-      ],
-      target: "소중한 회계 데이터를 안전하게 보관하려는 사무소·기업",
-      select: "스마트백업 (데이터 백업)"
-    }
-  };
-  Object.keys(PRODUCTS).forEach(function (id) { PRODUCTS[id].id = id; });
+  /* ================= Product data (본사 13종 + Work 365) ================= */
+  var SITE_PRODUCTS = (window.NEWZEN_PRODUCTS || []).slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  var PRODUCTS = {};
+  SITE_PRODUCTS.forEach(function (p) { PRODUCTS[p.id] = p; });
+  var PRODUCT_ORDER = SITE_PRODUCTS.map(function (p) { return p.id; });
 
-  /* /newgen365/?product=제품ID 로 들어오면 해당 제품 모달을 바로 연다 */
-  var AUTO_PRODUCT_ID = (function () {
+  function productIdFromUrl() {
     try {
-      var pid = new URLSearchParams(location.search).get("product");
-      if (pid && PRODUCTS[pid]) return pid;
+      var q = new URLSearchParams(location.search).get("product");
+      if (q && PRODUCTS[q]) return q;
     } catch (err) {}
-    return "";
-  })();
-
-  /* 6개 제품 상세 모달 — 실제 프로그램 화면 */
-  var PRODUCT_SHOWCASE = {
-    nooguna: {
-      pill: "클라우드 회계·업무 솔루션",
-      name: "NOOGUNA",
-      desc: "회계·세무·자금 업무를 설치 없이 브라우저에서, 언제 어디서나.",
-      tags: ["웹 기반 클라우드", "회계·자금·증빙 관리", "세무사랑Pro2.0 연동"],
-      screen: "assets/img/modal/nooguna-screen.jpg", w: 526, h: 337,
-      alt: "NOOGUNA 클라우드 회계 시작 화면"
-    },
-    kclep365a: {
-      pill: "월 구독 회계·인사급여",
-      name: "뉴젠 케이렙365A",
-      desc: "중소기업 회계·인사급여·영업·재고관리를 한 번에 쓰는 월 구독형 솔루션.",
-      tags: ["월 구독형", "회계·인사급여", "영업·재고관리"],
-      screen: "assets/img/modal/kclep365a-screen.jpg", w: 526, h: 328,
-      alt: "뉴젠 케이렙365A 로그인 화면"
-    },
-    semusarang: {
-      pill: "세무회계사무소용",
-      name: "세무사랑Pro2.0",
-      desc: "부가세·원천세·법인세·소득세 국세청 전자신고를 지원하는 검증된 프로그램.",
-      tags: ["국세청 전자신고", "법인세·소득세", "세무회계사무소"],
-      screen: "assets/img/modal/semusarang-screen.jpg", w: 526, h: 328,
-      alt: "세무사랑Pro2.0 로그인 화면"
-    },
-    kerp: {
-      pill: "중견기업용 ERP",
-      name: "뉴젠 K-ERP",
-      desc: "권한관리·사업장별 통합관리·관리회계에 특화된 한국형 표준 ERP.",
-      tags: ["사업장별 통합관리", "반제·자금관리", "사용자별 권한관리"],
-      screen: "assets/img/modal/kerp-screen.jpg", w: 526, h: 328,
-      alt: "뉴젠 K-ERP 로그인 화면"
-    },
-    yerp: {
-      pill: "생산관리 중심 ERP",
-      name: "Y-ERP",
-      desc: "MES 연동부터 영업·구매·자재·외주·무역·원가·회계·인사급여까지 하나로.",
-      tags: ["생산·MES 연동", "원가관리", "무역·외주관리"],
-      screen: "assets/img/modal/yerp-screen.jpg", w: 526, h: 328,
-      alt: "Y-ERP 로그인 화면"
-    },
-    zenithx: {
-      pill: "ERP · 그룹웨어 통합",
-      name: "제닉스X (Zenith X)",
-      desc: "재무·회계, 인사·급여부터 전자결재·메신저까지 하나의 통합 플랫폼으로.",
-      tags: ["ERP·그룹웨어 통합", "전자결재·메신저", "중견·대기업 확장"],
-      screen: "assets/img/modal/zenithx-screen.jpg", w: 526, h: 329,
-      alt: "Zenith X 로그인 화면"
+    var m = /[#&?]product=([^&]+)/.exec(location.hash || "");
+    if (m) {
+      var id = decodeURIComponent(m[1]);
+      if (PRODUCTS[id]) return id;
     }
-  };
+    return "";
+  }
+  function stripProductFromUrl() {
+    try {
+      var u = new URL(location.href);
+      u.searchParams.delete("product");
+      u.hash = u.hash.replace(/([#&?])product=[^&]*/, "").replace(/^#$/, "");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (err) {}
+  }
+  var AUTO_PRODUCT_ID = productIdFromUrl();
 
   /* ================= Header / navigation ================= */
   var siteHeader = document.getElementById("siteHeader");
@@ -404,81 +184,188 @@
   var modalOverlay = document.getElementById("detailModal");
   var modalBody = document.getElementById("modalBody");
 
+  var currentModal = "";       /* "product" | "inquiry" | "" */
+  var currentProductId = "";
+  var productPushed = false;   /* opened via history.pushState in this page session */
+
   function openModal(html, opts) {
     opts = opts || {};
     modalBody.classList.toggle("pm-has-img", !!opts.productImage);
+    modalBody.classList.toggle("pd-modal-card", !!opts.detail);
     modalBody.innerHTML = html;
     modalBody.scrollTop = 0;
     modalOverlay.classList.add("open");
     modalOverlay.setAttribute("aria-hidden", "false");
     document.body.classList.add("no-scroll");
+    currentModal = opts.type || "inquiry";
     var focusTarget = modalBody.querySelector(".modal-close-x");
     if (focusTarget) focusTarget.focus();
   }
-  function closeModal() {
+  function closeModal(opts) {
+    opts = opts || {};
     if (!modalOverlay.classList.contains("open")) return;
+    var wasProduct = currentModal === "product";
     modalOverlay.classList.remove("open");
     modalOverlay.setAttribute("aria-hidden", "true");
+    currentModal = "";
+    currentProductId = "";
     if (!document.querySelector(".popup.open, .talk.open")) document.body.classList.remove("no-scroll");
+    if (wasProduct && !opts.skipHistory) {
+      if (productPushed) {
+        productPushed = false;
+        try { history.back(); } catch (err) { stripProductFromUrl(); }
+      } else if (productIdFromUrl()) {
+        stripProductFromUrl();
+      }
+    }
   }
 
-  function productModalFooterHtml(p) {
-    return '<div class="modal-tel-box">' +
-        '<div><div class="mtb-lbl">도입·견적 문의</div><a href="tel:1661-4632" class="mtb-num">1661-4632</a></div>' +
-        '<a href="tel:1661-4632" class="btn btn-white btn-sm">전화 상담</a>' +
-        '<div class="mtb-rep">대표번호 1661-4631 · 내선 1 사용문의 / 내선 2 뉴젠멤버십 / 내선 3 구입문의</div>' +
-      '</div>' +
-      '<div class="modal-actions">' +
-        '<button type="button" class="btn btn-primary" id="modalConsultBtn">이 제품으로 무료 상담 신청</button>' +
-        (p.official ? '<a href="' + escHtml(p.official) + '" target="_blank" rel="noopener" class="btn btn-outline modal-official-link">공식 서비스 소개 보기 ↗</a>' : '') +
-        '<button type="button" class="btn btn-outline" data-close-modal>닫기</button>' +
-      '</div>';
+  function detailList(items, cls) {
+    if (!items || !items.length) return "";
+    return '<ul class="' + (cls || "pd-list") + '">' + items.map(function (t) { return '<li>' + escHtml(t) + '</li>'; }).join("") + '</ul>';
   }
 
-  function openProductModal(id) {
+  function openProductModal(id, opts) {
+    opts = opts || {};
     var p = PRODUCTS[id];
     if (!p) return;
-    var sc = PRODUCT_SHOWCASE[id];
-    var html;
-    if (sc) {
-      html =
-        '<button type="button" class="modal-close-x" aria-label="닫기" data-close-modal><svg class="ico"><use href="#i-close"></use></svg></button>' +
-        '<div class="pm-showcase">' +
-          '<div class="pm-info">' +
-            '<span class="pm-pill">' + escHtml(sc.pill) + '</span>' +
-            '<h3 class="pm-name" id="modalTitle">' + escHtml(sc.name) + '</h3>' +
-            '<p class="pm-desc">' + escHtml(sc.desc) + '</p>' +
-            '<ul class="pm-tags">' + sc.tags.map(function (t) { return '<li>' + escHtml(t) + '</li>'; }).join('') + '</ul>' +
-          '</div>' +
-          '<div class="pm-screen">' +
-            '<img src="' + escHtml(sc.screen) + '" alt="' + escHtml(sc.alt) + '" width="' + sc.w + '" height="' + sc.h + '" loading="eager" decoding="async">' +
-          '</div>' +
+    currentProductId = id;
+    var hasCover = !!p.cover;
+    var heroMedia = hasCover
+      ? '<div class="pd-hero-media"><img src="' + escHtml(p.cover) + '" alt="' + escHtml(p.name) + ' 대표 화면" width="720" height="450" decoding="async" /></div>'
+      : '<div class="pd-hero-media pd-hero-type"><span class="pd-type-ico"><svg class="ico"><use href="#' + escHtml(p.icon || "i-grid") + '"></use></svg></span><span class="pd-type-name">' + escHtml(p.name) + '</span><span class="pd-type-short">' + escHtml(p.short || p.category || "") + '</span></div>';
+
+    var html = '';
+    html += '<div class="pd-topbar">' +
+        '<button type="button" class="pd-back-btn" data-close-modal><svg class="ico pd-back-ico"><use href="#i-arrow"></use></svg>제품 목록으로</button>' +
+        '<span class="pd-topbar-name">' + escHtml(p.name) + '</span>' +
+        '<button type="button" class="modal-close-x pd-close-x" aria-label="닫기" data-close-modal><svg class="ico"><use href="#i-close"></use></svg></button>' +
+      '</div>';
+    html += '<div class="pd-hero">' + heroMedia +
+      '<div class="pd-hero-copy">' +
+        '<span class="pd-pill">' + escHtml(p.category || "") + '</span>' +
+        '<h3 class="pd-title" id="modalTitle">' + escHtml(p.name) + '</h3>' +
+        (p.name_ko ? '<div class="pd-alias">' + escHtml(p.name_ko) + '</div>' : '') +
+        '<p class="pd-sub">' + escHtml(p.subtitle || "") + '</p>' +
+        '<p class="pd-desc">' + escHtml(p.description || "") + '</p>' +
+        '<div class="pd-hero-actions">' +
+          '<button type="button" class="btn btn-primary btn-lg pd-consult-btn">무료 상담·도입 문의 <svg class="ico"><use href="#i-arrow"></use></svg></button>' +
+          '<a href="tel:1661-4632" class="btn btn-outline btn-lg"><svg class="ico"><use href="#i-phone"></use></svg>1661-4632</a>' +
         '</div>' +
-        productModalFooterHtml(p);
-      openModal(html, { productImage: true });
-    } else {
-      var features = p.features.map(function (f) { return '<li>' + escHtml(f) + '</li>'; }).join('');
-      html =
-        '<button type="button" class="modal-close-x" aria-label="닫기" data-close-modal><svg class="ico"><use href="#i-close"></use></svg></button>' +
-        '<div class="modal-badges">' +
-          '<span class="modal-badge">' + escHtml(p.category) + '</span>' +
-          (p.major ? '<span class="modal-badge star">★ 주요 제품</span>' : '') +
-        '</div>' +
-        '<h3 class="modal-title" id="modalTitle">' + escHtml(p.name) + '</h3>' +
-        '<div class="modal-alias">' + escHtml(p.alias) + '</div>' +
-        '<p class="modal-summary">' + escHtml(p.summary) + '</p>' +
-        '<div class="modal-sec-title">주요 기능</div>' +
-        '<ul class="modal-features">' + features + '</ul>' +
-        '<div class="modal-target"><strong>추천 대상</strong> · ' + escHtml(p.target) + '</div>' +
-        productModalFooterHtml(p);
-      openModal(html);
+      '</div>' +
+    '</div>';
+
+    html += '<div class="pd-body">';
+
+    if (p.highlights && p.highlights.length) {
+      html += '<section class="pd-sec"><h4 class="pd-sec-title">주요 특징</h4><ul class="pd-checks">' +
+        p.highlights.map(function (h) { return '<li>' + escHtml(h) + '</li>'; }).join("") + '</ul></section>';
     }
-    var consultBtn = document.getElementById("modalConsultBtn");
-    if (consultBtn) consultBtn.addEventListener("click", function () {
-      closeModal();
-      openInquiryModal("consult", p.select);
+
+    if (p.features && p.features.length) {
+      html += '<section class="pd-sec"><h4 class="pd-sec-title">기능 · 모듈 구성</h4><div class="pd-groups">' +
+        p.features.map(function (f) {
+          return '<div class="pd-group"><h5>' + escHtml(f.group) + '</h5>' + detailList(f.items, "pd-list pd-list-tight") + '</div>';
+        }).join("") + '</div></section>';
+    }
+
+    if (p.sections && p.sections.length) {
+      html += '<section class="pd-sec"><h4 class="pd-sec-title">상세 내용</h4><div class="pd-sections">' +
+        p.sections.map(function (sc) {
+          return '<article class="pd-block"><h5>' + escHtml(sc.title) + '</h5>' +
+            (sc.text ? '<p>' + escHtml(sc.text) + '</p>' : '') +
+            (sc.items && sc.items.length ? detailList(sc.items, "pd-list") : '') + '</article>';
+        }).join("") + '</div></section>';
+    }
+
+    if (p.specs && p.specs.length) {
+      html += '<section class="pd-sec"><h4 class="pd-sec-title">요금 · 도입 정보</h4><dl class="pd-specs">' +
+        p.specs.map(function (sp) { return '<div><dt>' + escHtml(sp.label) + '</dt><dd>' + escHtml(sp.value) + '</dd></div>'; }).join("") + '</dl></section>';
+    }
+
+    if (p.gallery && p.gallery.length) {
+      html += '<section class="pd-sec"><h4 class="pd-sec-title">제품 화면</h4><div class="pd-gallery">' +
+        p.gallery.map(function (g, i) {
+          return '<button type="button" class="pd-shot" data-pd-zoom="' + escHtml(g.src) + '" aria-label="' + escHtml(g.alt || "화면 확대") + '"><img src="' + escHtml(g.src) + '" alt="' + escHtml(g.alt || p.name + " 화면 " + (i + 1)) + '" loading="lazy" decoding="async" /></button>';
+        }).join("") + '</div></section>';
+    }
+
+    html += '<div class="pd-foot">' +
+        '<div class="pd-foot-tel"><span>도입·견적 문의</span><a href="tel:1661-4632">1661-4632</a><small>대표번호 1661-4631 · 내선 1 사용문의 / 내선 2 뉴젠멤버십 / 내선 3 구입문의</small></div>' +
+        '<div class="pd-foot-actions">' +
+          '<button type="button" class="btn btn-primary pd-consult-btn">무료 상담·도입 문의</button>' +
+          '<button type="button" class="btn btn-outline" data-close-modal>← 제품 목록으로</button>' +
+        '</div>' +
+      '</div>';
+    if (p.official_url) {
+      html += '<p class="pd-official"><a href="' + escHtml(p.official_url) + '" target="_blank" rel="noopener">공식 안내 페이지에서 원문 보기 ↗</a></p>';
+    }
+    html += '</div>';
+
+    openModal(html, { detail: true, type: "product", productImage: hasCover });
+
+    /* 무료 상담 버튼 → 상담 모달 (관심 솔루션 자동 선택) */
+    $$(".pd-consult-btn", modalBody).forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var consultValue = p.consult || p.name;
+        currentModal = "inquiry";
+        if (productPushed) {
+          productPushed = false;
+          try { history.back(); } catch (err) {}
+        } else if (productIdFromUrl()) {
+          stripProductFromUrl();
+        }
+        closeModal({ skipHistory: true });
+        openInquiryModal("consult", consultValue);
+      });
     });
+
+    /* 화면 확대(라이트박스) */
+    $$("[data-pd-zoom]", modalBody).forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var src = btn.getAttribute("data-pd-zoom");
+        if (!src) return;
+        var lb = modalBody.querySelector(".pd-lightbox");
+        if (!lb) {
+          lb = document.createElement("div");
+          lb.className = "pd-lightbox";
+          lb.innerHTML = '<button type="button" class="pd-lightbox-x" aria-label="확대 닫기"><svg class="ico"><use href="#i-close"></use></svg></button><img alt="확대 화면" />';
+          modalBody.appendChild(lb);
+          lb.addEventListener("click", function (e) { if (e.target === lb || e.target.closest(".pd-lightbox-x")) lb.remove(); });
+        }
+        lb.querySelector("img").src = src;
+        lb.classList.add("open");
+        modalBody.scrollTop = modalBody.scrollTop; /* no-op; lightbox is fixed */
+      });
+    });
+
+    if (opts.history !== false) {
+      if (productIdFromUrl() !== id) {
+        try {
+          history.pushState({ product: id }, "", location.pathname + location.search + "#product=" + encodeURIComponent(id));
+          productPushed = true;
+        } catch (err) {}
+      }
+    } else if (!productPushed) {
+      /* opened from ?product= or #product= link on load: keep URL, close strips it */
+    }
   }
+
+  /* 브라우저 뒤로 가기 / 해시 변경 → 상세 모달 동기화 */
+  function syncModalFromUrl() {
+    var id = productIdFromUrl();
+    if (id) {
+      if (currentModal !== "product" || currentProductId !== id) {
+        productPushed = false;
+        openProductModal(id, { history: false });
+      }
+    } else if (currentModal === "product") {
+      productPushed = false;
+      closeModal({ skipHistory: true });
+    }
+  }
+  window.addEventListener("popstate", syncModalFromUrl);
+  window.addEventListener("hashchange", syncModalFromUrl);
 
   /* ================= 상담 접수 (Firestore inquiries) ================= */
   var HOME_FIREBASE_CONFIG = {
@@ -497,6 +384,7 @@
     "Zenith X (ERP·그룹웨어)",
     "Y-ERP (생산·제조)",
     "뉴젠 K-ERP (중견기업)",
+    "뉴젠 CMS (자금관리 CMS)",
     "스마트백업 (데이터 백업)",
     "Now Link (외부접속)",
     "e공단 (4대보험)",
@@ -973,7 +861,7 @@
     if (popupTabs) popupTabs.hidden = !showTabs;
     if (promoCard) promoCard.classList.toggle("has-tabs", showTabs);
     if (AUTO_PRODUCT_ID) {
-      setTimeout(function () { openProductModal(AUTO_PRODUCT_ID); }, 420);
+      setTimeout(function () { openProductModal(AUTO_PRODUCT_ID, { history: false }); }, 420);
       return;
     }
     if (notice && !noticeHiddenToday(notice)) {
