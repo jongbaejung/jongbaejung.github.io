@@ -3522,6 +3522,40 @@ function playVoiceClip(key,onDone,voiceOverride){
   return true;
  }catch(e){if(onDone)onDone();return false}
 }
+function pickKoVoice(){
+ try{
+  if(!window.speechSynthesis)return null;
+  const vs=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang||''));
+  if(!vs.length)return null;
+  const pref=['Google 한국의','SunHi','Sora','Yuna','Heami','Natural','Online'];
+  for(const k of pref){const f=vs.find(v=>(v.name||'').includes(k));if(f)return f}
+  return vs[0];
+ }catch(e){return null}
+}
+let _koVoice=null;
+try{if(window.speechSynthesis&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',()=>{_koVoice=pickKoVoice()})}catch(e){}
+// v1228turnvoice — '○○님 칠 차례입니다.'는 선수 이름이 매번 달라 녹음 클립으로 만들 수 없다 → 기기 한국어 TTS로 이름과 차례를 읽어 준다
+function isTurnSay(t){return typeof t==='string'&&t.indexOf('칠 차례입니다')>=0}
+function speakTurnTTS(t,onDone){
+ let done=false;const fin=()=>{if(done)return;done=true;if(onDone)onDone()};
+ try{
+  if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==='undefined'){fin();return false}
+  const clean=String(t).replace(/[👏👍🎉💃🙇‍♂️🫂😅🤦‍♂️🏆🎆💖🎶]/g,'').trim();
+  if(!clean){fin();return false}
+  try{speechSynthesis.cancel()}catch(_){}
+  const u=new SpeechSynthesisUtterance(clean);
+  _koVoice=_koVoice||pickKoVoice();
+  if(_koVoice)u.voice=_koVoice;
+  u.lang='ko-KR';
+  const cv=activeCaddyVoice();
+  const fem=typeof cv==='string'&&cv.indexOf('f_')===0;
+  u.pitch=fem?1.18:0.92;u.rate=0.98;
+  u.onend=fin;u.onerror=fin;
+  speechSynthesis.speak(u);
+  setTimeout(fin,6000);
+  return true;
+ }catch(e){fin();return false}
+}
 function _sayNext(){
  if(_sayBusy||!_sayQ.length)return;
  const t=_sayQ.shift();
@@ -3530,17 +3564,20 @@ function _sayNext(){
  _sayWatch=setTimeout(_sayAdvance,6500);
  const clip=pickVoiceClip(t);
  if(clip){playVoiceClip(clip,_sayAdvance);return}
+ if(isTurnSay(t)){speakTurnTTS(t,_sayAdvance);return}
  _sayAdvance();
 }
 function say(t,clearPrev=false){
  try{
   if(voiceMode==='off'||!t)return;
-  const clip=pickVoiceClip(t);
-  if(!clip)return;
+  const clip=pickVoiceClip(t),turn=!clip&&isTurnSay(t);
+  if(!clip&&!turn)return;
   const now=Date.now();
   if(!clearPrev){
-   if(clip===_lastSayClip&&now-_lastSayAt<6000)return;
-   if(_sayQ.some(q=>pickVoiceClip(q)===clip))return;
+   if(clip){
+    if(clip===_lastSayClip&&now-_lastSayAt<6000)return;
+    if(_sayQ.some(q=>pickVoiceClip(q)===clip))return;
+   }else if(_sayQ.some(q=>isTurnSay(q)))return;
   }
   _lastSayClip=clip;_lastSayAt=now;
   if(clearPrev){
@@ -3876,7 +3913,7 @@ function ready(first){
  else if(dzH<-2.5)teeTips.push('내리막 홀이라 한 클럽 짧게 보세요.');
  if(wind&&wind.spd>1.2)teeTips.push('바람 방향을 확인하고 치세요.');
  const coach=teeTips[Math.floor(Math.random()*teeTips.length)];
- msg(`${hudCourseNm(hi)} ${hi+1}번 홀 · 파 ${hole.par}`,multi()?`${cNm}님 차례 · ${Math.round(dPin())}m`:`${Math.round(dPin())}m`);caddyPose('talk','',3400);say(`${multi()?cNm+'님, ':''}${course==='range'?'':courseNm()+' '}${hi+1}번 홀, ${parKor}, ${Math.round(dPin())}미터`,true);if(hi>0&&_holeExtraSay<3&&Math.random()<0.25){_holeExtraSay++;say(coach);}later(()=>phase==='aim'&&msg(''),2200)}
+ msg(`${hudCourseNm(hi)} ${hi+1}번 홀 · 파 ${hole.par}`,multi()?`${cNm}님 차례 · ${Math.round(dPin())}m`:`${Math.round(dPin())}m`);caddyPose('talk','',3400);say(`${multi()?cNm+'님, ':''}${course==='range'?'':courseNm()+' '}${hi+1}번 홀, ${parKor}, ${Math.round(dPin())}미터`,true);if(!multi()){const _sp=cur(),_smt=(_sp.mates&&_sp.mates[_sp.mateIdx])?_sp.mates[_sp.mateIdx]:_sp;say(`${_smt.name}님 칠 차례입니다.`)}if(hi>0&&_holeExtraSay<3&&Math.random()<0.25){_holeExtraSay++;say(coach);}later(()=>phase==='aim'&&msg(''),2200)}
  else if(first)msg('연습장','클럽을 바꿔 가며 마음껏 쳐 보세요')}
 const later=(f,t)=>{clearTimeout(timer);timer=setTimeout(f,t)};
 
@@ -6467,7 +6504,7 @@ function objects(t){
  const p=pin();
  const it=(window.G3D&&G3D.on&&G3D.hole===hole?[]:trees).map(a=>({d:pr(a[0],a[1]),a})).filter(o=>o.d[1]>6&&o.d[1]<240&&Math.abs(o.d[0])<o.d[1]*W/F*.5+16);
  if(!hole.range){if(!(window.G3D&&G3D.on&&G3D.hole===hole))it.push({d:pr(p.x,p.y),k:'pin'});}else for(let y=50;y<=250;y+=50)it.push({d:pr(-14,y),k:y});
- if(multi())players.forEach((q,i)=>{if(i!==pIdx)it.push({d:pr(q.ball.x,q.ball.y),k:'ball',c:q.col,xy:[q.ball.x,q.ball.y]})});
+ if(multi())players.forEach((q,i)=>{if(i!==pIdx&&!q.holed)it.push({d:pr(q.ball.x,q.ball.y),k:'ball',c:q.col,xy:[q.ball.x,q.ball.y]})});
  it.push({d:pr(ball.x,ball.y),k:'ball',c:players[pIdx]?players[pIdx].col:'#fff',act:1});
  it.sort((a,b)=>(b.d[1]-a.d[1])||((a.act?1:0)-(b.act?1:0)));
  for(const o of it){
@@ -6688,7 +6725,7 @@ function drawMap(){
   c.fillStyle='#e8392b';c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.arc(X(p.x),Y(p.y),4.5,0,7);c.fill();c.stroke();
   c.strokeStyle='#fff';c.lineWidth=1.2;c.beginPath();c.moveTo(X(p.x),Y(p.y));c.lineTo(X(p.x),Y(p.y)-9);c.stroke();
  }
- if(multi())players.forEach((q,i)=>{if(i===pIdx)return;c.fillStyle=q.col;c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(X(q.ball.x),Y(q.ball.y),4.5,0,7);c.fill();c.stroke()});
+ if(multi())players.forEach((q,i)=>{if(i===pIdx||q.holed)return;c.fillStyle=q.col;c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(X(q.ball.x),Y(q.ball.y),4.5,0,7);c.fill();c.stroke()});
  c.fillStyle=players[pIdx]?players[pIdx].col:'#fff';c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(X(ball.x),Y(ball.y),5.5,0,7);c.fill();c.stroke();
  c.strokeStyle='rgba(255,250,240,.45)';c.lineWidth=2;c.strokeRect(1,1,178,338);
 }
@@ -6703,7 +6740,7 @@ function drawMapImg(c){
   c.strokeStyle='#ffd666';c.lineWidth=1.6;c.beginPath();c.arc(tx,ty,5.5,0,7);c.stroke();
   c.fillStyle='#e8392b';c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.arc(X(p.x),Y(p.y),4.5,0,7);c.fill();c.stroke();
   c.strokeStyle='#fff';c.lineWidth=1.2;c.beginPath();c.moveTo(X(p.x),Y(p.y));c.lineTo(X(p.x),Y(p.y)-9);c.stroke();
-  if(multi())players.forEach((q,i)=>{if(i===pIdx)return;c.fillStyle=q.col;c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(X(q.ball.x),Y(q.ball.y),4.5,0,7);c.fill();c.stroke()});
+  if(multi())players.forEach((q,i)=>{if(i===pIdx||q.holed)return;c.fillStyle=q.col;c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(X(q.ball.x),Y(q.ball.y),4.5,0,7);c.fill();c.stroke()});
   c.fillStyle=players[pIdx]?players[pIdx].col:'#fff';c.strokeStyle='#12301f';c.lineWidth=2;
   c.beginPath();c.arc(X(ball.x),Y(ball.y),5.5,0,7);c.fill();c.stroke();
   c.strokeStyle='rgba(255,250,240,.45)';c.lineWidth=2;c.strokeRect(1,1,178,338);
@@ -6724,7 +6761,7 @@ function drawMapImg(c){
  c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.arc(X(ball.x+Math.sin(aim)*d),Y(ball.y+Math.cos(aim)*d),6,0,7);c.stroke();
  if(!hole.range){c.fillStyle='#e8392b';c.strokeStyle='#fffaf0';c.lineWidth=1.5;c.beginPath();c.arc(X(p.x),Y(p.y),4.5,0,7);c.fill();c.stroke();
   c.strokeStyle='rgba(255,250,240,.8)';c.lineWidth=1.2;c.beginPath();c.moveTo(X(p.x),Y(p.y));c.lineTo(X(p.x),Y(p.y)-10);c.stroke()}
- if(multi())players.forEach((q,i)=>{if(i===pIdx)return;c.fillStyle=q.col;c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(X(q.ball.x),Y(q.ball.y),4.5,0,7);c.fill();c.stroke()});
+ if(multi())players.forEach((q,i)=>{if(i===pIdx||q.holed)return;c.fillStyle=q.col;c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(X(q.ball.x),Y(q.ball.y),4.5,0,7);c.fill();c.stroke()});
  c.fillStyle=players[pIdx]?players[pIdx].col:'#fff';c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(X(ball.x),Y(ball.y),5.5,0,7);c.fill();c.stroke();
  c.strokeStyle='rgba(255,250,240,.45)';c.lineWidth=2;c.strokeRect(1,1,178,338);
 }
@@ -8172,7 +8209,7 @@ function drawBigMap(){
   c.beginPath();c.arc(tp[0],tp[1],8,0,7);c.fill();c.stroke();
   c.strokeStyle='#ffd666';c.lineWidth=1.5;c.beginPath();c.arc(tp[0],tp[1],14,0,7);c.stroke();
  }
- if(multi())players.forEach((q,i)=>{if(i===pIdx)return;const qp=gm.toScreen(q.ball.x,q.ball.y);c.fillStyle=q.col;c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(qp[0],qp[1],5,0,7);c.fill();c.stroke()});
+ if(multi())players.forEach((q,i)=>{if(i===pIdx||q.holed)return;const qp=gm.toScreen(q.ball.x,q.ball.y);c.fillStyle=q.col;c.strokeStyle='#12301f';c.lineWidth=2;c.beginPath();c.arc(qp[0],qp[1],5,0,7);c.fill();c.stroke()});
  c.fillStyle=players[pIdx]?players[pIdx].col:'#fff';c.strokeStyle='#12301f';c.lineWidth=2.5;
  c.beginPath();c.arc(bp[0],bp[1],7,0,7);c.fill();c.stroke();
 }
