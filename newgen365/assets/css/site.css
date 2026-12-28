@@ -849,7 +849,7 @@ input, select, textarea { font: inherit; color: inherit; }
   .nav-mobile-hours { margin-top: 4px; font-size: .8rem; line-height: 1.6; color: var(--muted); text-align: center; }
 
   .nav-backdrop {
-    display: block; position: fixed; inset: 0; z-index: 1000;
+    display: block; position: fixed; inset: 0; z-index: 99; /* 헤더(100) 내부 드로어가 백드롭 위에 뜨도록 헤더보다 낮게 */
     background: rgba(7, 20, 38, .55);
     opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s;
   }
