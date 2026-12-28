@@ -1097,7 +1097,7 @@ input, select, textarea { font: inherit; color: inherit; }
   .site-footer { padding-bottom: 164px; }
 }
 /* ==========================================================================
-   v1228h — 14종 제품 라인업(실제 화면 커버), 인페이지 상세, 헤더 제휴 로고,
+   v1228h — 14종 → 10종 제품 라인업(실제 화면 커버), 인페이지 상세, 헤더 제휴 로고,
    대형 라운드 퀵 타일(구매문의·프로모션·상담·구매톡), 타이포그래피 확대
    ========================================================================== */
 html { font-size: 16px; }
@@ -1144,8 +1144,8 @@ body { font-size: 1rem; line-height: 1.68; }
 .stat b { font-size: clamp(1.55rem, 1.2rem + .95vw, 2.1rem); }
 .stat span { font-size: .94rem; }
 
-/* ---------- 제품 라인업 (14종, 실제 화면 커버) ---------- */
-.prod-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+/* ---------- 제품 라인업 (10종, 실제 화면 커버 · 5열×2행) ---------- */
+.prod-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
 .prod-card {
   display: flex; flex-direction: column; gap: 0; align-items: stretch;
   padding: 0; border-radius: 16px; overflow: hidden;
@@ -1193,7 +1193,7 @@ body { font-size: 1rem; line-height: 1.68; }
 .prod-type-short { display: none; }
 
 @media (max-width: 1120px) {
-  .prod-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .prod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 }
 @media (max-width: 880px) {
   .prod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
