@@ -1207,6 +1207,7 @@
     }
     window.addEventListener("pointerup", endDrag);
     window.addEventListener("pointercancel", endDrag);
+    window.addEventListener("blur", endDrag);
     /* 드래그로 카드가 넘어간 경우에는 제품 상세 열림(click)을 막는다 */
     viewport.addEventListener("click", function (e) {
       if (!suppressClick) return;
