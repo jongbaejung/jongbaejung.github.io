@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>newgen365 preview check</title>
+<style>html,body{margin:0;padding:0;background:#fff}iframe{border:0;display:block;background:#fff}#out{display:none}</style>
+</head>
+<body>
+<iframe id="f" title="newgen365 preview"></iframe>
+<pre id="out">pending</pre>
+<script>
+(function () {
+  var p = new URLSearchParams(location.search);
+  var w = parseInt(p.get('w') || '390', 10), h = parseInt(p.get('h') || '844', 10);
+  var reduce = p.get('reduce') === '1';
+  var f = document.getElementById('f');
+  f.style.width = w + 'px';
+  f.style.height = h + 'px';
+  var out = document.getElementById('out');
+  function report(o) { out.textContent = JSON.stringify(o); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  fetch('./?v=1229hero3&_=' + Date.now()).then(function (r) { return r.text(); }).then(function (html) {
+    var base = new URL('./', location.href).href;
+    var inject = '<base href="' + base + '">';
+    if (reduce) {
+      inject += '<script>window.matchMedia=function(q){var m=/prefers-reduced-motion\\s*:\\s*reduce/.test(q);return {matches:m,media:q,addEventListener:function(){},removeEventListener:function(){},addListener:function(){},removeListener:function(){},onchange:null};};<\/scr' + 'ipt>';
+    }
+    var patched = html.replace('<head>', '<head>' + inject);
+    var loaded = new Promise(function (res) { f.addEventListener('load', function () { res(); }, { once: true }); });
+    f.srcdoc = patched;
+    return loaded.then(function () { return sleep(1500); });
+  }).then(function () {
+    var d = f.contentDocument;
+    var ww = f.contentWindow;
+    ['noticeClose', 'promoClose'].forEach(function (id) {
+      var b = d.getElementById(id);
+      if (b && b.offsetParent !== null) b.click();
+    });
+    return sleep(400).then(function () { return d; });
+  }).then(function (d) {
+    var ww = f.contentWindow;
+    var track = d.getElementById('hmTrack');
+    var res = {
+      viewport: [ww.innerWidth, ww.innerHeight],
+      matchMediaReduce: ww.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      cssReduce: ww.getComputedStyle(d.body).transitionDuration,
+      prodGridCount: d.querySelectorAll('.prod-grid, section.lineup').length,
+      productsAnchor: d.getElementById('products') ? (d.getElementById('products').className + '|' + d.getElementById('products').id) : null,
+      talkBubble: (d.querySelector('.quick-talk .talk-fab-bubble') || {}).textContent || null
+    };
+    var img = d.querySelector('.quick-talk .talk-fab-robot img');
+    if (img) {
+      var ir = img.getBoundingClientRect();
+      var tr = d.getElementById('talkFabBtn').getBoundingClientRect();
+      res.talkImg = { complete: img.complete, natural: [img.naturalWidth, img.naturalHeight], src: img.currentSrc, rect: [Math.round(ir.x), Math.round(ir.y), Math.round(ir.width), Math.round(ir.height)] };
+      res.talkBtnRect = [Math.round(tr.x), Math.round(tr.y), Math.round(tr.width), Math.round(tr.height)];
+      res.talkClipped = (ir.bottom > ww.innerHeight + 1) || (ir.right > ww.innerWidth + 1) || (ir.left < -1) || (ir.top < -1);
+    }
+    var t0 = track.style.transform, l0 = track.getBoundingClientRect().left;
+    return sleep(1200).then(function () {
+      var t1 = track.style.transform, l1 = track.getBoundingClientRect().left;
+      res.trackT0 = t0; res.trackT1 = t1; res.movedPxIn1200ms = +(l0 - l1).toFixed(2);
+      // card click → modal
+      var card = d.querySelector('#hmTrack .hm-group .hm-card[data-product="nooguna"]');
+      card.click();
+      return sleep(350);
+    }).then(function () {
+      res.modalOpen = d.getElementById('detailModal').classList.contains('open');
+      res.modalTitle = (d.getElementById('modalTitle') || {}).textContent || null;
+      res.hashAfterClick = ww.location.hash;
+      res.productCount = (typeof ww.PRODUCTS !== 'undefined') ? Object.keys(ww.PRODUCTS).length : null;
+      var closeBtn = d.querySelector('#modalBody .modal-close-x');
+      if (closeBtn) closeBtn.click();
+      return sleep(450);
+    }).then(function () {
+      res.modalClosed = !d.getElementById('detailModal').classList.contains('open');
+      // after close, focus shouldn't keep marquee paused
+      var a0 = track.getBoundingClientRect().left;
+      return sleep(1000).then(function () {
+        var a1 = track.getBoundingClientRect().left;
+        res.movedAfterClose1000ms = +(a0 - a1).toFixed(2);
+        res.talkClickTest = (function () {
+          var tb = d.getElementById('talkFabBtn');
+          tb.click();
+          return sleep(200).then(function () {
+            var open = d.getElementById('talkOverlay').classList.contains('open');
+            var tc = d.getElementById('talkClose');
+            if (tc) tc.click();
+            return open;
+          });
+        })();
+        return res.talkClickTest;
+      });
+    }).then(function (talkOpen) {
+      res.talkModalOpened = talkOpen;
+      try { if (d.activeElement && d.activeElement.blur) d.activeElement.blur(); } catch (e) {}
+      report(res);
+    });
+  }).catch(function (e) { report({ error: String(e) }); });
+})();
+</script>
+</body>
+</html>
