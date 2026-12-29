@@ -1482,3 +1482,78 @@ body { font-size: 1rem; line-height: 1.68; }
   .hm-go { font-size: .68rem; }
   .hm-desc { font-size: .64rem; }
 }
+
+/* ==========================================================================
+   v1229hero2 — 우측 하단 퀵 도크 '뉴젠 구매톡'을 newzen-home 원본 talk-fab 스타일로 교체
+   (상단 파란 pill '뉴젠 구매톡' + 아래 3D 로봇 캐릭터 assets/img/newzen-talkbot.png)
+   원본: https://newzen-home.web.app/images/newzen-talkbot.png (바이트 동일 사본)
+   ========================================================================== */
+.quick .quick-talk {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  gap: 0; width: auto; height: auto; min-height: 0;
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  overflow: visible;
+  filter: drop-shadow(0 12px 22px rgba(13, 30, 74, .20));
+  transition: transform .18s ease;
+}
+.quick .quick-talk:hover {
+  transform: translateY(-4px);
+  border-color: transparent;
+  box-shadow: none;
+}
+.quick .quick-talk:active { transform: translateY(-1px) scale(.98); }
+.quick .quick-talk:focus-visible { outline: 3px solid #2A57F0; outline-offset: 5px; border-radius: 22px; }
+.talk-fab-bubble {
+  position: relative; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 8px 16px; border-radius: 14px;
+  background: linear-gradient(135deg, #2A57F0 0%, #4482FF 100%);
+  color: #fff; font-size: 13px; font-weight: 800; letter-spacing: -.2px; line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(42, 87, 240, .32);
+  animation: talkBubbleFloat 3.8s ease-in-out infinite;
+}
+.talk-fab-bubble::after {
+  content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+  width: 0; height: 0;
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 8px solid #4482FF;
+}
+.talk-fab-robot { display: block; width: 104px; margin-top: -3px; }
+.talk-fab-robot img {
+  display: block; width: 100%; height: auto;
+  animation: talkBotFloat 4.2s ease-in-out infinite;
+  pointer-events: none; -webkit-user-drag: none;
+}
+@keyframes talkBotFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes talkBubbleFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .talk-fab-bubble, .talk-fab-robot img { animation: none; }
+  .quick .quick-talk { transition: none; }
+}
+@media (min-width: 721px) {
+  .site-footer { padding-bottom: 540px; }
+}
+
+/* 모바일(≤720px): 하단 바 맨 오른쪽에서 캐릭터가 바 위로 살짝 솟아 있는 플로팅 구매톡 */
+@media (max-width: 720px) {
+  .quick { align-items: flex-end; }
+  .quick .quick-talk {
+    flex: 0 0 auto; align-self: flex-end;
+    width: 72px; height: auto;
+    margin: -56px 0 0;
+  }
+  .quick .quick-talk .talk-fab-bubble { font-size: 10.5px; padding: 5px 8px; border-radius: 10px; letter-spacing: -.3px; }
+  .quick .quick-talk .talk-fab-bubble::after {
+    bottom: -5px;
+    border-left-width: 5px; border-right-width: 5px; border-top-width: 6px;
+  }
+  .quick .quick-talk .talk-fab-robot { width: 66px; margin-top: -2px; }
+  .quick .quick-talk:hover { transform: none; }
+}
