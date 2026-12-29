@@ -1085,4 +1085,144 @@
       }
     });
   })();
+
+  /* ================= Hero product marquee (v1229) =================
+     히어로 버튼 아래 컴팩트 제품 롤링 스트립 — newzen-home pmarq(우→좌 선형 무한 흐름,
+     호버/포커스 일시정지, 좌우 페이드 마스크)를 컴팩트 카드 사이즈에 맞춰 환산.
+     추가로 좌우 버튼(카드 1장씩 이징 이동)과 마우스·터치 드래그를 지원한다. */
+  (function () {
+    var viewport = document.getElementById("hmViewport");
+    var track = document.getElementById("hmTrack");
+    var prevBtn = document.getElementById("hmPrev");
+    var nextBtn = document.getElementById("hmNext");
+    if (!viewport || !track) return;
+
+    var SPEED = 60;          /* px/s — 원본 pmarq(카드 264px·피치 280px를 약 90px/s)와 같은 리듬(카드 1장 ≈ 3.1초) */
+    var HOLD_MS = 2400;      /* 버튼·드래그 조작 후 자동 흐름 재개까지 */
+    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var group = track.querySelector(".hm-group");
+    var cards = track.querySelectorAll(".hm-card");
+
+    var offset = 0;          /* 0 .. -half (음수 = 왼쪽으로 흐름) */
+    var half = 0;
+    var pitch = 186;
+    var lastTs = 0;
+    var rafId = 0;
+    var hovered = false;
+    var focused = false;
+    var dragging = false;
+    var dragStartX = 0, dragStartOffset = 0, dragMoved = false;
+    var holdUntil = 0;
+    var tween = null;
+    var suppressClick = false;
+
+    function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+    function normalize() {
+      if (!half) return;
+      while (offset <= -half) offset += half;
+      while (offset > 0) offset -= half;
+    }
+    function apply() {
+      track.style.transform = "translate3d(" + offset.toFixed(2) + "px,0,0)";
+    }
+    function measure() {
+      half = group ? group.getBoundingClientRect().width : 0;
+      if (cards.length > 1) {
+        pitch = cards[1].getBoundingClientRect().left - cards[0].getBoundingClientRect().left;
+      }
+      if (!pitch) pitch = 186;
+      normalize();
+      apply();
+    }
+    function tick(ts) {
+      rafId = requestAnimationFrame(tick);
+      if (!lastTs) { lastTs = ts; return; }
+      var dt = Math.min(ts - lastTs, 80);
+      lastTs = ts;
+      if (tween) {
+        var p = Math.min(1, (ts - tween.start) / tween.dur);
+        var e = 1 - Math.pow(1 - p, 3);
+        offset = tween.from + (tween.to - tween.from) * e;
+        if (p >= 1) tween = null;
+        normalize();
+        apply();
+        return;
+      }
+      if (dragging || hovered || focused || reduceMotion.matches) return;
+      if (ts < holdUntil) return;
+      offset -= SPEED * dt / 1000;
+      normalize();
+      apply();
+    }
+    function nudge(dir) {    /* dir: -1 = 다음(왼쪽으로), +1 = 이전(오른쪽으로) */
+      if (reduceMotion.matches) { offset += dir * pitch; normalize(); apply(); return; }
+      tween = { from: offset, to: offset + dir * pitch, start: now(), dur: 420 };
+      holdUntil = now() + 420 + HOLD_MS;
+    }
+
+    if (prevBtn) prevBtn.addEventListener("click", function () { nudge(1); });
+    if (nextBtn) nextBtn.addEventListener("click", function () { nudge(-1); });
+
+    /* 마우스 오버·키보드 포커스 시 일시정지 */
+    viewport.addEventListener("pointerenter", function (e) {
+      if (e.pointerType === "touch") return;
+      hovered = true;
+    });
+    viewport.addEventListener("pointerleave", function (e) {
+      if (e.pointerType === "touch") return;
+      hovered = false;
+    });
+    track.addEventListener("focusin", function () { focused = true; });
+    track.addEventListener("focusout", function () { focused = track.contains(document.activeElement); });
+
+    /* 마우스·터치 드래그 스크롤 */
+    viewport.addEventListener("dragstart", function (e) { e.preventDefault(); });
+    viewport.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      dragging = true;
+      dragMoved = false;
+      dragStartX = e.clientX;
+      dragStartOffset = offset;
+      tween = null;
+      viewport.classList.add("is-dragging");
+    });
+    window.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      var dx = e.clientX - dragStartX;
+      if (!dragMoved && Math.abs(dx) > 6) dragMoved = true;
+      if (!dragMoved) return;
+      offset = dragStartOffset + dx;
+      normalize();
+      apply();
+    });
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false;
+      viewport.classList.remove("is-dragging");
+      if (dragMoved) {
+        suppressClick = true;
+        holdUntil = now() + HOLD_MS;
+        setTimeout(function () { suppressClick = false; }, 80);
+      }
+    }
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
+    /* 드래그로 카드가 넘어간 경우에는 제품 상세 열림(click)을 막는다 */
+    viewport.addEventListener("click", function (e) {
+      if (!suppressClick) return;
+      suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+
+    document.addEventListener("visibilitychange", function () { lastTs = 0; });
+    window.addEventListener("resize", measure);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(measure).catch(function () {});
+    }
+
+    measure();
+    rafId = requestAnimationFrame(tick);
+  })();
+
 })();

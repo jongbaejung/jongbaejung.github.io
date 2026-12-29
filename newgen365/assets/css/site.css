@@ -1359,3 +1359,118 @@ body { font-size: 1rem; line-height: 1.68; }
   .quick-promo .quick-txt strong { font-size: .8rem; letter-spacing: -.04em; }
   .quick-buy .quick-txt em { font-size: .78rem; letter-spacing: -.04em; }
 }
+
+/* ==========================================================================
+   v1229 — 히어로 고정 제품 칩 → 컴팩트 롤링 마퀴(우→좌 연속 흐름 · newzen-home pmarq 톤)
+            + 우측 '뉴젠솔루션 전국총판점' 카드 슬림 세로형 직사각형화
+   ========================================================================== */
+@media (min-width: 1021px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(248px, 23vw, 288px);
+    gap: clamp(26px, 3.2vw, 46px);
+  }
+}
+.hero-copy { min-width: 0; }
+
+/* ---------- Hero product marquee ---------- */
+.hero-marquee { margin-top: 24px; min-width: 0; }
+.hm-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 9px;
+}
+.hm-head-txt { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; min-width: 0; }
+.hm-tag { font-size: .66rem; font-weight: 800; letter-spacing: .13em; color: #7dcbff; }
+.hm-title { font-size: .82rem; font-weight: 800; color: #fff; letter-spacing: -.01em; }
+.hm-hint { font-size: .7rem; color: rgba(255, 255, 255, .6); font-weight: 500; }
+.hm-nav { display: inline-flex; gap: 6px; flex: none; }
+.hm-navbtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 8px;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .28); color: #fff;
+  transition: background-color .15s, border-color .15s, transform .15s;
+}
+.hm-navbtn:hover { background: rgba(255, 255, 255, .18); border-color: #7dcbff; }
+.hm-navbtn:active { transform: scale(.94); }
+.hm-navbtn .ico { width: 14px; height: 14px; stroke-width: 2.2; }
+.hm-prev .ico { transform: rotate(90deg); }
+.hm-next .ico { transform: rotate(-90deg); }
+
+.hm-viewport {
+  position: relative; overflow: hidden;
+  padding: 4px 0 8px; margin: -4px 0 -8px;
+  cursor: grab; touch-action: pan-y;
+  -webkit-user-select: none; user-select: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 26px, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 26px, #000 calc(100% - 26px), transparent 100%);
+}
+.hm-viewport.is-dragging { cursor: grabbing; }
+.hm-track { display: flex; width: max-content; will-change: transform; }
+.hm-group { display: flex; gap: 10px; padding-right: 10px; flex: none; }
+.hm-card {
+  position: relative; flex: 0 0 auto; width: 174px;
+  display: flex; flex-direction: column; align-items: stretch; text-align: left;
+  background: #fff; border: 1px solid rgba(255, 255, 255, .75); border-radius: 11px;
+  overflow: hidden; color: #0a1f44;
+  box-shadow: 0 8px 18px -10px rgba(1, 15, 40, .55);
+  transition: transform .18s, box-shadow .18s, border-color .18s;
+}
+.hm-card::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 2;
+  background: linear-gradient(90deg, var(--pc, #1D63DC), var(--pc2, #60A5FA));
+}
+.hm-card:hover { transform: translateY(-3px); border-color: var(--pc, #1D63DC); box-shadow: 0 14px 26px -12px rgba(1, 15, 40, .6); }
+.hm-card:focus-visible { outline: 2px solid #7dcbff; outline-offset: 2px; }
+.hm-thumb { display: block; width: 100%; height: 52px; overflow: hidden; background: #eef5fd; }
+.hm-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; transition: transform .35s ease; }
+.hm-card:hover .hm-thumb img { transform: scale(1.05); }
+.hm-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 6px 9px 7px; }
+.hm-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.hm-name { font-size: .8rem; font-weight: 800; color: #0a1f44; letter-spacing: -.02em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-go { flex: none; font-size: .74rem; font-weight: 800; color: var(--pc, #1D63DC); line-height: 1; transition: transform .18s; }
+.hm-card:hover .hm-go { transform: translateX(2px); }
+.hm-desc { font-size: .68rem; font-weight: 600; color: #5e6a7b; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 우측 전국총판점 카드: 슬림 세로형 직사각형 ---------- */
+.hero-panel { padding: 22px 20px 20px; border-radius: 14px; }
+.hero-panel::after { width: 160px; height: 160px; right: -54px; bottom: -54px; }
+.hp-kicker { font-size: .72rem; letter-spacing: .1em; }
+.hp-stats { margin-top: 10px; }
+.hp-stat { flex-direction: column; align-items: flex-start; gap: 1px; padding: 11px 0; }
+.hp-stat dt { min-width: 0; font-size: clamp(1.42rem, 1.1rem + .7vw, 1.8rem); }
+.hp-stat dd { font-size: .82rem; line-height: 1.45; }
+.hp-notes { margin-top: 13px; display: grid; gap: 5px; }
+.hp-notes li { font-size: .79rem; line-height: 1.5; padding-left: 12px; }
+
+@media (max-width: 1020px) {
+  .hero-panel { max-width: 620px; padding: 18px 18px 16px; }
+  .hp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
+  .hp-stat {
+    flex-direction: column; align-items: center; gap: 2px; text-align: center;
+    padding: 4px 8px; border-top: 0; border-bottom: 0 !important;
+    border-left: 1px solid rgba(255, 255, 255, .14);
+  }
+  .hp-stat:first-child { border-left: 0; padding-left: 0; }
+  .hp-stat dt { font-size: 1.42rem; min-width: 0; }
+  .hp-stat dd { font-size: .76rem; line-height: 1.4; }
+  .hp-notes { margin-top: 11px; }
+  .hp-notes li { font-size: .8rem; }
+}
+
+@media (max-width: 720px) {
+  .hero-marquee { margin-top: 20px; }
+  .hm-head { margin-bottom: 7px; }
+  .hm-tag, .hm-hint { display: none; }
+  .hm-title { font-size: .78rem; }
+  .hm-navbtn { width: 28px; height: 28px; }
+  .hm-viewport {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  }
+  .hm-group { gap: 8px; padding-right: 8px; }
+  .hm-card { width: 148px; border-radius: 10px; }
+  .hm-thumb { height: 44px; }
+  .hm-body { padding: 5px 8px 6px; }
+  .hm-name { font-size: .74rem; }
+  .hm-go { font-size: .68rem; }
+  .hm-desc { font-size: .64rem; }
+}
