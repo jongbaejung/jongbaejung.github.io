@@ -94,6 +94,7 @@
       });
     }).then(function (talkOpen) {
       res.talkModalOpened = talkOpen;
+      try { if (d.activeElement && d.activeElement.blur) d.activeElement.blur(); } catch (e) {}
       report(res);
     });
   }).catch(function (e) { report({ error: String(e) }); });

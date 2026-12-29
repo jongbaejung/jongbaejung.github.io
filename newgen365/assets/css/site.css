@@ -1546,14 +1546,14 @@ body { font-size: 1rem; line-height: 1.68; }
   .quick { align-items: flex-end; }
   .quick .quick-talk {
     flex: 0 0 auto; align-self: flex-end;
-    width: 72px; height: auto;
-    margin: -56px 0 0;
+    width: 78px; height: auto;
+    margin: -57px 0 0;
   }
   .quick .quick-talk .talk-fab-bubble { font-size: 10.5px; padding: 5px 8px; border-radius: 10px; letter-spacing: -.3px; }
   .quick .quick-talk .talk-fab-bubble::after {
     bottom: -5px;
     border-left-width: 5px; border-right-width: 5px; border-top-width: 6px;
   }
-  .quick .quick-talk .talk-fab-robot { width: 66px; margin-top: -2px; }
+  .quick .quick-talk .talk-fab-robot { width: 72px; margin-top: -2px; }
   .quick .quick-talk:hover { transform: none; }
 }
