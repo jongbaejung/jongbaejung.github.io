@@ -1430,6 +1430,14 @@ body { font-size: 1rem; line-height: 1.68; }
 .hm-card:hover .hm-go { transform: translateX(2px); }
 .hm-desc { font-size: .68rem; font-weight: 600; color: #5e6a7b; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* hover가 없는 터치 기기에서는 탭 후 sticky hover(카드 들뜸·확대)를 적용하지 않는다 (v1229hero2) */
+@media (hover: none) {
+  .hm-card:hover { transform: none; border-color: rgba(255, 255, 255, .75); box-shadow: 0 8px 18px -10px rgba(1, 15, 40, .55); }
+  .hm-card:hover .hm-thumb img { transform: none; }
+  .hm-card:hover .hm-go { transform: none; }
+  .hm-navbtn:hover { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .28); }
+}
+
 /* ---------- 우측 전국총판점 카드: 슬림 세로형 직사각형 ---------- */
 .hero-panel { padding: 22px 20px 20px; border-radius: 14px; }
 .hero-panel::after { width: 160px; height: 160px; right: -54px; bottom: -54px; }

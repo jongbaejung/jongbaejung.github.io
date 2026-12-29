@@ -209,6 +209,9 @@
     modalOverlay.setAttribute("aria-hidden", "true");
     currentModal = "";
     currentProductId = "";
+    /* 모바일에서 카드 탭 후 포커스가 남아 마퀴가 멈추는 일이 없도록 포커스 해제 (v1229hero2) */
+    var ae = document.activeElement;
+    if (ae && ae.closest && ae.closest("#products")) { try { ae.blur(); } catch (err) {} }
     if (!document.querySelector(".popup.open, .talk.open")) document.body.classList.remove("no-scroll");
     if (wasProduct && !opts.skipHistory) {
       if (productPushed) {
@@ -1086,9 +1089,14 @@
     });
   })();
 
-  /* ================= Hero product marquee (v1229) =================
-     히어로 버튼 아래 컴팩트 제품 롤링 스트립 — newzen-home pmarq(우→좌 선형 무한 흐름,
-     호버/포커스 일시정지, 좌우 페이드 마스크)를 컴팩트 카드 사이즈에 맞춰 환산.
+  /* ================= Hero product marquee (v1229hero2) =================
+     히어로 버튼 아래 컴팩트 제품 롤링 스트립 — 우→좌 선형 무한 흐름(60px/s).
+     · prefers-reduced-motion: reduce 여부와 무관하게 항상 흐른다(모바일 '애니메이션 제거'
+       설정·인앱 브라우저에서 멈추지 않도록).
+     · 호버 일시정지는 마우스(pointerType === "mouse")에서만.
+     · 포커스 일시정지는 키보드 포커스(:focus-visible)에서만 — 모바일 탭 후 포커스가
+       남아 멈추는 문제 방지.
+     · pointercancel / touchend / touchcancel / blur / visibilitychange에서 드래그·정지 플래그 해제.
      추가로 좌우 버튼(카드 1장씩 이징 이동)과 마우스·터치 드래그를 지원한다. */
   (function () {
     var viewport = document.getElementById("hmViewport");
@@ -1097,9 +1105,8 @@
     var nextBtn = document.getElementById("hmNext");
     if (!viewport || !track) return;
 
-    var SPEED = 60;          /* px/s — 원본 pmarq(카드 264px·피치 280px를 약 90px/s)와 같은 리듬(카드 1장 ≈ 3.1초) */
+    var SPEED = 60;          /* px/s */
     var HOLD_MS = 2400;      /* 버튼·드래그 조작 후 자동 흐름 재개까지 */
-    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     var group = track.querySelector(".hm-group");
     var cards = track.querySelectorAll(".hm-card");
 
@@ -1111,12 +1118,16 @@
     var hovered = false;
     var focused = false;
     var dragging = false;
-    var dragStartX = 0, dragStartOffset = 0, dragMoved = false;
+    var dragStartX = 0, dragStartOffset = 0, dragMoved = false, lastDragAt = 0;
     var holdUntil = 0;
     var tween = null;
     var suppressClick = false;
 
     function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+    function isKeyboardFocus(el) {
+      if (!el || !el.matches) return false;
+      try { return el.matches(":focus-visible"); } catch (err) { return false; }
+    }
     function normalize() {
       if (!half) return;
       while (offset <= -half) offset += half;
@@ -1139,6 +1150,7 @@
       if (!lastTs) { lastTs = ts; return; }
       var dt = Math.min(ts - lastTs, 80);
       lastTs = ts;
+      if (dragging && now() - lastDragAt > 1500) endDrag(); /* pointerup 유실 대비 안전 해제 */
       if (tween) {
         var p = Math.min(1, (ts - tween.start) / tween.dur);
         var e = 1 - Math.pow(1 - p, 3);
@@ -1148,14 +1160,13 @@
         apply();
         return;
       }
-      if (dragging || hovered || focused || reduceMotion.matches) return;
+      if (dragging || hovered || focused) return;
       if (ts < holdUntil) return;
       offset -= SPEED * dt / 1000;
       normalize();
       apply();
     }
     function nudge(dir) {    /* dir: -1 = 다음(왼쪽으로), +1 = 이전(오른쪽으로) */
-      if (reduceMotion.matches) { offset += dir * pitch; normalize(); apply(); return; }
       tween = { from: offset, to: offset + dir * pitch, start: now(), dur: 420 };
       holdUntil = now() + 420 + HOLD_MS;
     }
@@ -1163,38 +1174,48 @@
     if (prevBtn) prevBtn.addEventListener("click", function () { nudge(1); });
     if (nextBtn) nextBtn.addEventListener("click", function () { nudge(-1); });
 
-    /* 마우스 오버·키보드 포커스 시 일시정지 */
+    /* 호버 일시정지 — 마우스에서만 (터치·인앱 브라우저의 sticky hover 무시) */
     viewport.addEventListener("pointerenter", function (e) {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType !== "mouse") return;
       hovered = true;
     });
-    viewport.addEventListener("pointerleave", function (e) {
-      if (e.pointerType === "touch") return;
-      hovered = false;
+    viewport.addEventListener("pointerleave", function () { hovered = false; });
+    viewport.addEventListener("pointercancel", function () { hovered = false; });
+
+    /* 포커스 일시정지 — 키보드 탐색(:focus-visible)에서만. 탭/클릭 포커스는 멈추지 않는다 */
+    track.addEventListener("focusin", function (e) {
+      focused = isKeyboardFocus(e.target);
     });
-    track.addEventListener("focusin", function () { focused = true; });
-    track.addEventListener("focusout", function () { focused = track.contains(document.activeElement); });
+    track.addEventListener("focusout", function () {
+      setTimeout(function () {
+        var ae = document.activeElement;
+        focused = track.contains(ae) && isKeyboardFocus(ae);
+      }, 0);
+    });
 
     /* 마우스·터치 드래그 스크롤 */
     viewport.addEventListener("dragstart", function (e) { e.preventDefault(); });
     viewport.addEventListener("pointerdown", function (e) {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      focused = false;               /* 포인터 조작은 키보드 포커스가 아니다 */
       dragging = true;
       dragMoved = false;
       dragStartX = e.clientX;
       dragStartOffset = offset;
+      lastDragAt = now();
       tween = null;
       viewport.classList.add("is-dragging");
     });
     window.addEventListener("pointermove", function (e) {
       if (!dragging) return;
+      lastDragAt = now();
       var dx = e.clientX - dragStartX;
       if (!dragMoved && Math.abs(dx) > 6) dragMoved = true;
       if (!dragMoved) return;
       offset = dragStartOffset + dx;
       normalize();
       apply();
-    });
+    }, { passive: true });
     function endDrag() {
       if (!dragging) return;
       dragging = false;
@@ -1207,7 +1228,10 @@
     }
     window.addEventListener("pointerup", endDrag);
     window.addEventListener("pointercancel", endDrag);
-    window.addEventListener("blur", endDrag);
+    window.addEventListener("touchend", endDrag);
+    window.addEventListener("touchcancel", endDrag);
+    window.addEventListener("blur", function () { endDrag(); hovered = false; });
+    window.addEventListener("pagehide", endDrag);
     /* 드래그로 카드가 넘어간 경우에는 제품 상세 열림(click)을 막는다 */
     viewport.addEventListener("click", function (e) {
       if (!suppressClick) return;
@@ -1216,7 +1240,10 @@
       e.stopPropagation();
     }, true);
 
-    document.addEventListener("visibilitychange", function () { lastTs = 0; });
+    document.addEventListener("visibilitychange", function () {
+      lastTs = 0;
+      if (document.hidden) { endDrag(); hovered = false; focused = false; }
+    });
     window.addEventListener("resize", measure);
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(measure).catch(function () {});
