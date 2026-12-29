@@ -263,7 +263,7 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 .hero-grid {
   position: relative;
-  display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(300px, .82fr);
+  display: grid; grid-template-columns: minmax(0, 1fr);
   align-items: center; gap: clamp(32px, 5vw, 72px);
   padding-block: clamp(48px, 6.4vw, 92px) clamp(52px, 6.4vw, 88px);
 }
@@ -794,7 +794,7 @@ input, select, textarea { font: inherit; color: inherit; }
    ========================================================================== */
 @media (max-width: 1180px) {
   .tel-link { display: none; }
-  .hero-grid { grid-template-columns: minmax(0, 1.25fr) minmax(280px, .85fr); }
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 1020px) {
@@ -1362,12 +1362,13 @@ body { font-size: 1rem; line-height: 1.68; }
 
 /* ==========================================================================
    v1229 — 히어로 고정 제품 칩 → 컴팩트 롤링 마퀴(우→좌 연속 흐름 · newzen-home pmarq 톤)
-            + 우측 '뉴젠솔루션 전국총판점' 카드 슬림 세로형 직사각형화
+   v1229hero4 — 우측 '뉴젠솔루션 전국총판점' 카드 삭제 → 히어로 단일 컬럼(전체 폭) 확장
    ========================================================================== */
 @media (min-width: 1021px) {
   .hero-grid {
-    grid-template-columns: minmax(0, 1fr) clamp(248px, 23vw, 288px);
-    gap: clamp(26px, 3.2vw, 46px);
+    grid-template-columns: minmax(0, 1fr);
+    /* 우측 하단 플로팅 퀵 도크(86px 타일 3개 + 구매톡 캐릭터)와 겹치지 않도록 우측 여유 확보 */
+    padding-right: clamp(120px, 9vw, 136px);
   }
 }
 .hero-copy { min-width: 0; }
