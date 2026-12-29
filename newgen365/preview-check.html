@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>newgen365 preview check (v1229hero4)</title>
+<style>html,body{margin:0;padding:0;background:#fff}iframe{border:0;display:block;background:#fff}#out{display:none}</style>
+</head>
+<body>
+<iframe id="f" title="newgen365 preview"></iframe>
+<pre id="out">pending</pre>
+<script>
+(function () {
+  var p = new URLSearchParams(location.search);
+  var w = parseInt(p.get('w') || '390', 10), h = parseInt(p.get('h') || '844', 10);
+  var f = document.getElementById('f');
+  f.style.width = w + 'px';
+  f.style.height = h + 'px';
+  var out = document.getElementById('out');
+  function report(o) { out.textContent = JSON.stringify(o); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function inter(a, b) {
+    var x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+    var y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    return Math.round(x * y);
+  }
+  function R(el) {
+    if (!el) return null;
+    var r = el.getBoundingClientRect();
+    return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), top: r.top, right: r.right, bottom: r.bottom, left: r.left };
+  }
+
+  fetch('./?v=1229hero4&_=' + Date.now()).then(function (r) { return r.text(); }).then(function (html) {
+    var base = new URL('./', location.href).href;
+    var inject = '<base href="' + base + '">';
+    var patched = html.replace('<head>', '<head>' + inject);
+    var loaded = new Promise(function (res) { f.addEventListener('load', function () { res(); }, { once: true }); });
+    f.srcdoc = patched;
+    return loaded.then(function () { return sleep(1800); });
+  }).then(function () {
+    var d = f.contentDocument;
+    ['noticeClose', 'promoClose'].forEach(function (id) {
+      var b = d.getElementById(id);
+      if (b && b.offsetParent !== null) b.click();
+    });
+    return sleep(400).then(function () { return d; });
+  }).then(function (d) {
+    var ww = f.contentWindow;
+    var track = d.getElementById('hmTrack');
+    var dock = d.querySelector('.quick');
+    var heroCopy = d.querySelector('.hero-copy');
+    var heroGrid = d.querySelector('.hero-grid');
+    var mq = d.getElementById('products');
+    var viewport = d.querySelector('.hm-viewport');
+    var dockR = dock ? dock.getBoundingClientRect() : null;
+    var res = {
+      viewport: [ww.innerWidth, ww.innerHeight],
+      asidePanelCount: d.querySelectorAll('aside.hero-panel, .hero-panel, .hp-stats, .hp-notes').length,
+      heroGridChildren: heroGrid ? Array.prototype.map.call(heroGrid.children, function (c) { return c.className; }) : null,
+      heroGridCols: heroGrid ? ww.getComputedStyle(heroGrid).gridTemplateColumns : null,
+      heroGridPadRight: heroGrid ? ww.getComputedStyle(heroGrid).paddingRight : null,
+      heroGridRect: R(heroGrid),
+      heroCopyRect: R(heroCopy),
+      heroTitleRect: R(d.getElementById('heroTitle')),
+      heroActionsRect: R(d.querySelector('.hero-actions')),
+      marqueeRect: R(mq),
+      marqueeViewportRect: R(viewport),
+      heroTrustRect: R(d.querySelector('.hero-trust')),
+      heroSectionRect: R(d.querySelector('section.hero')),
+      quickRect: R(dock),
+      docScrollWidth: d.documentElement.scrollWidth,
+      innerWidth: ww.innerWidth,
+      horizOverflow: d.documentElement.scrollWidth > ww.innerWidth + 1,
+      bodyScrollWidth: d.body.scrollWidth
+    };
+    if (dockR) {
+      var targets = { heroCopy: heroCopy, heroTitle: d.getElementById('heroTitle'), heroLead: d.querySelector('.lead'), heroActions: d.querySelector('.hero-actions'), marqueeViewport: viewport, heroTrust: d.querySelector('.hero-trust') };
+      res.dockOverlap = {};
+      Object.keys(targets).forEach(function (k) { res.dockOverlap[k] = inter(dockR, targets[k].getBoundingClientRect()); });
+      var cards = d.querySelectorAll('#hmTrack .hm-group:first-child .hm-card');
+      var vis = 0;
+      var vpR = viewport.getBoundingClientRect();
+      Array.prototype.forEach.call(cards, function (c) { var cr = c.getBoundingClientRect(); if (cr.right > vpR.left + 1 && cr.left < vpR.right - 1) vis++; });
+      res.visibleMarqueeCards = vis;
+    }
+    // marquee motion
+    var l0 = track.getBoundingClientRect().left;
+    return sleep(1200).then(function () {
+      var l1 = track.getBoundingClientRect().left;
+      res.movedPxIn1200ms = +(l0 - l1).toFixed(2);
+      // hero total height and first section below
+      var stats = d.querySelector('.stats');
+      res.heroBottomToStatsTop = stats ? Math.round(stats.getBoundingClientRect().top - d.querySelector('section.hero').getBoundingClientRect().bottom) : null;
+      report(res);
+    });
+  }).catch(function (e) { report({ error: String(e) }); });
+})();
+</script>
+</body>
+</html>
