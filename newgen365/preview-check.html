@@ -20,7 +20,7 @@
   function report(o) { out.textContent = JSON.stringify(o); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-  fetch('./?v=1229hero2&_=' + Date.now()).then(function (r) { return r.text(); }).then(function (html) {
+  fetch('./?v=1229hero3&_=' + Date.now()).then(function (r) { return r.text(); }).then(function (html) {
     var base = new URL('./', location.href).href;
     var inject = '<base href="' + base + '">';
     if (reduce) {
