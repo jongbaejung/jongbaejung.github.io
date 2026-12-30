@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1228trguestexp">
+<meta name="hub-version" content="1230trroundscene">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -1051,15 +1051,35 @@ textarea.inp{min-height:74px;resize:vertical}
     }
     return { photos, videos, memos, holesPlayed };
   }
-  function roundPlayerLine(r) {
+  function roundPlayerEntries(r) {
+    const hc = Number(r.holeCount) === 9 ? 9 : 18;
+    const par = Array.isArray(r.par) && r.par.length >= 9 ? r.par : [];
     const pl = Array.isArray(r.players) ? r.players : [];
-    return pl.map(p => {
+    const entries = [];
+    pl.forEach(p => {
       const nm = String((typeof p === "string" ? p : p?.name) || "").trim();
-      if (!nm) return "";
-      let total = Number(typeof p === "object" ? p?.total : 0) || 0;
-      if (!total && Array.isArray(p?.holes)) total = p.holes.reduce((a, b) => a + (Number(b) || 0), 0);
-      return total ? `${esc(nm)} ${total}` : esc(nm);
-    }).filter(Boolean).join(" · ");
+      if (!nm) return;
+      let holes = [];
+      let total = 0;
+      if (p && typeof p === "object") {
+        if (Array.isArray(p.holes)) holes = Array.from({ length: hc }, (_, i) => Number(p.holes[i]) || 0);
+        total = Number(p.total) || 0;
+      }
+      if (!holes.some(v => v > 0) && r.scores && typeof r.scores === "object" && Array.isArray(r.scores[nm])) {
+        // 라이브 스코어는 홀별 '파 대비' 값(1=보기)으로 저장되므로 실제 타수로 바꾼다
+        holes = Array.from({ length: hc }, (_, i) => {
+          const v = r.scores[nm][i];
+          if (v === "" || v === undefined || v === null || isNaN(Number(v))) return 0;
+          return Math.max(1, (par.length ? (Number(par[i]) || 4) : 4) + Number(v));
+        });
+      }
+      if (!total) total = holes.reduce((a, b) => a + (Number(b) || 0), 0);
+      entries.push({ name: nm, holes, total });
+    });
+    return entries;
+  }
+  function roundPlayerLine(r) {
+    return roundPlayerEntries(r).map(e => e.total ? `${esc(e.name)} ${e.total}` : esc(e.name)).join(" · ");
   }
   function scoreRoundLabel(r) {
     const course = String(r.course || "골프장 미입력").trim();
@@ -1096,38 +1116,79 @@ textarea.inp{min-height:74px;resize:vertical}
     }
   }
 
-  function travelSpotForHoleLocal(holeIdx, courseName) {
-    const h = Math.max(0, Math.min(17, Number(holeIdx) || 0));
-    if (!Array.isArray(liveDraft.spots)) liveDraft.spots = [];
-    let sp = liveDraft.spots.find(x => x && Number(x._hole) === h);
-    if (sp) return sp;
-    sp = { id: newId("sp"), title: `${h + 1}번 홀`, time: nowTimeStr(), place: String(courseName || "").slice(0, 60), note: "", photos: [], videos: [], _hole: h };
-    liveDraft.spots.push(sp);
-    return sp;
-  }
-
-  function roundSummaryText(r, fromLive) {
+  function roundSummaryCore(r, fromLive) {
     const course = String(r.course || "").trim() || "라운드";
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || "")) ? r.date : "";
     const hc = Number(r.holeCount) === 9 ? 9 : 18;
     const par = Array.isArray(r.par) && r.par.length >= 9 ? r.par : [];
-    const pl = Array.isArray(r.players) ? r.players : [];
-    const lines = pl.map(p => {
-      const nm = String((typeof p === "string" ? p : p?.name) || "").trim();
-      if (!nm) return "";
-      const holes = Array.isArray(p?.holes) ? p.holes.slice(0, hc) : [];
-      const played = holes.filter(x => Number(x) > 0).length;
-      const total = Number(p?.total) || holes.reduce((a, b) => a + (Number(b) || 0), 0);
+    const entries = roundPlayerEntries(r);
+    const lines = entries.map(e => {
+      const played = e.holes.filter(x => Number(x) > 0).length;
       let rel = "";
       if (par.length && played) {
         let ps = 0;
-        for (let i = 0; i < hc; i++) if (Number(holes[i]) > 0) ps += Number(holes[i]) - (Number(par[i]) || 4);
+        for (let i = 0; i < hc; i++) if (Number(e.holes[i]) > 0) ps += Number(e.holes[i]) - (Number(par[i]) || 4);
         rel = ps === 0 ? " E" : (ps > 0 ? ` +${ps}` : ` ${ps}`);
       }
-      return `· ${nm} ${total}타${rel} (${played}홀)`;
-    }).filter(Boolean);
+      return `· ${e.name} ${e.total}타${rel}${played ? ` (${played}홀)` : ""}`;
+    });
     const head = `⛳ ${course}${date ? " · " + date : ""}${fromLive ? " · 진행 중" : ""} (${hc}홀 기준)`;
     return lines.length ? `${head}\n${lines.join("\n")}` : `${head}\n· 입력된 타수가 없어요`;
+  }
+  function roundHoleScoreRows(r) {
+    const hc = Number(r.holeCount) === 9 ? 9 : 18;
+    const par = Array.isArray(r.par) && r.par.length >= 9 ? r.par : [];
+    const entries = roundPlayerEntries(r);
+    if (!entries.some(e => e.holes.some(v => v > 0))) return "";
+    const fmt = arr => {
+      const cells = Array.from({ length: hc }, (_, i) => { const v = Number(arr[i]) || 0; return v > 0 ? String(v) : "-"; });
+      return hc === 18 ? cells.slice(0, 9).join(" ") + " | " + cells.slice(9).join(" ") : cells.join(" ");
+    };
+    const rows = [`홀별 타수 (- = 미입력${hc === 18 ? " · 앞 9홀 | 뒤 9홀" : ""})`];
+    if (par.length) rows.push(`파: ${fmt(par)}`);
+    entries.forEach(e => { if (e.holes.some(v => v > 0)) rows.push(`${e.name}: ${fmt(e.holes)}`); });
+    return rows.join("\n");
+  }
+  function roundSummaryText(r, fromLive) {
+    const core = roundSummaryCore(r, fromLive);
+    const rows = roundHoleScoreRows(r);
+    return rows ? `${core}\n\n${rows}` : core;
+  }
+
+  // 한 라운드 = 한 장면: 같은 라운드(코스+날짜)의 요약 장면/홀별 자동 장면을 구분한다
+  function roundSpotLegacyMatch(sp, course, date) {
+    if (!sp || !sp._roundSummary) return false;
+    const note = String(sp.note || "");
+    const place = String(sp.place || "").trim();
+    const cOk = !course || place === course || note.includes(course);
+    const dOk = !date || note.includes(date) || String(sp.time || "").includes(date);
+    return cOk && dOk;
+  }
+  function stripGeneratedSummaryLines(note, course) {
+    const lines = String(note || "").split("\n");
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].trim();
+      const isHead = t.startsWith("⛳ ") && (course ? t.includes(course) : /(\d+홀 기준)/.test(t));
+      if (isHead) {
+        // 헤드에 이어지는 '· ' 선수 요약 줄도 함께 제거
+        let k = i + 1;
+        while (k < lines.length && /^·\s/.test(lines[k].trim())) k++;
+        i = k - 1;
+        continue;
+      }
+      out.push(lines[i]);
+    }
+    return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function holeSpotBelongsToRound(sp, course, date) {
+    if (!sp || sp._hole === undefined) return false;
+    const cKey = String(course || "").trim().toLowerCase().replace(/\s+/g, "");
+    const place = String(sp.place || "").trim().toLowerCase().replace(/\s+/g, "");
+    const spDate = String(sp.time || "").trim().slice(0, 10);
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(spDate) && spDate !== date) return false;
+    if (cKey && place && place !== cKey) return false;
+    return true;
   }
 
   async function importScorebookRound(r, fromLive) {
@@ -1156,60 +1217,112 @@ textarea.inp{min-height:74px;resize:vertical}
         liveDraft.companions = (others.length ? others : names).join(", ").slice(0, 90);
       }
       if (!Array.isArray(liveDraft.spots)) liveDraft.spots = [];
-      // 2) 스코어 요약 장면
-      const summary = roundSummaryText(r, fromLive);
-      let sumSpot = liveDraft.spots.find(s => s && s._roundSummary);
+
+      // 2) 이 라운드용 장면 하나를 찾거나 만든다 (홀별로 나누지 않음)
+      const roundKey = `${course}|${date}`;
+      let roundSpot = liveDraft.spots.find(s => s && s._roundSummary && (s._roundKey ? s._roundKey === roundKey : roundSpotLegacyMatch(s, course, date)));
+      const holeSpots = liveDraft.spots.filter(s => s && s !== roundSpot && holeSpotBelongsToRound(s, course, date));
       const first = liveDraft.spots[0];
       const firstEmpty = liveDraft.spots.length === 1 && first && first._hole === undefined && !(first.photos || []).length && !(first.videos || []).length && !String(first.note || "").trim();
-      if (!sumSpot) {
+      if (!roundSpot) {
         if (firstEmpty) {
-          sumSpot = first;
-          sumSpot.title = "⛳ 라운드 스코어 요약";
-          sumSpot.time = nowTimeStr();
+          roundSpot = first;
         } else {
-          sumSpot = { id: newId("sp"), title: "⛳ 라운드 스코어 요약", time: nowTimeStr(), place: course, note: "", photos: [], videos: [] };
-          liveDraft.spots.unshift(sumSpot);
+          roundSpot = { id: newId("sp"), title: "", time: nowTimeStr(), place: course ? course.slice(0, 60) : "", note: "", photos: [], videos: [] };
+          const firstHoleIdx = holeSpots.length ? liveDraft.spots.indexOf(holeSpots[0]) : -1;
+          if (firstHoleIdx >= 0) liveDraft.spots.splice(firstHoleIdx, 0, roundSpot);
+          else liveDraft.spots.unshift(roundSpot);
         }
-        sumSpot._roundSummary = true;
       }
-      sumSpot.photos = Array.isArray(sumSpot.photos) ? sumSpot.photos : [];
-      sumSpot.videos = Array.isArray(sumSpot.videos) ? sumSpot.videos : [];
-      const prevNote = String(sumSpot.note || "").trim();
-      sumSpot.note = prevNote ? (prevNote.includes(summary) ? prevNote : `${prevNote}\n\n${summary}`) : summary;
-      if (course && !String(sumSpot.place || "").trim()) sumSpot.place = course;
-      // 3) 홀별 사진·동영상·메모 가져오기
+      roundSpot._roundSummary = true;
+      roundSpot._roundKey = roundKey;
+      const curTitle = String(roundSpot.title || "").trim();
+      const autoTitle = !curTitle || curTitle === "첫 번째 장면" || curTitle === "1번 홀" || curTitle === "⛳ 라운드 스코어 요약";
+      if (course && (autoTitle || curTitle === `⛳ ${course}`)) roundSpot.title = `⛳ ${course}`;
+      else if (!curTitle) roundSpot.title = "⛳ 라운드 스코어 요약";
+      if (!String(roundSpot.time || "").trim()) roundSpot.time = date ? `${date} ${nowTimeStr().slice(11)}` : nowTimeStr();
+      if (course && !String(roundSpot.place || "").trim()) roundSpot.place = course.slice(0, 60);
+
+      // 3) 홀별 사진·동영상을 이 한 장면으로 (홀 번호 1→18 순, 중복 없이)
       const hp = (r.holePhotos && typeof r.holePhotos === "object") ? r.holePhotos : {};
       const hv = (r.holeVideos && typeof r.holeVideos === "object") ? r.holeVideos : {};
       const hm = (r.holeMemos && typeof r.holeMemos === "object") ? r.holeMemos : {};
-      const holeKeys = [...new Set([...Object.keys(hp), ...Object.keys(hv), ...Object.keys(hm)])].sort((a, b) => (Number(a) || 0) - (Number(b) || 0));
-      let addedP = 0, addedV = 0, memoCnt = 0;
-      holeKeys.forEach(k => {
-        const h = Number(k);
-        if (!Number.isFinite(h) || h < 0 || h > 17) return;
-        const photos = Array.isArray(hp[k]) ? hp[k] : [];
-        const videos = Array.isArray(hv[k]) ? hv[k] : [];
-        const memo = String(hm[k] || "").trim();
-        if (!photos.length && !videos.length && !memo) return;
-        const sp = travelSpotForHoleLocal(h, course);
-        sp.photos = Array.isArray(sp.photos) ? sp.photos : [];
-        sp.videos = Array.isArray(sp.videos) ? sp.videos : [];
-        photos.forEach(u => { if (u && !sp.photos.some(x => scoreMediaKey(x) === scoreMediaKey(u))) { sp.photos.push(u); addedP++; } });
-        videos.forEach(v => { const key = scoreMediaKey(v); if (!key) return; if (!sp.videos.some(x => scoreMediaKey(x) === key)) { sp.videos.push(v); addedV++; } });
-        if (memo) {
-          const cur = String(sp.note || "").trim();
-          if (!cur.includes(memo)) { sp.note = cur ? `${cur}\n${memo}` : memo; memoCnt++; }
-        }
+      const holePhotoByH = {}, holeVideoByH = {};
+      const putHole = (map, h, item) => {
+        const hh = Number(h);
+        if (!item || !Number.isFinite(hh) || hh < 0 || hh > 17) return;
+        (map[hh] = map[hh] || []).push(item);
+      };
+      // 라이브 동시 저장으로 이미 홀 장면에 들어가 있던 사진·동영상도 순서대로 흡수한다
+      holeSpots.forEach(sp => {
+        const h = Number(sp._hole);
+        (Array.isArray(sp.photos) ? sp.photos : []).forEach(u => putHole(holePhotoByH, h, u));
+        (Array.isArray(sp.videos) ? sp.videos : []).forEach(v => putHole(holeVideoByH, h, v));
       });
-      // 4) 라운드 전체 사진·동영상은 요약 장면에
-      (Array.isArray(r.photos) ? r.photos : []).forEach(u => { if (u && !sumSpot.photos.some(x => scoreMediaKey(x) === scoreMediaKey(u))) { sumSpot.photos.push(u); addedP++; } });
-      (Array.isArray(r.videos) ? r.videos : []).forEach(v => { const key = scoreMediaKey(v); if (!key) return; if (!sumSpot.videos.some(x => scoreMediaKey(x) === key)) { sumSpot.videos.push(v); addedV++; } });
-      // 5) 사진·동영상이 있는 첫 장면으로 바로 보여주고 저장·공유
-      const firstMediaIdx = liveDraft.spots.findIndex(s => s && ((Array.isArray(s.photos) && s.photos.length) || (Array.isArray(s.videos) && s.videos.length)));
-      if (firstMediaIdx >= 0) liveDraft.spotIdx = firstMediaIdx;
+      Object.keys(hp).forEach(k => (Array.isArray(hp[k]) ? hp[k] : []).forEach(u => putHole(holePhotoByH, k, u)));
+      Object.keys(hv).forEach(k => (Array.isArray(hv[k]) ? hv[k] : []).forEach(v => putHole(holeVideoByH, k, v)));
+
+      const prevRoundPhotos = Array.isArray(roundSpot.photos) ? roundSpot.photos.slice() : [];
+      const prevRoundVideos = Array.isArray(roundSpot.videos) ? roundSpot.videos.slice() : [];
+      const finalPhotos = [], finalVideos = [];
+      const seenP = new Set(), seenV = new Set();
+      const pushP = u => { const key = scoreMediaKey(u); if (!key || seenP.has(key)) return; seenP.add(key); finalPhotos.push(u); };
+      const pushV = v => { const key = scoreMediaKey(v); if (!key || seenV.has(key)) return; seenV.add(key); finalVideos.push(v); };
+      for (let h = 0; h < 18; h++) (holePhotoByH[h] || []).forEach(pushP);
+      for (let h = 0; h < 18; h++) (holeVideoByH[h] || []).forEach(pushV);
+      prevRoundPhotos.forEach(pushP);
+      prevRoundVideos.forEach(pushV);
+      (Array.isArray(r.photos) ? r.photos : []).forEach(pushP);
+      (Array.isArray(r.videos) ? r.videos : []).forEach(pushV);
+      roundSpot.photos = finalPhotos;
+      roundSpot.videos = finalVideos;
+
+      // 4) 홀 메모를 한 장면 메모에 'N번 홀:' 라벨로 모은다
+      if (!roundSpot._holeMemos || typeof roundSpot._holeMemos !== "object") roundSpot._holeMemos = {};
+      let memoCnt = 0;
+      const addHoleMemo = (h, txt) => {
+        const hh = Number(h);
+        const t = String(txt || "").trim();
+        if (!Number.isFinite(hh) || hh < 0 || hh > 17 || !t) return;
+        const cur = String(roundSpot._holeMemos[hh] || "").trim();
+        if (cur && (cur === t || cur.includes(t))) return;
+        roundSpot._holeMemos[hh] = cur ? `${cur}\n${t}` : t;
+        memoCnt++;
+      };
+      holeSpots.forEach(sp => addHoleMemo(sp._hole, sp.note));
+      Object.keys(hm).forEach(k => addHoleMemo(k, hm[k]));
+
+      // 5) 장면 메모 = (사용자가 따로 쓴 메모) + (새로 만든 라운드 요약 블록)
+      const summary = roundSummaryText(r, fromLive);
+      let baseNote = String(roundSpot.note || "");
+      const prevGen = String(roundSpot._genNote || "");
+      if (prevGen && baseNote.includes(prevGen)) baseNote = baseNote.replace(prevGen, "").trim();
+      // 이전 버전 불러오기가 넣어 둔 요약 블록(⛳ 코스 헤드 + · 선수 줄)은 새 요약으로 교체
+      baseNote = stripGeneratedSummaryLines(baseNote, course);
+      const genParts = [summary];
+      const memoKeys = Object.keys(roundSpot._holeMemos).map(Number).filter(n => Number.isFinite(n)).sort((a, b) => a - b);
+      if (memoKeys.length) genParts.push(memoKeys.map(h => `${h + 1}번 홀: ${roundSpot._holeMemos[h]}`).join("\n"));
+      const photoHoles = [], videoHoles = [];
+      for (let h = 0; h < 18; h++) {
+        const pKeys = new Set((holePhotoByH[h] || []).map(scoreMediaKey).filter(Boolean));
+        if (pKeys.size) photoHoles.push(`${h + 1}번 홀 ${pKeys.size}장`);
+        const vKeys = new Set((holeVideoByH[h] || []).map(scoreMediaKey).filter(Boolean));
+        if (vKeys.size) videoHoles.push(`${h + 1}번 홀 ${vKeys.size}편`);
+      }
+      if (photoHoles.length) genParts.push(`📷 사진: ${photoHoles.join(" · ")}`);
+      if (videoHoles.length) genParts.push(`🎬 동영상: ${videoHoles.join(" · ")}`);
+      const genNote = genParts.join("\n\n");
+      roundSpot.note = baseNote ? `${baseNote}\n\n${genNote}` : genNote;
+      roundSpot._genNote = genNote;
+
+      // 6) 내용을 옮긴 홀별 자동 장면은 장면 목록에서 정리 (사진·동영상·메모는 위에서 전부 보존)
+      if (holeSpots.length) liveDraft.spots = liveDraft.spots.filter(s => !holeSpots.includes(s));
+      liveDraft.spotIdx = Math.max(0, liveDraft.spots.indexOf(roundSpot));
+
       saveLiveDraft();
       scheduleLivePush();
       scorePickOpen = false;
-      toast(`⛳ 스코어북에서 사진 ${addedP}장 · 동영상 ${addedV}편 · 홀 메모 ${memoCnt}개를 가져왔어요`);
+      toast(`⛳ ${course || "라운드"} 한 장면에 사진 ${finalPhotos.length}장 · 동영상 ${finalVideos.length}편${memoCnt ? ` · 홀 메모 ${memoCnt}개` : ""} 모았어요${holeSpots.length ? ` (홀별 장면 ${holeSpots.length}개 합침)` : ""}`);
     } catch(err) {
       console.warn("Score import err:", err);
       toast("스코어북 데이터를 가져오지 못했어요. 다시 시도해 주세요");
