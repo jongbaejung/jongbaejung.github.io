@@ -1183,10 +1183,10 @@ textarea.inp{min-height:74px;resize:vertical}
   }
   function holeSpotBelongsToRound(sp, course, date) {
     if (!sp || sp._hole === undefined) return false;
+    const spDate = String(sp.time || "").trim().slice(0, 10);
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(spDate)) return spDate === date;
     const cKey = String(course || "").trim().toLowerCase().replace(/\s+/g, "");
     const place = String(sp.place || "").trim().toLowerCase().replace(/\s+/g, "");
-    const spDate = String(sp.time || "").trim().slice(0, 10);
-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(spDate) && spDate !== date) return false;
     if (cKey && place && place !== cKey) return false;
     return true;
   }
@@ -1220,7 +1220,10 @@ textarea.inp{min-height:74px;resize:vertical}
 
       // 2) 이 라운드용 장면 하나를 찾거나 만든다 (홀별로 나누지 않음)
       const roundKey = `${course}|${date}`;
-      let roundSpot = liveDraft.spots.find(s => s && s._roundSummary && (s._roundKey ? s._roundKey === roundKey : roundSpotLegacyMatch(s, course, date)));
+      let roundSpot = liveDraft.spots.find(s => s && s._roundSummary && (
+        (date && s._roundDate && s._roundDate === date) ||
+        (s._roundKey ? s._roundKey === roundKey : (!s._roundDate && roundSpotLegacyMatch(s, course, date)))
+      ));
       const holeSpots = liveDraft.spots.filter(s => s && s !== roundSpot && holeSpotBelongsToRound(s, course, date));
       const first = liveDraft.spots[0];
       const firstEmpty = liveDraft.spots.length === 1 && first && first._hole === undefined && !(first.photos || []).length && !(first.videos || []).length && !String(first.note || "").trim();
@@ -1236,6 +1239,7 @@ textarea.inp{min-height:74px;resize:vertical}
       }
       roundSpot._roundSummary = true;
       roundSpot._roundKey = roundKey;
+      roundSpot._roundDate = date;
       const curTitle = String(roundSpot.title || "").trim();
       const autoTitle = !curTitle || curTitle === "첫 번째 장면" || curTitle === "1번 홀" || curTitle === "⛳ 라운드 스코어 요약";
       if (course && (autoTitle || curTitle === `⛳ ${course}`)) roundSpot.title = `⛳ ${course}`;
