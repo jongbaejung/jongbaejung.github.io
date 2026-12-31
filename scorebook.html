@@ -51,6 +51,15 @@ table.sb-sc td.par-cell{cursor:pointer}
 #sb-pe-ov{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;padding:16px}
 #sb-pe-ov.open{display:flex}
 .sb-pe-box{width:100%;max-width:360px;background:#fff;color:#0f172a;border-radius:16px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+/* v1231course: 라이브 전반·후반 코스명 수정 */
+table.sb-sc th.sb-course-th{padding:0;overflow:hidden}
+.sb-course-edit{display:flex;align-items:center;justify-content:center;gap:2px;width:100%;height:100%;min-height:34px;margin:0;padding:0 2px;border:0;background:transparent;color:#fff;font:900 12px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sb-course-edit:active{background:rgba(255,255,255,.22)}
+.sb-course-edit .sb-ce-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-course-edit .sb-ce-pen{flex:none;font-size:9px;opacity:.85}
+#sb-ce-ov{position:fixed;inset:0;z-index:99992;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;padding:16px}
+#sb-ce-ov.open{display:flex}
+.sb-ce-box{width:100%;max-width:380px;background:#fff;color:#0f172a;border-radius:16px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.4)}
 </style>
 </head><body>
 <title>정종배 스코어북</title>
@@ -1729,6 +1738,19 @@ const parTotal = r => r.par ? sum(r.par) : (roundHoleCount(r) === 9 ? 36 : 72);
 const playerTotal = p => Array.isArray(p.holes) && p.holes.every(v=>v>0) ? sum(p.holes) : (+p.total||null);
 const halfName = (r,i,fb) => (Array.isArray(r.courses) && r.courses[i]) ? String(r.courses[i]) : (fb || (i ? "후반" : "전반"));
 const draftHalf = (i,fb) => String(draft.courseNames||"").split(/[\/,·]/).map(x=>x.trim()).filter(Boolean)[i] || fb;
+/* ---------- v1231course: 전반·후반 코스명 공통 처리 (라이브 입력/수정/저장/동기화) ---------- */
+const LIVE_CN_SPLIT = /[·\/,\|]+/;
+function splitCourseNames(raw){ return String(raw || "").split(LIVE_CN_SPLIT).map(x => x.trim()).filter(x => x); }
+function cleanCourseNamePart(v){
+  const t = String(v || "").replace(/[·\/,\|]+/g, " ").replace(/\s+/g, " ").trim();
+  return Array.from(t).slice(0, 14).join("");
+}
+function joinCourseNames(front, back){
+  const f = cleanCourseNamePart(front), b = cleanCourseNamePart(back);
+  return (f && b) ? (f + "/" + b) : (f || b || "");
+}
+function liveCourseNameParts(){ return splitCourseNames(liveDraft && liveDraft.courseNames); }
+function liveCourseLabel(half){ const p = liveCourseNameParts(); const i = half === 1 ? 1 : 0; return p[i] || (i ? "IN" : "OUT"); }
 const relStr = n => n===0 ? "E" : (n>0?"+":"")+n;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2200)}
 const openPlayer = new Map();
@@ -3621,6 +3643,22 @@ function setLivePar(holeIdx, newPar) {
   }
 }
 
+/* v1231course: 라이브 전반·후반 코스명 저장 → draft + localStorage + 실시간 공유/방 동기화 */
+function setLiveCourseNames(front, back, opts){
+  if (!liveDraft) return "";
+  const next = joinCourseNames(front, back);
+  const prev = String(liveDraft.courseNames || "");
+  if (next === prev) return next;
+  if (!opts || opts.undo !== false) {
+    window.__liveUndoStack = window.__liveUndoStack || [];
+    window.__liveUndoStack.push(JSON.stringify({ course: liveDraft.course, courseNames: liveDraft.courseNames, date: liveDraft.date, teeTime: liveDraft.teeTime, par: liveDraft.par, players: liveDraft.players, scores: liveDraft.scores }));
+    if (window.__liveUndoStack.length > 20) window.__liveUndoStack.shift();
+  }
+  liveDraft.courseNames = next;
+  if (!opts || opts.save !== false) saveLiveDraft();
+  return next;
+}
+
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
 const TRAVEL_PAGE_URL = "travel.html?v=1231cam2";
@@ -4198,6 +4236,7 @@ function viewLiveInput() {
   const isOff = !navigator.onLine;
   const rcCourses = recentCourseChips();
   const rcPlayers = recentPlayerChips();
+  const cnParts = liveCourseNameParts();
 
   const holeBtn = (i) => {
     const myV = meName && liveDraft.scores?.[meName]?.[i];
@@ -4257,7 +4296,7 @@ function viewLiveInput() {
   if (liveDraft.showTable) {
     const H = [...Array(hc).keys()];
     tableHtml = `<div class="sc-scroll"><table class="sc">
-      <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">OUT</th>${hc>9?`${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">IN</th>`:""}<th class="sub">합계</th></tr>
+      <tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(cnParts[0]||"OUT")}</th>${hc>9?`${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(cnParts[1]||"IN")}</th>`:""}<th class="sub">합계</th></tr>
       <tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(0,9))}</td>${hc>9?`${H.slice(9).map(i=>`<td>${par[i]}</td>`).join("")}<td class="sub">${sum(par.slice(9))}</td>`:""}<td class="sub">${sum(par.slice(0,hc))}</td></tr>
       ${players.map(n => {
         const sc = liveDraft.scores?.[n] || [];
@@ -4319,6 +4358,11 @@ function viewLiveInput() {
       <div>
         <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
         <div id="lv-top-summary" class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력${(() => { const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, tot=g+ca+cd+ot; return tot ? ` · 총 비용 ${won(tot)}` : ""; })()}</div>
+        <div id="lv-course-chips" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
+          <span style="font-size:11px;font-weight:800;color:var(--muted)">코스</span>
+          <button type="button" data-act="live-edit-course" data-half="0" title="눌러서 전반 코스명 수정" style="display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px;border-radius:999px;border:1.5px solid #93c5fd;background:#eff6ff;color:#1e3a8a;font:900 12.5px var(--body);cursor:pointer"><span style="font-weight:800;color:#3b6eb5;font-size:11px">전반</span><span class="sb-ce-txt">${esc(cnParts[0] || "OUT")}</span><span aria-hidden="true" style="font-size:11px">✏️</span></button>
+          ${hc>9?`<button type="button" data-act="live-edit-course" data-half="1" title="눌러서 후반 코스명 수정" style="display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px;border-radius:999px;border:1.5px solid #93c5fd;background:#eff6ff;color:#1e3a8a;font:900 12.5px var(--body);cursor:pointer"><span style="font-weight:800;color:#3b6eb5;font-size:11px">후반</span><span class="sb-ce-txt">${esc(cnParts[1] || "IN")}</span><span aria-hidden="true" style="font-size:11px">✏️</span></button>`:""}
+        </div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
         ${(isGuestCoop || ro) ? "" : `<button class="btn small${hc===18?" primary":""}" data-act="live-hole-count" data-hc="18" style="padding:5px 9px">18홀</button>
@@ -4342,7 +4386,10 @@ function viewLiveInput() {
         <div class="field" style="flex-basis:145px"><label class="label" for="lv-date">날짜</label><input id="lv-date" type="date" value="${esc(liveDraft.date||"")}"></div>
         <div class="field" style="flex-basis:115px"><label class="label" for="lv-tee">티업 시간</label><input id="lv-tee" type="time" step="60" value="${esc(liveDraft.teeTime||"")}"></div>
         <div class="field" style="flex-basis:100%"><label class="label" for="lv-course">골프장 이름</label><input id="lv-course" list="course-list" maxlength="40" placeholder="예: 태국 CC / 파주CC" value="${esc(liveDraft.course||"")}">${courseListHtml()}</div>
+        <div class="field" style="flex:1 1 130px;min-width:0"><label class="label" for="lv-course-front">전반 코스명 (OUT)</label><input id="lv-course-front" maxlength="14" placeholder="예: 남 · 파크" value="${esc(cnParts[0]||"")}"></div>
+        <div class="field" style="flex:1 1 130px;min-width:0"><label class="label" for="lv-course-back">후반 코스명 (IN)</label><input id="lv-course-back" maxlength="14" placeholder="예: 서 · 드림" value="${esc(cnParts[1]||"")}"></div>
       </div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.4;margin-top:-2px">⛳ 전반·후반 코스명은 실시간 스코어카드 표 머리글·저장 이미지·최종 저장 기록에 그대로 들어가요. 비워 두면 OUT / IN으로 표시돼요.</div>
       <div style="border:1px solid #86efac;border-radius:10px;padding:10px;background:#f0fdf4;display:flex;flex-direction:column;gap:8px">
         <b style="font-size:13px;color:#14532d">💰 라운딩 비용 계산 (1인 기준)</b>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -4446,11 +4493,13 @@ function viewLiveInput() {
           const val = r.cnt ? `${r.sumG}(${fmtD(r.sumD)})` : "-";
           return `<div class="sb-rank-pill ${clsArr[ri%4]}" data-sb-edit-p="${r.idx}" title="탭해서 이름 수정">${badge}${esc(r.nm)} ${val}</div>`;
         }).join("");
-        const cParts = String(liveDraft.courseNames || "").split(/[·\/,\|]+/).map(s => s.trim()).filter(Boolean);
+        const cParts = cnParts;
         const mkHalf = (startIdx, label) => {
+          const halfIdx = startIdx === 0 ? 0 : 1;
+          const halfLabel = label || (halfIdx === 0 ? "OUT" : "IN");
           const parSum = parArr.slice(startIdx, startIdx + 9).reduce((a, b) => a + Number(b || 4), 0);
           const totPar = parArr.slice(0, hc).reduce((a, b) => a + Number(b || 4), 0);
-          let h = `<div class="sb-tbl-wrap"><table class="sb-sc"><thead><tr><th class="name-col">${esc(label)}</th>`;
+          let h = `<div class="sb-tbl-wrap"><table class="sb-sc"><thead><tr><th class="name-col sb-course-th"><button type="button" class="sb-course-edit" data-act="live-edit-course" data-half="${halfIdx}" title="눌러서 ${halfIdx === 0 ? "전반" : "후반"} 코스명 수정" aria-label="${halfIdx === 0 ? "전반" : "후반"} 코스명 수정: ${esc(halfLabel)}"><span class="sb-ce-txt">${esc(halfLabel)}</span><span class="sb-ce-pen" aria-hidden="true">✏️</span></button></th>`;
           for (let i = 0; i < 9; i++) {
             const hi = startIdx + i;
             h += `<th>${hi+1}${lockedArr[hi]?'<span class="sb-lock-tag">🔒</span>':''}</th>`;
@@ -6132,7 +6181,8 @@ function renderScorecardToCanvas(r){
     const colTW = 64;
     const colSW = 74; // 104 + 486 + 64 + 74 = 728
     const colTotW = colTW + colSW;
-    const _cParts = String(r.courseNames || "").split(/[·\/,\|]+/).map(s => s.trim()).filter(Boolean);
+    const _cSrc = String(r.courseNames || (Array.isArray(r.courses) ? r.courses.filter(Boolean).join("/") : "") || "");
+    const _cParts = _cSrc.split(/[·\/,\|]+/).map(s => s.trim()).filter(Boolean);
 
     const drawHalfTable = (isFront) => {
       const holeStart = isFront ? 0 : 9;
@@ -6140,16 +6190,18 @@ function renderScorecardToCanvas(r){
       const parSumFront = sum(parArr.slice(0, 9)) || 36;
       const parSumHalf = sum(parArr.slice(holeStart, holeStart + 9)) || 36;
       const parSumAll = parSumFront + (sum(parArr.slice(9, 18)) || 36);
-      const halfTitle = _cParts[isFront ? 0 : 1] || (isFront ? "in" : "out");
+      const halfTitle = _cParts[isFront ? 0 : 1] || (isFront ? "OUT" : "IN");
       const tableStartY = curY;
 
       // 1) 진한 블루 헤더 행
       ctx.fillStyle = BLUE_DARK;
       ctx.fillRect(startX, curY, tableW, hdrH);
       ctx.fillStyle = "#ffffff";
-      ctx.font = "700 20px 'Pretendard', -apple-system, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(halfTitle.slice(0, 6), startX + colNameW / 2, curY + 29);
+      const _htitle = halfTitle.slice(0, 8);
+      let _hfs = 20;
+      do { ctx.font = `700 ${_hfs}px 'Pretendard', -apple-system, sans-serif`; _hfs -= 1; } while (_hfs > 11 && ctx.measureText(_htitle).width > colNameW - 8);
+      ctx.fillText(_htitle, startX + colNameW / 2, curY + 29, colNameW - 6);
 
       let x = startX + colNameW;
       for (let i = 0; i < 9; i++) {
@@ -8786,7 +8838,7 @@ document.addEventListener("click", async e=>{
       date: r.date || nowKst().slice(0,10),
       teeTime: r.teeTime || "",
       course: r.course || "",
-      courseNames: r.courseNames || "",
+      courseNames: r.courseNames || (Array.isArray(r.courses) ? r.courses.filter(Boolean).join("/") : ""),
       greenFee: r.greenFee || null,
       par,
       whiteMeters: Array.isArray(r.whiteMeters) && r.whiteMeters.length === 18 ? r.whiteMeters.slice() : Array(18).fill(""),
@@ -9072,6 +9124,8 @@ document.addEventListener("click", async e=>{
       if(cdEl) liveDraft.caddieFee = String(cdEl.value || "").replace(/\D/g, "");
       if(otEl) liveDraft.otherFee = String(otEl.value || "").replace(/\D/g, "");
       if(fmEl) liveDraft.feeMemo = String(fmEl.value || "").trim();
+      const cfEl = $("#lv-course-front"), cbEl = $("#lv-course-back");
+      if (cfEl || cbEl) liveDraft.courseNames = joinCourseNames(cfEl ? cfEl.value : "", cbEl ? cbEl.value : "");
     }
     liveDraft.showSetup = !liveDraft.showSetup; saveLiveDraft(); render(); return;
   }
@@ -9583,12 +9637,14 @@ document.addEventListener("click", async e=>{
       }
     }
     const holePenalties = (liveDraft.holePenalties && typeof liveDraft.holePenalties === "object") ? JSON.parse(JSON.stringify(liveDraft.holePenalties)) : {};
+    const liveCourses = splitCourseNames(liveDraft.courseNames).slice(0, 3);
     const r = orig ? {
       ...orig,
       holeCount: hc,
       date,
       teeTime: liveDraft.teeTime || null, holeVideos,
       course: normCourse(course),
+      courses: liveCourses.length ? liveCourses : (Array.isArray(orig.courses) ? orig.courses : []),
       greenFee: liveDraft.greenFee ? +liveDraft.greenFee : null,
       cartFee: liveDraft.cartFee ? +liveDraft.cartFee : null,
       caddieFee: liveDraft.caddieFee ? +liveDraft.caddieFee : null,
@@ -9610,7 +9666,7 @@ document.addEventListener("click", async e=>{
       date,
       teeTime: liveDraft.teeTime || null, holeVideos,
       course: normCourse(course),
-      courses: [],
+      courses: liveCourses,
       photos: [],
       videos: [],
       holePhotos,
@@ -9685,6 +9741,25 @@ document.addEventListener("input", e=>{
   if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); }
+  if(e.target.id==="lv-course-front" || e.target.id==="lv-course-back"){
+    const fEl = $("#lv-course-front"), bEl = $("#lv-course-back");
+    const next = joinCourseNames(fEl ? fEl.value : "", bEl ? bEl.value : "");
+    if (String(liveDraft.courseNames || "") !== next) {
+      if (!window.__lvCnUndoOpen) {
+        window.__lvCnUndoOpen = true;
+        window.__liveUndoStack = window.__liveUndoStack || [];
+        window.__liveUndoStack.push(JSON.stringify({ course: liveDraft.course, courseNames: liveDraft.courseNames, date: liveDraft.date, teeTime: liveDraft.teeTime, par: liveDraft.par, players: liveDraft.players, scores: liveDraft.scores }));
+        if (window.__liveUndoStack.length > 20) window.__liveUndoStack.shift();
+      }
+      liveDraft.courseNames = next;
+      const _cp = splitCourseNames(next);
+      document.querySelectorAll('[data-act="live-edit-course"][data-half="0"] .sb-ce-txt').forEach(el => { el.textContent = _cp[0] || "OUT"; });
+      document.querySelectorAll('[data-act="live-edit-course"][data-half="1"] .sb-ce-txt').forEach(el => { el.textContent = _cp[1] || "IN"; });
+      clearTimeout(window.__lvCnSaveT);
+      window.__lvCnSaveT = setTimeout(() => { try { saveLiveDraft(); } catch(_) {} }, 250);
+    }
+    return;
+  }
   const lvFeeMap = { "lv-fee": "greenFee", "lv-cart-fee": "cartFee", "lv-caddie-fee": "caddieFee", "lv-other-fee": "otherFee" };
   if(lvFeeMap[e.target.id]){
     const raw = String(e.target.value || "").replace(/\D/g, "");
@@ -9757,6 +9832,13 @@ document.addEventListener("change", async e=>{
     if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); render(); return; }
     if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); return; }
     if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); render(); return; }
+    if(e.target.id==="lv-course-front" || e.target.id==="lv-course-back"){
+      clearTimeout(window.__lvCnSaveT);
+      window.__lvCnUndoOpen = false;
+      const fEl = $("#lv-course-front"), bEl = $("#lv-course-back");
+      setLiveCourseNames(fEl ? fEl.value : "", bEl ? bEl.value : "", { undo: true });
+      saveLiveDraft(); render(); return;
+    }
     if(e.target.id==="lv-fee"){ liveDraft.greenFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
     if(e.target.id==="lv-cart-fee"){ liveDraft.cartFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
     if(e.target.id==="lv-caddie-fee"){ liveDraft.caddieFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
@@ -11547,7 +11629,10 @@ window.__sbBridge = {
   saveLiveDraft,
   render,
   toast,
-  updateLiveScorecardPreview
+  updateLiveScorecardPreview,
+  getCourseNames: () => liveCourseNameParts(),
+  setCourseNames: (front, back) => setLiveCourseNames(front, back, { undo: true, save: true }),
+  isRoomReadOnly: sbRoomReadOnly
 };
 })();
 </script>
@@ -11642,6 +11727,7 @@ window.__sbBridge = {
         lockedBy: roomLocked ? (roomLockedBy || "host") : "",
         draft: {
           course: d.course || "골프장 미입력",
+          courseNames: String(d.courseNames || ""),
           date: d.date || new Date().toISOString().slice(0,10),
           teeTime: d.teeTime || "",
           holeCount: d.holeCount || 18,
@@ -11698,6 +11784,7 @@ window.__sbBridge = {
     lastPulledStamp = stamp;
     d.active = true;
     if (room.draft.course) d.course = room.draft.course;
+    if (typeof room.draft.courseNames === "string") d.courseNames = room.draft.courseNames;
     if (room.draft.date) d.date = room.draft.date;
     if (typeof room.draft.teeTime === "string") d.teeTime = room.draft.teeTime;
     if (room.draft.holeCount) d.holeCount = room.draft.holeCount;
@@ -12159,6 +12246,11 @@ window.__sbBridge = {
       sbPe.classList.remove("open");
       return true;
     }
+    const sbCe = document.getElementById("sb-ce-ov");
+    if (sbCe && sbCe.classList.contains("open")) {
+      sbCe.classList.remove("open");
+      return true;
+    }
     const openOv = document.querySelector(".ov.open");
     if (openOv) {
       openOv.classList.remove("open");
@@ -12187,6 +12279,102 @@ window.__sbBridge = {
     armed = false;
     showExitModal();
   });
+})();
+</script>
+<div id="sb-ce-ov">
+  <div class="sb-ce-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <b id="sb-ce-title" style="font-size:15.5px;color:#0f172a">⛳ 전반·후반 코스명 수정</b>
+      <button type="button" id="sb-ce-close" style="border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:9px;padding:5px 10px;font-size:12.5px;font-weight:800;cursor:pointer">닫기</button>
+    </div>
+    <div style="font-size:12px;color:#475569;font-weight:700;margin-bottom:8px;line-height:1.45">스코어카드 표 머리글·저장 이미지·최종 저장 기록에 그대로 표시돼요.<br>비워 두면 OUT / IN으로 표시돼요.</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
+      <div>
+        <div style="font-size:12px;font-weight:800;color:#3b6eb5;margin-bottom:4px">전반 코스 (OUT)</div>
+        <div style="display:flex;gap:6px">
+          <input id="sb-ce-front" type="text" maxlength="14" placeholder="예: 남 · 파크" style="flex:1;min-width:0;padding:10px 12px;border:2px solid #0966a0;border-radius:10px;font-size:15px;font-weight:800;color:#0f172a;background:#fff">
+          <button type="button" id="sb-ce-front-x" style="width:40px;border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:10px;font-size:18px;font-weight:900;cursor:pointer">×</button>
+          <button type="button" id="sb-ce-front-voice" style="width:40px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;border-radius:10px;font-size:17px;cursor:pointer">🎤</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:800;color:#3b6eb5;margin-bottom:4px">후반 코스 (IN)</div>
+        <div style="display:flex;gap:6px">
+          <input id="sb-ce-back" type="text" maxlength="14" placeholder="예: 서 · 드림" style="flex:1;min-width:0;padding:10px 12px;border:2px solid #0966a0;border-radius:10px;font-size:15px;font-weight:800;color:#0f172a;background:#fff">
+          <button type="button" id="sb-ce-back-x" style="width:40px;border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:10px;font-size:18px;font-weight:900;cursor:pointer">×</button>
+          <button type="button" id="sb-ce-back-voice" style="width:40px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;border-radius:10px;font-size:17px;cursor:pointer">🎤</button>
+        </div>
+      </div>
+    </div>
+    <button type="button" id="sb-ce-save" style="width:100%;min-height:44px;border:0;border-radius:11px;background:#0966a0;color:#fff;font-size:14.5px;font-weight:900;cursor:pointer">✓ 저장</button>
+  </div>
+</div>
+<script>
+(() => {
+  let halfIdx = 0;
+  const ov = document.getElementById("sb-ce-ov");
+  const fIn = document.getElementById("sb-ce-front");
+  const bIn = document.getElementById("sb-ce-back");
+  const getB = () => window.__sbBridge || null;
+  function isRO(){ const b = getB(); try { return !!(b && typeof b.isRoomReadOnly === "function" && b.isRoomReadOnly()); } catch(_) { return false; } }
+  function openCE(half){
+    const b = getB(); if (!b) return;
+    const d = b.getDraft ? b.getDraft() : null; if (!d || !d.active) return;
+    if (isRO()) { if (b.toast) b.toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; }
+    halfIdx = half === 1 ? 1 : 0;
+    const parts = (typeof b.getCourseNames === "function" ? b.getCourseNames() : []);
+    fIn.value = parts[0] || "";
+    bIn.value = parts[1] || "";
+    ov.classList.add("open");
+    try { history.pushState({ __jjbPopup: true }, ""); } catch(_) {}
+    const target = halfIdx === 0 ? fIn : bIn;
+    setTimeout(() => { try { target.focus(); target.select(); } catch(_) {} }, 50);
+  }
+  function closeCE(){ ov.classList.remove("open"); }
+  ov.onclick = (e) => { if (e.target === ov) closeCE(); };
+  document.getElementById("sb-ce-close").onclick = closeCE;
+  document.getElementById("sb-ce-front-x").onclick = () => { fIn.value = ""; fIn.focus(); };
+  document.getElementById("sb-ce-back-x").onclick = () => { bIn.value = ""; bIn.focus(); };
+  function voiceBtn(id, inp){
+    document.getElementById(id).onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const b = getB();
+      if (!SR) { if (b) b.toast("이 브라우저는 음성 입력을 지원하지 않아요"); return; }
+      try {
+        const rec = new SR();
+        rec.lang = "ko-KR"; rec.interimResults = false; rec.maxAlternatives = 1;
+        if (b) b.toast("🎤 코스 이름을 말씀해 주세요...");
+        rec.onresult = (ev) => {
+          const txt = String(ev.results?.[0]?.[0]?.transcript || "").replace(/[\s.,!]+$/g, "").trim();
+          if (txt) { inp.value = Array.from(txt).slice(0, 14).join(""); inp.focus(); if (b) b.toast(`입력됨: ${inp.value}`); }
+        };
+        rec.onerror = () => { if (b) b.toast("음성 인식에 실패했어요. 다시 눌러 주세요"); };
+        rec.start();
+      } catch(_) { if (b) b.toast("음성 입력을 시작할 수 없어요"); }
+    };
+  }
+  voiceBtn("sb-ce-front-voice", fIn);
+  voiceBtn("sb-ce-back-voice", bIn);
+  document.getElementById("sb-ce-save").onclick = () => {
+    const b = getB(); if (!b) return;
+    if (isRO()) { if (b.toast) b.toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); closeCE(); return; }
+    if (typeof b.setCourseNames === "function") b.setCourseNames(fIn.value, bIn.value);
+    if (b.render) b.render();
+    const parts = (typeof b.getCourseNames === "function" ? b.getCourseNames() : []);
+    if (b.toast) b.toast(parts.length ? `⛳ 코스명을 저장했어요: ${parts.join(" / ")}` : "⛳ 코스명을 비웠어요 (OUT / IN으로 표시)");
+    closeCE();
+  };
+  fIn.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("sb-ce-save").click(); };
+  bIn.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("sb-ce-save").click(); };
+  document.addEventListener("click", (e) => {
+    const ce = e.target && e.target.closest && e.target.closest("[data-act='live-edit-course']");
+    if (ce) {
+      e.preventDefault(); e.stopPropagation();
+      openCE(Number(ce.dataset.half) === 1 ? 1 : 0);
+      return;
+    }
+  }, true);
+  window.__sbCloseCE = closeCE;
 })();
 </script>
 <div id="sb-pe-ov">
@@ -12298,7 +12486,7 @@ window.__sbBridge = {
   };
   document.addEventListener("click", (e) => {
     const ep = e.target && e.target.closest && e.target.closest("[data-sb-edit-p]");
-    if (ep) { e.preventDefault(); e.stopPropagation(); if (sbRoomReadOnly()) { const b = getB(); if (b && b.toast) b.toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; } openPE(Number(ep.dataset.sbEditP)); return; }
+    if (ep) { e.preventDefault(); e.stopPropagation(); const b0 = getB(); if (b0 && typeof b0.isRoomReadOnly === "function" && b0.isRoomReadOnly()) { if (b0.toast) b0.toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; } openPE(Number(ep.dataset.sbEditP)); return; }
     const mt = e.target && e.target.closest && e.target.closest("[data-sb-mode]");
     if (mt) {
       e.preventDefault(); e.stopPropagation();
