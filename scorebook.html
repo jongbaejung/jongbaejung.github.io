@@ -3623,7 +3623,7 @@ function setLivePar(holeIdx, newPar) {
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1231cam";
+const TRAVEL_PAGE_URL = "travel.html?v=1231cam2";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -10743,16 +10743,20 @@ const burstCam = {
   queue: [], processing: false, taken: 0, uploaded: 0, hole: 0,
   recorder: null, recChunks: [], recording: false, recStart: 0, recTimer: null, vidPct: 0,
   vidUploaded: 0, failed: 0, lastErr: "",
-  track: null, brightLevel: null, camEnh: null
+  track: null, brightLevel: null, camEnh: null, hwEv: 0, recRelay: null
 };
-/* ===== 인앱 카메라 밝기·노출 보정 (v1231cam) ===== */
-const CAM_BRIGHT_KEY = "jjb_cam_brightness_v1";
+/* ===== 인앱 카메라 밝기·노출 보정 (v1231cam2) ===== */
+const CAM_BRIGHT_KEY = "jjb_cam_brightness_v2";
 const CAM_BRIGHT_LEVELS = [
-  { id: "normal",   label: "보통",    filter: "none", ev: 0 },
-  { id: "bright",   label: "밝게",    filter: "brightness(1.14) contrast(1.06) saturate(1.05)", ev: 0.5 },
-  { id: "brighter", label: "더 밝게", filter: "brightness(1.28) contrast(1.12) saturate(1.08)", ev: 1 }
+  { id: "normal", label: "보통", filter: "none", filterWithEv: "none", ev: 0 },
+  { id: "bright", label: "밝게", filter: "brightness(1.65) contrast(1.12) saturate(1.08)", filterWithEv: "brightness(1.25) contrast(1.08) saturate(1.05)", ev: 1.5 },
+  { id: "max",    label: "최대", filter: "brightness(1.75) contrast(1.14) saturate(1.10)", filterWithEv: "brightness(1.45) contrast(1.10) saturate(1.07)", ev: 99 }
 ];
 const CAM_BRIGHT_DEFAULT_ID = "bright";
+/* 하드웨어 노출보정(EV)이 실제로 1스톱 이상 올라가면 CSS 필터는 완만하게, 아니면 강하게 */
+const CAM_HW_EV_ENOUGH = 1.0;
+/* v1231cam2: 동영상 녹화 비트레이트 8Mbps */
+const CAM_VIDEO_BITRATE = 8000000;
 function camBrightNormalize(id) {
   return CAM_BRIGHT_LEVELS.find(l => l.id === id) || CAM_BRIGHT_LEVELS.find(l => l.id === CAM_BRIGHT_DEFAULT_ID) || CAM_BRIGHT_LEVELS[0];
 }
@@ -10776,13 +10780,30 @@ function camClampExposure(ev, cap) {
   v = Math.max(cap.min, Math.min(cap.max, v));
   return Math.round(v * 1000) / 1000;
 }
-function camFilterOf(level) {
+/* 실제로 적용된 하드웨어 EV를 기기 설정에서 읽기 (getSettings에 없으면 요청값을 신뢰) */
+function camResolveAppliedEv(track, requestedEv) {
+  if (typeof requestedEv !== "number" || !isFinite(requestedEv)) return 0;
+  let st = null;
+  try { st = (track && typeof track.getSettings === "function") ? track.getSettings() : null; } catch {}
+  if (st && typeof st.exposureCompensation === "number" && isFinite(st.exposureCompensation)) return st.exposureCompensation;
+  return requestedEv;
+}
+/* 레벨 + 실제 하드웨어 EV → 최종 CSS 필터. EV가 실제로 붙었으면 완만한 필터, 아니면 강한 필터 */
+function camFilterOf(level, hwEv) {
   const f = level && level.filter ? level.filter : "none";
-  return f === "none" ? "" : f;
+  if (f === "none") return "";
+  const ev = Number(hwEv);
+  if (isFinite(ev) && ev >= CAM_HW_EV_ENOUGH && level.filterWithEv && level.filterWithEv !== "none") return level.filterWithEv;
+  return f;
+}
+/* 현재 카메라 오버레이의 밝기 필터 (미리보기·사진 캡처·동영상 캔버스 녹화 모두 동일) */
+function camActiveFilter() {
+  const lv = burstCam.brightLevel || camBrightLoad();
+  return camFilterOf(lv, burstCam.hwEv);
 }
 /* 지속 초점·자동노출·자동화이트밸런스 + 노출 보정(EV)을 지원 기기에서만 적용 */
 async function camApplyTrackEnhancements(track, level) {
-  const res = { ev: null, modes: [] };
+  const res = { ev: 0, modes: [] };
   if (!track || typeof track.getCapabilities !== "function" || typeof track.applyConstraints !== "function") return res;
   let caps = null;
   try { caps = track.getCapabilities(); } catch {}
@@ -10794,20 +10815,22 @@ async function camApplyTrackEnhancements(track, level) {
   const ev = camClampExposure(level && level.ev || 0, caps.exposureCompensation);
   if (ev !== null) items.push({ key: "exposureCompensation:" + ev, c: { exposureCompensation: ev }, ev });
   if (!items.length) return res;
+  const mark = (i) => { res.modes.push(i.key); if (i.ev !== undefined) res.ev = i.ev; };
   try {
     await track.applyConstraints({ advanced: items.map(i => i.c) });
-    for (const i of items) { res.modes.push(i.key); if (i.ev !== undefined) res.ev = i.ev; }
-    return res;
-  } catch {}
-  for (const i of items) {
-    try { await track.applyConstraints({ advanced: [i.c] }); res.modes.push(i.key); if (i.ev !== undefined) res.ev = i.ev; }
-    catch {}
+    for (const i of items) mark(i);
+  } catch {
+    for (const i of items) {
+      try { await track.applyConstraints({ advanced: [i.c] }); mark(i); }
+      catch {}
+    }
   }
+  res.ev = camResolveAppliedEv(track, res.ev);
   return res;
 }
-function camApplyPreviewFilter(video, level) {
+function camApplyPreviewFilter(video, level, hwEv) {
   if (!video) return;
-  const f = camFilterOf(level);
+  const f = camFilterOf(level, hwEv);
   try { video.style.filter = f || "none"; } catch {}
 }
 /* ImageCapture로 찍은 고화질 blob에도 미리보기와 같은 필터를 입혀 일관되게 저장 */
@@ -10826,7 +10849,7 @@ function camFilterBlobToDataUrl(blob, filter, quality) {
         if (!ctx || !("filter" in ctx)) { resolve(""); return; }
         ctx.filter = filter || "none";
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(c.toDataURL("image/jpeg", quality || 0.95));
+        resolve(c.toDataURL("image/jpeg", quality || 0.96));
       } catch { resolve(""); }
       finally { try { URL.revokeObjectURL(url); } catch {} }
     };
@@ -10848,13 +10871,91 @@ function updateBurstBrightUI() {
     b.style.background = on ? "#f59e0b" : "#1e293b";
     b.style.color = on ? "#111827" : "#e2e8f0";
   });
-  camApplyPreviewFilter(document.getElementById("burst-video"), lv);
+  camApplyPreviewFilter(document.getElementById("burst-video"), lv, burstCam.hwEv);
 }
 async function setBurstBright(id) {
   burstCam.brightLevel = camBrightSave(id);
+  if (burstCam.track) {
+    try {
+      burstCam.camEnh = await camApplyTrackEnhancements(burstCam.track, burstCam.brightLevel);
+      burstCam.hwEv = (burstCam.camEnh && typeof burstCam.camEnh.ev === "number") ? burstCam.camEnh.ev : 0;
+    } catch {}
+  } else {
+    burstCam.hwEv = 0;
+  }
   updateBurstBrightUI();
-  if (burstCam.track) { try { burstCam.camEnh = await camApplyTrackEnhancements(burstCam.track, burstCam.brightLevel); } catch {} }
-  toast(burstCam.brightLevel.id === "normal" ? "카메라 밝기: 보통" : (burstCam.brightLevel.id === "brighter" ? "카메라 밝기: 더 밝게" : "카메라 밝기: 밝게 (기본)"));
+  const bl = burstCam.brightLevel.id;
+  toast(bl === "normal" ? "카메라 밝기: 보통" : (bl === "max" ? "카메라 밝기: 최대" : "카메라 밝기: 밝게 (기본)"));
+}
+/* v1231cam2: 캔버스에 현재 밝기 필터를 매 프레임 그려 녹화(오디오는 원본 스트림 트랙 그대로). 미지원·오류 시 null → 원본 스트림 폴백 */
+function camStartVideoRelay(video, srcStream) {
+  try {
+    if (!video || typeof document === "undefined") return null;
+    const w = Math.max(1, Math.floor(video.videoWidth || 1920));
+    const h = Math.max(1, Math.floor(video.videoHeight || 1080));
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || !("filter" in ctx) || typeof canvas.captureStream !== "function") return null;
+    const relay = canvas.captureStream(30);
+    if (!relay || typeof relay.addTrack !== "function") return null;
+    let audioOk = true;
+    try {
+      const audio = (srcStream && typeof srcStream.getAudioTracks === "function") ? srcStream.getAudioTracks() : [];
+      for (const at of audio) { try { relay.addTrack(at); } catch { audioOk = false; } }
+    } catch { audioOk = false; }
+    /* 오디오가 있는데 릴레이로 못 옮기면 무음 녹화가 되므로 원본 스트림으로 폴백 */
+    if (!audioOk) {
+      try { (relay.getVideoTracks ? relay.getVideoTracks() : []).forEach(t => t.stop()); } catch {}
+      return null;
+    }
+    let stopped = false, raf = 0, timer = 0, lastDraw = -1;
+    const draw = () => {
+      if (stopped) return;
+      const now = Date.now();
+      if (lastDraw < 0 || now - lastDraw >= 30) {
+        lastDraw = now;
+        try {
+          ctx.filter = camActiveFilter() || "none";
+          if (video.videoWidth && video.videoHeight) ctx.drawImage(video, 0, 0, w, h);
+        } catch {}
+      }
+      if (typeof requestAnimationFrame === "function") raf = requestAnimationFrame(draw);
+      else timer = setTimeout(draw, 33);
+    };
+    draw();
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      if (raf && typeof cancelAnimationFrame === "function") { try { cancelAnimationFrame(raf); } catch {} }
+      if (timer) { try { clearTimeout(timer); } catch {} }
+      try { (relay.getVideoTracks ? relay.getVideoTracks() : []).forEach(t => t.stop()); } catch {}
+    };
+    return { stream: relay, canvas, stop };
+  } catch { return null; }
+}
+function camStopVideoRelay(relay) {
+  if (!relay) return;
+  try { relay.stop(); } catch {}
+}
+function camPickRecorderMime(MR) {
+  const mimes = [
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4"
+  ];
+  for (const m of mimes) { try { if (MR && MR.isTypeSupported(m)) return m; } catch {} }
+  return "";
+}
+function camCreateRecorder(stream, mime, MR) {
+  if (!MR || !stream) return null;
+  const opts = { videoBitsPerSecond: CAM_VIDEO_BITRATE };
+  if (mime) opts.mimeType = mime;
+  try { return new MR(stream, opts); } catch {}
+  try { return mime ? new MR(stream, { mimeType: mime }) : new MR(stream); } catch {}
+  return null;
 }
 
 function updateBurstStatusUI() {
@@ -11059,8 +11160,7 @@ async function snapBurstPhoto() {
   burstCam.taken++;
   updateBurstStatusUI();
 
-  const brightLv = burstCam.brightLevel || camBrightLoad();
-  const camFilter = camFilterOf(brightLv);
+  const camFilter = camActiveFilter();
   let dataUrl = "";
   let saveSource = null;
   if (burstCam.imageCapture && typeof burstCam.imageCapture.takePhoto === "function") {
@@ -11070,7 +11170,7 @@ async function snapBurstPhoto() {
         : burstCam.imageCapture.takePhoto());
       if (blob && blob.size > 0) {
         if (camFilter) {
-          const filtered = await camFilterBlobToDataUrl(blob, camFilter, 0.95);
+          const filtered = await camFilterBlobToDataUrl(blob, camFilter, 0.96);
           if (filtered) dataUrl = filtered;
         }
         if (!dataUrl) {
@@ -11149,31 +11249,31 @@ function toggleBurstVideoRecord() {
     document.getElementById(burstCam.mode === "guest" ? "lv-guest-vid-cam" : "lv-hole-vid-cam")?.click();
     return;
   }
-  const mimeCandidates = [
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    "video/mp4",
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-    "video/webm"
-  ];
-  let chosenMime = "";
-  for (const m of mimeCandidates) {
-    try { if (MediaRecorder.isTypeSupported(m)) { chosenMime = m; break; } } catch {}
+  const chosenMime = camPickRecorderMime(MediaRecorder);
+  /* v1231cam2: 밝기 필터를 입힌 캔버스 스트림으로 녹화(오디오는 원본 그대로). 캔버스 미지원·실패 시 원본 스트림으로 자동 폴백 */
+  const video = document.getElementById("burst-video");
+  camStopVideoRelay(burstCam.recRelay);
+  const relay = camStartVideoRelay(video, burstCam.stream);
+  burstCam.recRelay = relay;
+  let rec = camCreateRecorder(relay ? relay.stream : burstCam.stream, chosenMime, MediaRecorder);
+  if (!rec && relay) {
+    camStopVideoRelay(relay);
+    burstCam.recRelay = null;
+    rec = camCreateRecorder(burstCam.stream, chosenMime, MediaRecorder);
   }
-  burstCam.recChunks = [];
-  let rec;
-  try {
-    rec = chosenMime ? new MediaRecorder(burstCam.stream, { mimeType: chosenMime, videoBitsPerSecond: 10000000 }) : new MediaRecorder(burstCam.stream, { videoBitsPerSecond: 10000000 });
-  } catch {
-    rec = new MediaRecorder(burstCam.stream);
+  if (!rec) {
+    try { rec = new MediaRecorder(burstCam.stream); } catch { toast("이 브라우저에서는 동영상 녹화를 시작할 수 없어요"); return; }
   }
   burstCam.recorder = rec;
   burstCam.recording = true;
   burstCam.recStart = Date.now();
+  burstCam.recChunks = [];
   rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) burstCam.recChunks.push(ev.data); };
   rec.onstop = () => {
     burstCam.recording = false;
     if (burstCam.recTimer) { clearInterval(burstCam.recTimer); burstCam.recTimer = null; }
+    camStopVideoRelay(burstCam.recRelay);
+    burstCam.recRelay = null;
     updateBurstShutterBtn();
     const actualType = rec.mimeType || chosenMime || "video/webm";
     const ext = actualType.includes("mp4") ? "mp4" : "webm";
@@ -11203,6 +11303,9 @@ function toggleBurstVideoRecord() {
 function closeBurstCamera() {
   if (burstCam.recording && burstCam.recorder) {
     try { burstCam.recorder.stop(); } catch {}
+  } else {
+    camStopVideoRelay(burstCam.recRelay);
+    burstCam.recRelay = null;
   }
   if (burstCam.recTimer) { clearInterval(burstCam.recTimer); burstCam.recTimer = null; }
   burstCam.recording = false;
@@ -11262,13 +11365,14 @@ async function startBurstStream() {
   burstCam.imageCapture = null;
   burstCam.photoOpts = null;
   burstCam.track = null;
-  burstCam.camEnh = null;
+  burstCam.camEnh = null; burstCam.hwEv = 0;
   const brightLv = burstCam.brightLevel || camBrightLoad();
   burstCam.brightLevel = brightLv;
   const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
   if (track) {
     burstCam.track = track;
     try { burstCam.camEnh = await camApplyTrackEnhancements(track, brightLv); } catch {}
+    burstCam.hwEv = (burstCam.camEnh && typeof burstCam.camEnh.ev === "number") ? burstCam.camEnh.ev : 0;
     if (typeof ImageCapture !== "undefined") {
       try {
         burstCam.imageCapture = new ImageCapture(track);
@@ -11285,7 +11389,7 @@ async function startBurstStream() {
     video.setAttribute("playsinline", "");
     video.setAttribute("webkit-playsinline", "");
     video.muted = true;
-    camApplyPreviewFilter(video, brightLv);
+    camApplyPreviewFilter(video, brightLv, burstCam.hwEv);
     video.srcObject = stream;
     try { await video.play(); } catch {}
   }
@@ -11350,7 +11454,7 @@ async function openBurstCamera(mode, mediaType = "photo") {
   burstCam.failed = 0;
   burstCam.lastErr = "";
   burstCam.track = null;
-  burstCam.camEnh = null;
+  burstCam.camEnh = null; burstCam.hwEv = 0;
   burstCam.brightLevel = camBrightLoad();
 
   const ov = document.createElement("div");
