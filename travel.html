@@ -1615,9 +1615,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   }
   async function trHostPushRoomWithDraft(draftObj) {
     if (!hostRoom || !hostRoom.code) return false;
-    if (!hostRoom.locked && draftObj && (draftObj.locked || draftObj.lockedAt || draftObj.lockedBy)) {
+    if (!hostRoom.locked && draftObj && (draftObj.locked || draftObj.lockedAt || draftObj.lockedBy || draftObj._saved || draftObj.savedAt)) {
       draftObj = JSON.parse(JSON.stringify(draftObj));
       delete draftObj.locked; delete draftObj.lockedAt; delete draftObj.lockedBy;
+      delete draftObj._saved; delete draftObj.savedAt;
     }
     const remote = await trFetchRoom(hostRoom.code);
     const gm = normalizeGuestMedia((remote && remote.guestMedia) ? remote.guestMedia : hostRoom.lastGuestMedia);
@@ -1895,7 +1896,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!hostRoom) return;
       hostRoom.locked = false; hostRoom.lockedAt = 0; hostRoom.lockedBy = "";
       saveHostRoom();
-      if (liveDraft) { delete liveDraft.locked; delete liveDraft.lockedAt; delete liveDraft.lockedBy; try { saveLiveDraft(); } catch(_) {} }
+      if (liveDraft) { delete liveDraft.locked; delete liveDraft.lockedAt; delete liveDraft.lockedBy; delete liveDraft._saved; delete liveDraft.savedAt; try { saveLiveDraft(); } catch(_) {} }
       try { if (liveDraft && liveDraft.active && currentUser) await trHostPushRoom(); else if (liveDraft) { const d = JSON.parse(JSON.stringify(liveDraft)); delete d.active; delete d.spotIdx; await trHostPushRoomWithDraft(d); } } catch(_) {}
       refreshHostRoomModal();
       render();
@@ -3264,7 +3265,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!hostRoom) return;
       hostRoom.locked = false; hostRoom.lockedAt = 0; hostRoom.lockedBy = "";
       saveHostRoom();
-      if (liveDraft) { delete liveDraft.locked; delete liveDraft.lockedAt; delete liveDraft.lockedBy; try { saveLiveDraft(); } catch(_) {} }
+      if (liveDraft) { delete liveDraft.locked; delete liveDraft.lockedAt; delete liveDraft.lockedBy; delete liveDraft._saved; delete liveDraft.savedAt; try { saveLiveDraft(); } catch(_) {} }
       try {
         if (liveDraft && liveDraft.active && currentUser) await trHostPushRoom();
         else if (liveDraft) { const d = JSON.parse(JSON.stringify(liveDraft)); delete d.active; delete d.spotIdx; await trHostPushRoomWithDraft(d); }
