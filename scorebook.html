@@ -3606,7 +3606,7 @@ function setLivePar(holeIdx, newPar) {
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1227detail";
+const TRAVEL_PAGE_URL = "travel.html?v=1231roompw";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -11292,6 +11292,34 @@ window.__sbBridge = {
   try { coop = JSON.parse(localStorage.getItem(KEY) || "null"); } catch(_) {}
   if (coop && coop.guestMode) { coop = null; try { localStorage.removeItem(KEY); } catch(_) {} }
   function saveCoop(){ try { if (coop) localStorage.setItem(KEY, JSON.stringify(coop)); else localStorage.removeItem(KEY); } catch(_) {} }
+  /* ---------- 방 비번 기본값 (스코어북·여행 공용 · 이 기기 localStorage에만 저장) ---------- */
+  const ROOM_PW_DEFAULTS_KEY = "jjb_room_pw_defaults_v1";
+  function loadRoomPwDefaults(){
+    try {
+      const d = JSON.parse(localStorage.getItem(ROOM_PW_DEFAULTS_KEY) || "null");
+      if (d && typeof d === "object"){
+        const mainPw = String(d.mainPw || "").trim();
+        const guestPw = String(d.guestPw || "").trim();
+        if (mainPw && guestPw && mainPw !== guestPw) return { mainPw, guestPw, updatedAt: Number(d.updatedAt) || 0 };
+      }
+    } catch(_) {}
+    return null;
+  }
+  function saveRoomPwDefaults(mainPw, guestPw){
+    const d = { mainPw: String(mainPw || "").trim(), guestPw: String(guestPw || "").trim(), updatedAt: Date.now() };
+    if (!d.mainPw || !d.guestPw || d.mainPw === d.guestPw) return false;
+    try { localStorage.setItem(ROOM_PW_DEFAULTS_KEY, JSON.stringify(d)); return true; } catch(_) { return false; }
+  }
+  function applyRoomPwDefaultsToModal(ov){
+    if (!ov) return;
+    const d = loadRoomPwDefaults();
+    const mi = ov.querySelector("#sbc-c-main"), gi = ov.querySelector("#sbc-c-guest"), hint = ov.querySelector("#sbc-c-default-hint");
+    if (d && mi) mi.value = d.mainPw;
+    if (d && gi) gi.value = d.guestPw;
+    if (hint) hint.textContent = d
+      ? "기본 비번이 저장돼 있어요. 바꾸지 않으면 이 비번 그대로 새 방이 만들어져요."
+      : "한 번 저장해 두면 골프·여행 방 만들기 때마다 이 비번이 자동으로 채워져요.";
+  }
   function randCode(){
     const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let s = "SB";
@@ -11480,6 +11508,10 @@ window.__sbBridge = {
             <div><label style="font-size:11.5px;font-weight:800;color:#475569">👑 메인 비번</label><input id="sbc-c-main" placeholder="예: 9999" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px"></div>
             <div><label style="font-size:11.5px;font-weight:800;color:#475569">👥 동반자 비번</label><input id="sbc-c-guest" placeholder="예: 1234" style="width:100%;box-sizing:border-box;min-height:40px;padding:0 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px"></div>
           </div>
+          <div style="margin:-2px 0 10px">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:#0f172a;cursor:pointer;user-select:none"><input type="checkbox" id="sbc-c-save-default" checked style="width:20px;height:20px;margin:0;flex-shrink:0">이 비번을 기본값으로 저장 (골프·여행 같이 씀)</label>
+            <div id="sbc-c-default-hint" style="font-size:11.5px;color:#64748b;margin-top:5px;line-height:1.45"></div>
+          </div>
           <button type="button" id="sbc-do-create" style="width:100%;min-height:42px;border:0;background:#0966a0;color:#fff;border-radius:10px;font-size:14px;font-weight:900;cursor:pointer">✓ 스코어북 방 만들고 공유 시작</button>
         </div>
         <div id="sbc-pane-j" style="display:none">
@@ -11501,6 +11533,8 @@ window.__sbBridge = {
         const gp = ov.querySelector("#sbc-c-guest").value.trim();
         if (!mp || !gp){ alert("메인 비번과 동반자 비번을 모두 입력해 주세요."); return; }
         if (mp === gp){ alert("메인 비번과 동반자 비번은 다르게 설정해 주세요."); return; }
+        const saveDefEl = ov.querySelector("#sbc-c-save-default");
+        const saveDef = !saveDefEl || saveDefEl.checked;
         const btn = ov.querySelector("#sbc-do-create");
         btn.disabled = true; btn.textContent = "⏳ 방 생성 중...";
         const [mh, gh] = await Promise.all([sha256(mp), sha256(gp)]);
@@ -11513,6 +11547,7 @@ window.__sbBridge = {
           alert("방 서버 저장에 실패했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
           return;
         }
+        if (saveDef){ saveRoomPwDefaults(mp, gp); applyRoomPwDefaultsToModal(ov); }
         updateBar(); refreshActive();
         const act = ov.querySelector("#sbc-active");
         if (act) act.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -11571,6 +11606,7 @@ window.__sbBridge = {
       if (ci && !ci.value) ci.value = randCode();
     }
     refreshActive();
+    applyRoomPwDefaultsToModal(ov);
     ov.style.display = "flex";
   }
   document.addEventListener("click", (e) => {
