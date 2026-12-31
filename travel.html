@@ -4364,8 +4364,121 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   const burstCam = {
     open: false, mode: "host", media: "photo", facing: "environment", stream: null,
     queue: [], processing: false, uploaded: 0, vidUploaded: 0, spotIdx: 0,
-    recorder: null, recChunks: [], recording: false, recStart: 0, recTimer: null, vidPct: 0
+    recorder: null, recChunks: [], recording: false, recStart: 0, recTimer: null, vidPct: 0,
+    track: null, brightLevel: null, camEnh: null
   };
+  /* ===== 인앱 카메라 밝기·노출 보정 (v1231cam) ===== */
+  const CAM_BRIGHT_KEY = "jjb_cam_brightness_v1";
+  const CAM_BRIGHT_LEVELS = [
+    { id: "normal",   label: "보통",    filter: "none", ev: 0 },
+    { id: "bright",   label: "밝게",    filter: "brightness(1.14) contrast(1.06) saturate(1.05)", ev: 0.5 },
+    { id: "brighter", label: "더 밝게", filter: "brightness(1.28) contrast(1.12) saturate(1.08)", ev: 1 }
+  ];
+  const CAM_BRIGHT_DEFAULT_ID = "bright";
+  function camBrightNormalize(id) {
+    return CAM_BRIGHT_LEVELS.find(l => l.id === id) || CAM_BRIGHT_LEVELS.find(l => l.id === CAM_BRIGHT_DEFAULT_ID) || CAM_BRIGHT_LEVELS[0];
+  }
+  function camBrightLoad() {
+    try { return camBrightNormalize(localStorage.getItem(CAM_BRIGHT_KEY)); }
+    catch { return camBrightNormalize(CAM_BRIGHT_DEFAULT_ID); }
+  }
+  function camBrightSave(id) {
+    const lv = camBrightNormalize(id);
+    try { localStorage.setItem(CAM_BRIGHT_KEY, lv.id); } catch {}
+    return lv;
+  }
+  /* 노출 보정(EV) 값을 기기 capabilities 범위 안으로 클램프 + step 배수로 반올림 */
+  function camClampExposure(ev, cap) {
+    if (!cap || typeof cap.min !== "number" || typeof cap.max !== "number" || cap.max < cap.min) return null;
+    const step = (typeof cap.step === "number" && cap.step > 0) ? cap.step : 0.1;
+    let v = Number(ev);
+    if (!isFinite(v)) v = 0;
+    v = Math.max(cap.min, Math.min(cap.max, v));
+    v = cap.min + Math.round((v - cap.min) / step) * step;
+    v = Math.max(cap.min, Math.min(cap.max, v));
+    return Math.round(v * 1000) / 1000;
+  }
+  function camFilterOf(level) {
+    const f = level && level.filter ? level.filter : "none";
+    return f === "none" ? "" : f;
+  }
+  /* 지속 초점·자동노출·자동화이트밸런스 + 노출 보정(EV)을 지원 기기에서만 적용 */
+  async function camApplyTrackEnhancements(track, level) {
+    const res = { ev: null, modes: [] };
+    if (!track || typeof track.getCapabilities !== "function" || typeof track.applyConstraints !== "function") return res;
+    let caps = null;
+    try { caps = track.getCapabilities(); } catch {}
+    if (!caps) return res;
+    const items = [];
+    if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) items.push({ key: "focusMode:continuous", c: { focusMode: "continuous" } });
+    if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes("continuous")) items.push({ key: "exposureMode:continuous", c: { exposureMode: "continuous" } });
+    if (Array.isArray(caps.whiteBalanceMode) && caps.whiteBalanceMode.includes("continuous")) items.push({ key: "whiteBalanceMode:continuous", c: { whiteBalanceMode: "continuous" } });
+    const ev = camClampExposure(level && level.ev || 0, caps.exposureCompensation);
+    if (ev !== null) items.push({ key: "exposureCompensation:" + ev, c: { exposureCompensation: ev }, ev });
+    if (!items.length) return res;
+    try {
+      await track.applyConstraints({ advanced: items.map(i => i.c) });
+      for (const i of items) { res.modes.push(i.key); if (i.ev !== undefined) res.ev = i.ev; }
+      return res;
+    } catch {}
+    for (const i of items) {
+      try { await track.applyConstraints({ advanced: [i.c] }); res.modes.push(i.key); if (i.ev !== undefined) res.ev = i.ev; }
+      catch {}
+    }
+    return res;
+  }
+  function camApplyPreviewFilter(video, level) {
+    if (!video) return;
+    const f = camFilterOf(level);
+    try { video.style.filter = f || "none"; } catch {}
+  }
+  /* ImageCapture로 찍은 고화질 blob에도 미리보기와 같은 필터를 입혀 일관되게 저장 */
+  function camFilterBlobToDataUrl(blob, filter, quality) {
+    return new Promise((resolve) => {
+      let url = "";
+      try { url = URL.createObjectURL(blob); } catch { resolve(""); return; }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) { resolve(""); return; }
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          const ctx = c.getContext("2d");
+          if (!ctx || !("filter" in ctx)) { resolve(""); return; }
+          ctx.filter = filter || "none";
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL("image/jpeg", quality || 0.95));
+        } catch { resolve(""); }
+        finally { try { URL.revokeObjectURL(url); } catch {} }
+      };
+      img.onerror = () => { try { URL.revokeObjectURL(url); } catch {} resolve(""); };
+      img.src = url;
+    });
+  }
+  function camBrightCtrlHtml() {
+    const cur = burstCam.brightLevel || camBrightLoad();
+    return `<div id="burst-bright-ctrl" style="position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:rgba(0,0,0,0.55);z-index:4;white-space:nowrap">` +
+      `<span style="color:#cbd5e1;font-size:11px;font-weight:800;padding:0 4px">☀ 밝기</span>` +
+      CAM_BRIGHT_LEVELS.map(l => `<button type="button" data-cam-bright="${l.id}" style="min-height:36px;padding:0 11px;border-radius:8px;border:0;background:${l.id === cur.id ? "#f59e0b" : "#1e293b"};color:${l.id === cur.id ? "#111827" : "#e2e8f0"};font-size:12.5px;font-weight:800;cursor:pointer">${l.label}</button>`).join("") +
+      `</div>`;
+  }
+  function updateBurstBrightUI() {
+    const lv = burstCam.brightLevel || camBrightLoad();
+    document.querySelectorAll("#burst-bright-ctrl [data-cam-bright]").forEach(b => {
+      const on = b.getAttribute("data-cam-bright") === lv.id;
+      b.style.background = on ? "#f59e0b" : "#1e293b";
+      b.style.color = on ? "#111827" : "#e2e8f0";
+    });
+    camApplyPreviewFilter(document.getElementById("burst-video"), lv);
+  }
+  async function setBurstBright(id) {
+    burstCam.brightLevel = camBrightSave(id);
+    updateBurstBrightUI();
+    if (burstCam.track) { try { burstCam.camEnh = await camApplyTrackEnhancements(burstCam.track, burstCam.brightLevel); } catch {} }
+    toast(burstCam.brightLevel.id === "normal" ? "카메라 밝기: 보통" : (burstCam.brightLevel.id === "brighter" ? "카메라 밝기: 더 밝게" : "카메라 밝기: 밝게 (기본)"));
+  }
+
 
   function updateBurstStatusUI() {
     const badge = document.getElementById("burst-status-badge");
@@ -4521,6 +4634,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (flash) { flash.style.opacity = "0.75"; setTimeout(() => { if (flash) flash.style.opacity = "0"; }, 90); }
     updateBurstStatusUI();
 
+    const brightLv = burstCam.brightLevel || camBrightLoad();
+    const camFilter = camFilterOf(brightLv);
     let dataUrl = "";
     let saveSource = null;
     if (burstCam.imageCapture && typeof burstCam.imageCapture.takePhoto === "function") {
@@ -4529,13 +4644,19 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           ? burstCam.imageCapture.takePhoto(burstCam.photoOpts)
           : burstCam.imageCapture.takePhoto());
         if (blob && blob.size > 0) {
-          saveSource = blob;
-          dataUrl = await new Promise((resolve, reject) => {
-            const r = new FileReader();
-            r.onload = () => resolve(String(r.result || ""));
-            r.onerror = reject;
-            r.readAsDataURL(blob);
-          });
+          if (camFilter) {
+            const filtered = await camFilterBlobToDataUrl(blob, camFilter, 0.95);
+            if (filtered) dataUrl = filtered;
+          }
+          if (!dataUrl) {
+            saveSource = blob;
+            dataUrl = await new Promise((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(String(r.result || ""));
+              r.onerror = reject;
+              r.readAsDataURL(blob);
+            });
+          }
         }
       } catch {}
     }
@@ -4545,6 +4666,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       canvas.width = vw; canvas.height = vh;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      if (camFilter && ("filter" in ctx)) { try { ctx.filter = camFilter; } catch {} }
       ctx.drawImage(video, 0, 0, vw, vh);
       dataUrl = canvas.toDataURL("image/jpeg", 0.96);
       saveSource = dataUrl;
@@ -4649,38 +4771,44 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
 
   async function startBurstStream() {
     if (burstCam.stream) { try { burstCam.stream.getTracks().forEach(t => t.stop()); } catch {} burstCam.stream = null; }
+    // v1231cam: 4K 스트림은 일부 기기에서 프레임 저하·초점 흔들림으로 흐릿해져 1080p(30fps) 우선, 실패 시 720p → 기본 순으로 요청
+    const vHq = { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+    const vMid = { facingMode: { ideal: burstCam.facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    const vBase = { facingMode: { ideal: burstCam.facing } };
     let stream;
     if (burstCam.media === "video") {
-      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: true }); }
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: vHq, audio: true }); }
       catch {
-        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true }); }
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: vMid, audio: true }); }
         catch {
-          try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
-          catch { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing } }, audio: false }); }
+          try { stream = await navigator.mediaDevices.getUserMedia({ video: vBase, audio: true }); }
+          catch {
+            try { stream = await navigator.mediaDevices.getUserMedia({ video: vBase, audio: false }); }
+            catch { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+          }
         }
       }
     } else {
-      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false }); }
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: vHq, audio: false }); }
       catch {
-        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
-        catch { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: burstCam.facing } }, audio: false }); }
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: vMid, audio: false }); }
+        catch {
+          try { stream = await navigator.mediaDevices.getUserMedia({ video: vBase, audio: false }); }
+          catch { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+        }
       }
     }
     burstCam.stream = stream;
     burstCam.imageCapture = null;
     burstCam.photoOpts = null;
+    burstCam.track = null;
+    burstCam.camEnh = null;
+    const brightLv = burstCam.brightLevel || camBrightLoad();
+    burstCam.brightLevel = brightLv;
     const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
     if (track) {
-      try {
-        const caps = track.getCapabilities ? track.getCapabilities() : null;
-        if (caps && caps.width && caps.width.max && caps.height && caps.height.max) {
-          await track.applyConstraints({
-            width: { ideal: caps.width.max },
-            height: { ideal: caps.height.max },
-            advanced: [{ focusMode: "continuous" }]
-          }).catch(() => {});
-        }
-      } catch {}
+      burstCam.track = track;
+      try { burstCam.camEnh = await camApplyTrackEnhancements(track, brightLv); } catch {}
       if (typeof ImageCapture !== "undefined") {
         try {
           burstCam.imageCapture = new ImageCapture(track);
@@ -4693,7 +4821,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       }
     }
     const video = document.getElementById("burst-video");
-    if (video) { video.srcObject = stream; try { await video.play(); } catch {} }
+    if (video) { camApplyPreviewFilter(video, brightLv); video.srcObject = stream; try { await video.play(); } catch {} }
   }
 
   async function openBurstCamera(mode, mediaType = "photo") {
@@ -4710,6 +4838,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     closeBurstCamera();
     burstCam.open = true; burstCam.mode = m; burstCam.media = mt; burstCam.spotIdx = s;
     burstCam.uploaded = 0; burstCam.vidUploaded = 0;
+    burstCam.track = null; burstCam.camEnh = null; burstCam.brightLevel = camBrightLoad();
 
     const ov = document.createElement("div");
     ov.id = "burst-cam-overlay";
@@ -4731,6 +4860,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         <video id="burst-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
         <div id="burst-flash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 0.08s"></div>
         <div id="burst-status-badge" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(0,0,0,0.62);color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap"></div>
+        ${camBrightCtrlHtml()}
       </div>
       <div style="background:rgba(0,0,0,0.88);padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px">
         <div id="burst-thumbs" style="display:flex;gap:6px;overflow-x:auto;min-height:50px;align-items:center"></div>
@@ -4744,6 +4874,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     document.body.appendChild(ov);
     updateBurstShutterBtn();
     updateBurstStatusUI();
+    updateBurstBrightUI();
+    ov.querySelectorAll("#burst-bright-ctrl [data-cam-bright]").forEach(b => b.addEventListener("click", () => setBurstBright(b.getAttribute("data-cam-bright"))));
 
     ov.querySelector("#burst-close-top").addEventListener("click", closeBurstCamera);
     ov.querySelector("#burst-close-btm").addEventListener("click", closeBurstCamera);
