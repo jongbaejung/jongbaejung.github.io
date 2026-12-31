@@ -3359,7 +3359,7 @@ async function loadLiveViewerRound(force) {
       const updEl = document.getElementById("live-viewer-upd");
       if (updEl && liveViewerLastAt) {
         const updStr = new Date(liveViewerLastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        updEl.textContent = "1.5초마다 자동 업데이트 · 최근 확인 " + updStr;
+        updEl.textContent = ((liveViewerRound && (liveViewerRound._savedRound || liveViewerRound.locked)) ? "저장된 스코어카드 · 사진·동영상 공유 · 최근 확인 " : "1.5초마다 자동 업데이트 · 최근 확인 ") + updStr;
       }
     }
   } catch(_) {
@@ -11667,7 +11667,8 @@ window.__sbBridge = {
         if (!copied) alert(url);
       };
       ov.querySelector("#sbc-leave").onclick = () => {
-        coop = null; saveCoop(); updateBar(); refreshActive();
+        coop = null; roomLocked = false; roomLockedAt = 0; roomLockedBy = ""; saveCoop(); updateBar(); refreshActive();
+        if (window.__sbBridge && window.__sbBridge.render) { try { window.__sbBridge.render(); } catch(_) {} }
         showToast("방에서 나갔어요");
       };
       ov.querySelector("#sbc-unlock").onclick = async () => {
@@ -11727,12 +11728,14 @@ window.__sbBridge = {
     clearTimeout(pushTimer);
     pushTimer = null;
     coop = null;
+    roomLocked = false; roomLockedAt = 0; roomLockedBy = "";
     try { localStorage.removeItem(KEY); } catch(_) {}
     updateBar();
   }
   function leaveRoom(){
     if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
     coop = null;
+    roomLocked = false; roomLockedAt = 0; roomLockedBy = "";
     try { localStorage.removeItem(KEY); } catch(_) {}
     updateBar();
   }
@@ -11773,7 +11776,7 @@ window.__sbBridge = {
     if (window.__sbGuest && window.__sbGuest.exit) window.__sbGuest.exit();
     else updateBar();
   }
-  window.__sbCoop = { schedulePush, push: pushRoom, pull: pullRoom, disconnectOnSave, leave: leaveRoom, enterGuest, leaveGuest, inviteUrl: guestInviteUrl, isLocked: () => roomLocked, isReadOnly: lockedForMe, lock: lockRoom, unlock: unlockRoom, lockInfo: () => ({ locked: roomLocked, lockedAt: roomLockedAt, lockedBy: roomLockedBy }) };
+  window.__sbCoop = { schedulePush, push: pushRoom, pull: pullRoom, disconnectOnSave, leave: leaveRoom, enterGuest, leaveGuest, inviteUrl: guestInviteUrl, isLocked: () => !!(coop && roomLocked), isReadOnly: lockedForMe, lock: lockRoom, unlock: unlockRoom, lockInfo: () => ({ locked: roomLocked, lockedAt: roomLockedAt, lockedBy: roomLockedBy }) };
   let lastLocalPhotoCount = 0;
   function countMedia(){
     const d = window.__sbBridge && window.__sbBridge.getDraft ? window.__sbBridge.getDraft() : null;

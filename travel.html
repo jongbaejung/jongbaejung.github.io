@@ -1615,6 +1615,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   }
   async function trHostPushRoomWithDraft(draftObj) {
     if (!hostRoom || !hostRoom.code) return false;
+    if (!hostRoom.locked && draftObj && (draftObj.locked || draftObj.lockedAt || draftObj.lockedBy)) {
+      draftObj = JSON.parse(JSON.stringify(draftObj));
+      delete draftObj.locked; delete draftObj.lockedAt; delete draftObj.lockedBy;
+    }
     const remote = await trFetchRoom(hostRoom.code);
     const gm = normalizeGuestMedia((remote && remote.guestMedia) ? remote.guestMedia : hostRoom.lastGuestMedia);
     const payload = {
@@ -1891,6 +1895,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!hostRoom) return;
       hostRoom.locked = false; hostRoom.lockedAt = 0; hostRoom.lockedBy = "";
       saveHostRoom();
+      if (liveDraft) { delete liveDraft.locked; delete liveDraft.lockedAt; delete liveDraft.lockedBy; try { saveLiveDraft(); } catch(_) {} }
       try { if (liveDraft && liveDraft.active && currentUser) await trHostPushRoom(); else if (liveDraft) { const d = JSON.parse(JSON.stringify(liveDraft)); delete d.active; delete d.spotIdx; await trHostPushRoomWithDraft(d); } } catch(_) {}
       refreshHostRoomModal();
       render();
@@ -1949,7 +1954,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (room.guestHash && h === room.guestHash) {
         close();
         const gres = await trGuestEnter(code, pw);
-        if (gres && gres.ok) { render(); toast(`✅ 비회원 여행 함께 올리기 입장 완료 · 방 ${code}`); }
+        if (gres && gres.ok) { render(); toast(guestRoomLocked ? "🔒 저장이 완료된 기록 · 보기 전용으로 입장했어요" : `✅ 비회원 여행 함께 올리기 입장 완료 · 방 ${code}`); }
         else { alert((gres && gres.msg) || "입장하지 못했어요."); }
         return;
       }
@@ -3259,6 +3264,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!hostRoom) return;
       hostRoom.locked = false; hostRoom.lockedAt = 0; hostRoom.lockedBy = "";
       saveHostRoom();
+      if (liveDraft) { delete liveDraft.locked; delete liveDraft.lockedAt; delete liveDraft.lockedBy; try { saveLiveDraft(); } catch(_) {} }
       try {
         if (liveDraft && liveDraft.active && currentUser) await trHostPushRoom();
         else if (liveDraft) { const d = JSON.parse(JSON.stringify(liveDraft)); delete d.active; delete d.spotIdx; await trHostPushRoomWithDraft(d); }
