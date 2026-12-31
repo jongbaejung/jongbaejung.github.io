@@ -153,6 +153,8 @@ textarea.inp{min-height:74px;resize:vertical}
   let guestRoomBusy = false;
   let guestRoomLastSig = "";
   let guestRoomTimer = null;
+  let guestRoomLocked = false; /* v1231lock: 방장이 저장 완료한 방은 비회원·뷰어 보기 전용 */
+  function trIsLockedTrip(t){ return !!(t && (t.locked === true || (t._saved === true && t.active !== true))); }
   let hostRoom = null;
   let hostRoomTimer = null;
   let hostRoomBusy = false;
@@ -1622,6 +1624,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       ownerId: currentUser?.id || "",
       ownerName: currentUser?.name || currentUser?.username || "",
       updatedAt: Date.now(),
+      locked: !!hostRoom.locked,
+      lockedAt: hostRoom.locked ? (hostRoom.lockedAt || Date.now()) : 0,
+      lockedBy: hostRoom.locked ? (hostRoom.lockedBy || "host") : "",
       draft: draftObj,
       guestMedia: gm
     };
@@ -1672,8 +1677,15 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   }
   async function trGuestSave() {
     if (!isGuestCoop || !guestCoopCode) return false;
+    if (guestRoomLocked) return false;
     let base = guestRoomMeta || {};
     const remote = await trFetchRoom(guestCoopCode);
+    if (remote && (remote.locked || trIsLockedTrip(remote.draft))) {
+      guestRoomLocked = true;
+      guestRoomMeta = remote;
+      if (remote.draft) { const lt = JSON.parse(JSON.stringify(remote.draft)); mergeGuestIntoTrip(lt, normalizeGuestMedia(remote.guestMedia)); liveViewerTrip = lt; }
+      return false;
+    }
     if (remote && remote.draft) base = remote;
     const payload = { ...base, code: guestCoopCode, updatedAt: Date.now(), guestMedia: liveGuestMedia };
     const ok = await uploadJson(`tr_live/${encodeURIComponent(guestCoopCode)}.json`, payload);
@@ -1691,6 +1703,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   }
   async function guestPersistMedia() {
     if (isGuestCoop) return trGuestSave();
+    if (isLiveViewer && trIsLockedTrip(liveViewerTrip)) { try { toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); } catch(_) {} return false; }
     return uploadJson(`travel-live/${encodeURIComponent(liveUid)}/${encodeURIComponent(liveId)}_guest_media.json`, liveGuestMedia);
   }
   async function trGuestEnter(rawCode, rawPin) {
@@ -1706,6 +1719,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const okMain = !!(room.mainHash && h === room.mainHash);
     if (!okGuest && !okMain) return { ok: false, msg: "인증번호가 맞지 않아요." };
     guestRoomMeta = room;
+    guestRoomLocked = !!(room.locked || trIsLockedTrip(room.draft));
     isGuestCoop = true;
     guestCoopCode = code;
     guestEntryOpen = false;
@@ -1736,13 +1750,14 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const room = await trFetchRoom(guestCoopCode);
       if (!room || !room.draft) return;
       guestRoomMeta = room;
+      guestRoomLocked = !!(room.locked || trIsLockedTrip(room.draft));
       const gm = normalizeGuestMedia(room.guestMedia);
-      const sig = JSON.stringify([room.updatedAt || "", gm]);
+      const sig = JSON.stringify([room.updatedAt || "", gm, guestRoomLocked]);
       if (!force && sig === guestRoomLastSig) {
         const el = document.getElementById("lv-upd");
         if (el && liveViewerLastAt) {
           const s = new Date(liveViewerLastAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
-          el.textContent = (liveViewerTrip && liveViewerTrip._saved ? "저장된 기록 · " : "1.5초마다 자동 업데이트 · ") + "최근 확인 " + s;
+          el.textContent = (liveViewerTrip && (liveViewerTrip._saved || liveViewerTrip.locked) ? "저장된 기록 · " : "1.5초마다 자동 업데이트 · ") + "최근 확인 " + s;
         }
         return;
       }
@@ -1761,6 +1776,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     isGuestCoop = false;
     guestCoopCode = "";
     guestRoomMeta = null;
+    guestRoomLocked = false;
     guestRoomBusy = false;
     guestRoomLastSig = "";
     guestEntryOpen = false;
@@ -1817,7 +1833,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         <button type="button" id="trm-close" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:5px 10px;font-weight:800;cursor:pointer">닫기</button>
       </div>
       ${hostRoom ? `<div id="trm-active" style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:11px;padding:10px;margin-bottom:10px;font-size:12.5px">
-        <div style="font-weight:900;color:#854d0e;margin-bottom:7px">💬 방 <b>${esc(hostRoom.code)}</b> 연결 중 · 👑 방장(메인)</div>
+        <div style="font-weight:900;color:#854d0e;margin-bottom:7px">💬 방 <b>${esc(hostRoom.code)}</b> 연결 중 · 👑 방장(메인)${hostRoom.locked ? " · 🔒 저장 완료 (동반자 수정 불가 · 보기 전용)" : ""}</div>
+        ${hostRoom.locked ? `<button type="button" id="trm-unlock" style="width:100%;min-height:34px;margin-bottom:6px;border:1px solid #f59e0b;background:#fef3c7;color:#92400e;border-radius:8px;font-weight:900;cursor:pointer">🔓 저장 완료 잠금 해제 (다시 함께 올리기)</button>` : ""}
         <div style="display:flex;gap:5px;flex-wrap:wrap">
           <button type="button" id="trm-share" style="flex:1.15;min-height:36px;border:1px solid #e5ce00;background:#fee500;color:#191919;border-radius:8px;font-weight:900;cursor:pointer">💬 카톡/공유</button>
           <button type="button" id="trm-copy" style="flex:1;min-height:36px;border:0;background:#0966a0;color:#fff;border-radius:8px;font-weight:800;cursor:pointer">📋 링크 복사</button>
@@ -1870,6 +1887,15 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       render();
       toast("여행 방에서 나갔어요");
     };
+    const ul = ov.querySelector("#trm-unlock"); if (ul) ul.onclick = async () => {
+      if (!hostRoom) return;
+      hostRoom.locked = false; hostRoom.lockedAt = 0; hostRoom.lockedBy = "";
+      saveHostRoom();
+      try { if (liveDraft && liveDraft.active && currentUser) await trHostPushRoom(); else if (liveDraft) { const d = JSON.parse(JSON.stringify(liveDraft)); delete d.active; delete d.spotIdx; await trHostPushRoomWithDraft(d); } } catch(_) {}
+      refreshHostRoomModal();
+      render();
+      toast("🔓 저장 완료 잠금을 해제했어요");
+    };
     ov.querySelector("#trm-do-create").onclick = async () => {
       const code = (ov.querySelector("#trm-c-code").value || trRandCode()).trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12) || trRandCode();
       const mp = ov.querySelector("#trm-c-main").value.trim();
@@ -1906,7 +1932,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!room || !room.draft) { alert("방을 찾지 못했어요. 연결번호를 확인해 주세요."); return; }
       const h = await trRoomHash(pw);
       if (room.mainHash && h === room.mainHash) {
-        hostRoom = { code, role: "main", mainHash: room.mainHash, guestHash: room.guestHash || "", lastGuestMedia: normalizeGuestMedia(room.guestMedia) };
+        hostRoom = { code, role: "main", mainHash: room.mainHash, guestHash: room.guestHash || "", lastGuestMedia: normalizeGuestMedia(room.guestMedia), locked: !!room.locked, lockedAt: room.lockedAt || 0, lockedBy: room.lockedBy || "" };
         saveHostRoom();
         liveDraft = JSON.parse(JSON.stringify(room.draft));
         liveDraft.active = true;
@@ -2032,7 +2058,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           <button type="button" data-act="tr-undo" style="${lsqBtn("#fef3c7","#fcd34d","#92400e",false,!hasUndo)}" ${hasUndo?"":"disabled"}><span style="font-size:18px;line-height:1">↩️</span><span>되돌리기</span></button>
           <button type="button" data-act="save-live" style="${lsqBtn("#bbf7d0","#16a34a","#14532d",false,false)}"><span style="font-size:18px;line-height:1">💾</span><span>저장</span></button>
         </div>
-        ${hostRoom ? `<div style="margin:-2px 0 8px;padding:6px 9px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;font-size:11.5px;font-weight:800;color:#854d0e;display:flex;align-items:center;justify-content:space-between;gap:6px"><span>💬 비회원 함께 올리기 방 <b>${esc(hostRoom.code)}</b> 연결 중 · 방장</span><span style="font-weight:700;color:#a16207">자동 동기화</span></div>` : ""}
+        ${hostRoom ? `<div style="margin:-2px 0 8px;padding:6px 9px;border-radius:8px;background:${hostRoom.locked ? "#1e293b" : "#fffbeb"};border:${hostRoom.locked ? "2px solid #f59e0b" : "1px solid #fcd34d"};font-size:11.5px;font-weight:800;color:${hostRoom.locked ? "#fff" : "#854d0e"};display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><span>💬 비회원 함께 올리기 방 <b>${esc(hostRoom.code)}</b> 연결 중 · 방장${hostRoom.locked ? ` · 🔒 <span style="color:#fde68a">저장 완료됨 (동반자 보기 전용)</span>` : ""}</span>${hostRoom.locked ? `<button type="button" class="btn small" data-act="tr-room-unlock" style="min-height:30px;padding:0 10px;font-weight:900;background:#fef3c7;color:#92400e;border:1px solid #f59e0b">🔓 잠금 해제</button>` : `<span style="font-weight:700;color:#a16207">자동 동기화</span>`}</div>` : ""}
         <div class="tr-sec-acts">
           <button type="button" data-act="live-sec" data-sec="basic" style="${lsqBtn("#dcfce7","#86efac","#166534",liveSec==="basic",false)}"><span style="font-size:18px;line-height:1">📝</span><span>기본</span></button>
           <button type="button" data-act="live-sec" data-sec="exp" style="${lsqBtn("#ffedd5","#fdba74","#9a3412",liveSec==="exp",false)}"><span style="font-size:18px;line-height:1">💰</span><span>경비${expCnt?`(${expCnt})`:""}</span></button>
@@ -2311,7 +2337,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const pinSet = !!String(t.livePin || "").trim();
     const updStr = liveViewerLastAt ? new Date(liveViewerLastAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "";
 
-    const guestBox = (!pinSet && !isGuestCoop)
+    const viewerLockedNow = trIsLockedTrip(t);
+    const lockedView = isGuestCoop ? (guestRoomLocked || viewerLockedNow) : viewerLockedNow;
+    const lockBanner = lockedView ? `<div id="tr-lock-banner" style="margin-top:10px;padding:12px 13px;border-radius:12px;background:#1e293b;border:2px solid #f59e0b;color:#fff;font-size:14.5px;font-weight:900;line-height:1.4;display:flex;gap:9px;align-items:flex-start;box-shadow:0 2px 8px rgba(0,0,0,.18)"><span style="font-size:19px;line-height:1.1">🔒</span><span>저장이 완료된 기록입니다 — 수정 불가 (보기 전용)<br><span style="font-size:12.5px;font-weight:700;color:#fde68a">방장이 저장을 완료해 내용을 수정·추가·삭제할 수 없고 보기만 가능합니다.</span></span></div>` : "";
+    const guestBox = lockedView ? "" : (!pinSet && !isGuestCoop)
       ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:#64748b">🔒 호스트가 업로드 비밀번호를 설정하면 동반자도 사진·동영상을 올릴 수 있어요.</div>`
       : ((!liveViewerUnlocked && !isGuestCoop)
         ? `<div style="margin-top:10px;padding:12px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1">
@@ -2356,13 +2385,13 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <div>
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-            ${t._saved
+            ${(t._saved || t.locked)
               ? `<span style="background:#166534;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">✅ 완료</span>`
               : `<span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800">🔴 LIVE</span>`}
             <span style="font-size:12px;color:var(--muted);font-weight:700">${esc(t.category || "")} · ${esc(t.startDate || "")}${t.endDate && t.endDate!==t.startDate ? " ~ " + esc(t.endDate) : ""}</span>
           </div>
           <h2 style="margin:0;font-size:19px">${esc(t.title || "실시간 여행·추억")}</h2>
-          <div id="lv-upd" style="font-size:12px;color:var(--muted);margin-top:3px">${t._saved ? "저장된 기록 · " : "1.5초마다 자동 업데이트 · "}최근 확인 ${esc(updStr)}</div>
+          <div id="lv-upd" style="font-size:12px;color:var(--muted);margin-top:3px">${(t._saved || t.locked) ? "저장된 기록 · " : "1.5초마다 자동 업데이트 · "}최근 확인 ${esc(updStr)}</div>
         </div>
         <button class="btn small" data-act="lv-refresh">🔄 새로고침</button>
       </div>
@@ -2372,8 +2401,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           ${t.companions ? `<div>👥 <b>함께한 사람:</b> ${esc(t.companions)}</div>` : ""}
           ${t.memo ? `<div style="margin-top:4px;white-space:pre-wrap">📝 ${esc(t.memo)}</div>` : ""}
         </div>` : ""}
+      ${lockBanner}
       ${guestBox}
-      ${isGuestCoop ? renderExpenseBlock(t, "guest", guestCoopCode) : ""}
+      ${(isGuestCoop && !lockedView) ? renderExpenseBlock(t, "guest", guestCoopCode) : ""}
       ${spots.map((sp, i) => `
         <div class="spot-card">
           <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px">
@@ -2382,7 +2412,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           </div>
           ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">📍 ${esc(sp.place)}</div>` : ""}
           ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
-          ${renderMediaGrid(sp, i, (liveViewerUnlocked && !isGuestCoop), true)}
+          ${renderMediaGrid(sp, i, (liveViewerUnlocked && !isGuestCoop && !lockedView), true)}
         </div>
       `).join("")}
     </div>`;
@@ -3178,9 +3208,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const a = t.dataset.act;
 
     if (isGuestCoop) {
+      if (guestRoomLocked && !["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","lv-refresh","lv-spot-prev","lv-spot-next","exp-toggle"].includes(a)) { toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; }
       const guestAllowed = ["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","lv-refresh","lv-spot-prev","lv-spot-next","lv-toggle-add-spot","lv-add-spot-submit","open-burst-cam","exp-toggle","exp-add-guest","exp-ocr-apply","exp-ocr-cancel","exp-ocr-abort"];
       if (!guestAllowed.includes(a)) { toast("비회원 여행 함께 올리기에서는 이 방 보기와 함께 올리기만 할 수 있어요"); return; }
     }
+    if (!isGuestCoop && isLiveViewer && trIsLockedTrip(liveViewerTrip) && !["open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","lv-refresh","lv-spot-prev","lv-spot-next","exp-toggle"].includes(a)) { toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; }
     if (a === "open-guest-entry") {
       guestEntryOpen = true; guestEntryErr = ""; guestEntryBusy = false;
       render();
@@ -3210,7 +3242,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       guestEntryBusy = false;
       if (gres && gres.ok) {
         render();
-        toast(`✅ 비회원 여행 함께 올리기 입장 완료 · 방 ${guestCoopCode}`);
+        toast(guestRoomLocked ? "🔒 저장이 완료된 기록 · 보기 전용으로 입장했어요" : `✅ 비회원 여행 함께 올리기 입장 완료 · 방 ${guestCoopCode}`);
       } else {
         guestEntryErr = (gres && gres.msg) || "입장하지 못했어요. 다시 시도해 주세요.";
         render();
@@ -3221,6 +3253,18 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!isGuestCoop) return;
       if (!confirm("비회원 여행 함께 올리기에서 나갈까요?")) return;
       trGuestExit();
+      return;
+    }
+    if (a === "tr-room-unlock") {
+      if (!hostRoom) return;
+      hostRoom.locked = false; hostRoom.lockedAt = 0; hostRoom.lockedBy = "";
+      saveHostRoom();
+      try {
+        if (liveDraft && liveDraft.active && currentUser) await trHostPushRoom();
+        else if (liveDraft) { const d = JSON.parse(JSON.stringify(liveDraft)); delete d.active; delete d.spotIdx; await trHostPushRoomWithDraft(d); }
+      } catch(_) {}
+      render();
+      toast("🔓 저장 완료 잠금을 해제했어요. 이제 동반자가 다시 함께 올릴 수 있어요");
       return;
     }
     if (a === "tr-room-open") { openHostRoomModal("create"); return; }
@@ -3645,6 +3689,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       delete finalTrip.spotIdx;
       finalTrip._saved = true;
       finalTrip.savedAt = Date.now();
+      finalTrip.locked = true;
+      finalTrip.lockedAt = finalTrip.savedAt;
+      finalTrip.lockedBy = "host";
       if (gm) mergeGuestIntoTrip(finalTrip, gm);
       if (hostRoom && hostRoom.code) {
         try {
@@ -3658,6 +3705,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       if (!ok) { toast("저장에 실패했어요. 다시 시도해 주세요."); return; }
       await uploadJson(`travel-live/${currentUser.id}/${sid}.json`, finalTrip);
       if (hostRoom && hostRoom.code) {
+        hostRoom.locked = true; hostRoom.lockedAt = finalTrip.savedAt; hostRoom.lockedBy = "host";
         try { await trHostPushRoomWithDraft(finalTrip); } catch(_) {}
         clearHostRoomLocal();
       }
@@ -3939,6 +3987,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const found = trips.find(x => x.id === t.dataset.id);
       if (!found) return;
       liveDraft = { ...JSON.parse(JSON.stringify(found)), active: true, spotIdx: 0 };
+      delete liveDraft.locked; delete liveDraft.lockedAt; delete liveDraft.lockedBy;
       if (!liveDraft.shareId) liveDraft.shareId = liveDraft.id;
       saveLiveDraft(); scheduleLivePush();
       if (openedTripId) { openedTripId = ""; popTripDetailGuard(); }
@@ -4228,6 +4277,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       return;
     }
 
+    if ((id === "tr-guest-cam" || id === "tr-guest-file" || id === "tr-guest-all-file" || id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && ((isGuestCoop && guestRoomLocked) || (!isGuestCoop && isLiveViewer && trIsLockedTrip(liveViewerTrip)))) { e.target.value = ""; toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; }
     if ((id === "tr-guest-cam" || id === "tr-guest-file" || id === "tr-guest-all-file" || id === "tr-guest-vid-cam" || id === "tr-guest-vid-file") && e.target.files?.length && ((isLiveViewer && liveViewerUnlocked) || isGuestCoop)) {
       const isCamShot = id === "tr-guest-cam";
       const isVidCam = id === "tr-guest-vid-cam";
@@ -4351,6 +4401,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           const f = item.file;
           if (item.mode === "guest") {
             if (!((isLiveViewer && liveViewerUnlocked) || isGuestCoop)) continue;
+            if ((isGuestCoop && guestRoomLocked) || (!isGuestCoop && isLiveViewer && trIsLockedTrip(liveViewerTrip))) continue;
             if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
             const up = await uploadVideoToCloud(f, guestUploadTripId(), pct => { burstCam.vidPct = pct; updateBurstStatusUI(); });
             if (up) {
@@ -4378,6 +4429,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         } else {
           if (item.mode === "guest") {
             if (!((isLiveViewer && liveViewerUnlocked) || isGuestCoop)) continue;
+            if ((isGuestCoop && guestRoomLocked) || (!isGuestCoop && isLiveViewer && trIsLockedTrip(liveViewerTrip))) continue;
             if (!liveGuestMedia.spots[s]) liveGuestMedia.spots[s] = { photos: [], videos: [] };
             liveGuestMedia.spots[s].photos.push(await uploadPhotoToCloud(item.dataUrl, guestUploadTripId()));
             const ok = await guestPersistMedia();
