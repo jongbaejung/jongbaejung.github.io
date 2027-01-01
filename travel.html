@@ -3754,26 +3754,31 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         const docEl = document.documentElement;
         const viewH = window.innerHeight || (docEl && docEl.clientHeight) || 0;
         const parent = anchor.parentElement;
-        const tailNow = (parent && parent.querySelector) ? parent.querySelector(".tr-snap-tail") : null;
+        let tailNow = (parent && parent.querySelector) ? parent.querySelector(".tr-snap-tail") : null;
         const tailNowPx = tailNow ? (tailNow.getBoundingClientRect().height || 0) : 0;
         const baseDocH = ((docEl && docEl.scrollHeight) || 0) - tailNowPx;
-        const need = (hasBelow && top > 0 && viewH > 0) ? Math.max(0, Math.ceil(top + viewH - baseDocH)) : 0;
+        const need0 = (hasBelow && top > 0 && viewH > 0) ? Math.max(0, Math.ceil(top + viewH - baseDocH)) : 0;
         const curPx = (trSnapTail.tripId === aTid) ? trSnapTail.px : 0;
-        if (need !== curPx || need !== tailNowPx || (need > 0 && !tailNow)) { // 상태·DOM 어느 쪽이 어긋나도 여유를 맞춘다
-          trSnapTail = { tripId: aTid, px: need };
+        const applyTail = (px) => {
+          trSnapTail = { tripId: aTid, px: px };
           if (tailNow) {
-            if (need > 0) tailNow.style.height = need + "px";
+            if (px > 0) tailNow.style.height = px + "px";
             else if (tailNow.parentElement) tailNow.parentElement.removeChild(tailNow);
-          } else if (need > 0 && parent) {
-            const tail = (typeof document.createElement === "function") ? document.createElement("div") : null;
-            if (tail) {
-              tail.className = "tr-snap-tail";
-              if (aTid) tail.setAttribute("data-trip-id", aTid);
-              tail.setAttribute("aria-hidden", "true");
-              tail.style.height = need + "px";
-              parent.appendChild(tail);
-            }
+          } else if (px > 0 && parent && typeof document.createElement === "function") {
+            const tail = document.createElement("div");
+            tail.className = "tr-snap-tail";
+            if (aTid) tail.setAttribute("data-trip-id", aTid);
+            tail.setAttribute("aria-hidden", "true");
+            tail.style.height = px + "px";
+            parent.appendChild(tail);
+            tailNow = tail;
           }
+        };
+        if (need0 !== curPx || need0 !== tailNowPx || (need0 > 0 && !tailNow)) applyTail(need0);
+        // 콘텐츠가 뷰포트보다 짧으면 scrollHeight 가 뷰포트 높이로 잡혀 1차 계산이 모자랄 수 있다 → 실제 최대 스크롤을 보고 부족분 보정
+        if (need0 > 0) {
+          const maxNow = Math.max(0, ((docEl && docEl.scrollHeight) || 0) - viewH);
+          if (maxNow < top) applyTail((trSnapTail.tripId === aTid ? trSnapTail.px : 0) + (top - maxNow));
         }
       } catch (_) {}
       try { window.scrollTo({ top: top, behavior: "auto" }); }
