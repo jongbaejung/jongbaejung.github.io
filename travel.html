@@ -1060,7 +1060,7 @@ textarea.inp{min-height:74px;resize:vertical}
     if (ctx.scope === "tripmix") {
       const t = trips.find(x => x.id === ctx.tripId);
       if (!t) return [];
-      return trTripMediaEntries(t).map(e => ({ type: e.kind, kind: e.kind, idx: e.idx, src: e.src, key: e.key, label: e.label, tripId: t.id, si: e.si, scope: "tripmix", ctxScope: "saved" }));
+      return trTripMediaEntries(t).map(e => ({ type: e.kind, kind: e.kind, idx: e.idx, src: e.src, item: e.item, key: e.key, label: e.label, tripId: t.id, si: e.si, scope: "tripmix", ctxScope: "saved" }));
     }
     if (ctx.scope === "spot") {
       let sp = null;
@@ -1071,7 +1071,7 @@ textarea.inp{min-height:74px;resize:vertical}
       else if (ctx.ctxScope === "viewer") sp = liveViewerTrip ? (liveViewerTrip.spots || [])[si] : null;
       if (!sp) return [];
       const lab = `#${si + 1} ${sp.title || ("장면 " + (si + 1))}`;
-      return trSpotMediaEntries(sp).map(e => ({ type: e.kind, kind: e.kind, idx: e.idx, src: e.src, key: e.key, label: lab, tripId: ctx.tripId || "", si, scope: "spot", ctxScope: ctx.ctxScope }));
+      return trSpotMediaEntries(sp).map(e => ({ type: e.kind, kind: e.kind, idx: e.idx, src: e.src, item: e.item, key: e.key, label: lab, tripId: ctx.tripId || "", si, scope: "spot", ctxScope: ctx.ctxScope }));
     }
     return [];
   }
@@ -3004,7 +3004,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       trTripMediaEntries(t).forEach(e => {
         const sp = (t.spots || [])[e.si] || {};
         const lbl = `${t.title || "기록"} · #${e.si+1} ${sp.title || ("장면 " + (e.si+1))}`;
-        out.push({ type: e.kind, kind: e.kind, src: e.src, label: lbl, tripId: t.id, tripTitle: t.title || "기록", date: t.startDate || "", si: e.si, idx: e.idx, key: e.key });
+        out.push({ type: e.kind, kind: e.kind, src: e.src, item: e.item, label: lbl, tripId: t.id, tripTitle: t.title || "기록", date: t.startDate || "", si: e.si, idx: e.idx, key: e.key });
       });
     });
     return out;
@@ -3531,7 +3531,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const all = collectAllMediaItems();
       const byTrip = mTrip === "all" ? all : all.filter(x => x.tripId === mTrip);
       const shown = mType === "all" ? byTrip : byTrip.filter(x => x.type === mType);
-      return shown.map(x => ({ type: x.type, src: x.src, label: x.label }));
+      return shown.map(x => ({ type: x.type, kind: x.kind, src: x.src, item: x.item, key: x.key, si: x.si, idx: x.idx, tripId: x.tripId, label: x.label, scope: "allmedia", ctxScope: "saved" }));
     }
     let srcTrip = null;
     if (isGuestCoop || isLiveViewer) srcTrip = liveViewerTrip;
@@ -3541,13 +3541,215 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const list = [];
     (srcTrip?.spots || []).forEach((sp, si) => {
       const lbl = `#${si+1} ${sp.title || ("장면 " + (si+1))}`;
-      (sp.photos || []).forEach(p => { if (p) list.push({ type: "photo", src: p, label: lbl }); });
+      (sp.photos || []).forEach(p => { if (p) list.push({ type: "photo", src: p, item: p, label: lbl }); });
       (sp.videos || []).forEach(v => {
         const u = typeof v === "string" ? v : (v?.url || "");
-        if (u) list.push({ type: "video", src: u, label: lbl });
+        if (u) list.push({ type: "video", src: u, item: v, label: lbl });
       });
     });
     return list;
+  }
+  /* ===== v0101fastplay: 인접 항목 프리로드 · 드라이브 영상 포스터 즉시 표시 · iframe 페이드인 · 즉시 스와이프 ===== */
+  const TR_GAL_POSTER_W = 1200;
+  let galleryPreloadSeen = new Set();
+  let galleryPreloadImgs = [];
+  function trGalleryDrivePosterUrl(gid) {
+    return gid ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(gid)}=w${TR_GAL_POSTER_W}` : "";
+  }
+  function trGalleryItemThumbUrl(it) {
+    if (!it) return "";
+    const isVid = (it.type === "video" || it.kind === "video");
+    if (!isVid) return it.src || "";
+    const gid = (it.item && extractGDriveId(it.item)) || extractGDriveId(it.src);
+    return gid ? trGalleryDrivePosterUrl(gid) : "";
+  }
+  function trGalleryPreloadAround() {
+    try {
+      const n = galleryItems.length;
+      if (n <= 1 || typeof Image === "undefined") return;
+      const order = [galleryIdx, galleryIdx + 1, galleryIdx + 2, galleryIdx - 1];
+      for (const raw of order) {
+        const it = galleryItems[((raw % n) + n) % n];
+        if (!it) continue;
+        const url = trGalleryItemThumbUrl(it);
+        if (url && !/^data:/i.test(url) && !galleryPreloadSeen.has(url)) {
+          galleryPreloadSeen.add(url);
+          if (galleryPreloadSeen.size > 400) { galleryPreloadSeen = new Set([url]); galleryPreloadImgs = []; }
+          const im = new Image();
+          try { im.decoding = "async"; } catch (_) {}
+          im.src = url;
+          galleryPreloadImgs.push(im);
+        } else if ((it.type === "video" || it.kind === "video") && !extractGDriveId(it.src) && it.src && !/^data:/i.test(it.src) && !galleryPreloadSeen.has(it.src)) {
+          // 드라이브가 아닌(Storage·로컬) 영상은 메타데이터만 미리 읽어 첫 프레임 대기를 줄인다
+          galleryPreloadSeen.add(it.src);
+          if (typeof document !== "undefined" && typeof document.createElement === "function") {
+            try {
+              const pv = document.createElement("video");
+              pv.preload = "metadata"; pv.muted = true; pv.playsInline = true;
+              pv.src = it.src;
+              galleryPreloadImgs.push(pv);
+            } catch (_) {}
+          }
+        }
+      }
+      if (galleryPreloadImgs.length > 24) galleryPreloadImgs = galleryPreloadImgs.slice(-12);
+    } catch (_) {}
+  }
+  function trGalleryDriveVideoHtml(gid) {
+    const poster = trGalleryDrivePosterUrl(gid);
+    return `<div id="tr-vid-wrap" style="position:relative;width:100%;max-width:760px;height:78dvh;border-radius:10px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center">
+          <img id="tr-vid-poster" src="${esc(poster)}" decoding="async" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000">
+          <span id="tr-vid-spin" style="position:relative;z-index:1;color:#fff;font-size:12px;font-weight:800;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:999px;pointer-events:none">🎬 불러오는 중…</span>
+          <iframe id="tr-vid-frame" src="https://drive.google.com/file/d/${esc(gid)}/preview?autoplay=1" allow="autoplay; fullscreen" allowfullscreen title="동영상" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;opacity:0;pointer-events:none;transition:opacity .22s;z-index:2"></iframe>
+          <span id="tr-vid-edge-l" aria-hidden="true" style="position:absolute;left:0;top:0;bottom:44px;width:34px;z-index:3;background:transparent;touch-action:pan-y"></span>
+          <span id="tr-vid-edge-r" aria-hidden="true" style="position:absolute;right:0;top:0;bottom:44px;width:34px;z-index:3;background:transparent;touch-action:pan-y"></span>
+        </div>`;
+  }
+  function trGallerySkeletonHtml() {
+    return `
+      <div class="modal-bg" id="tr-modal-bg" style="flex-direction:column;gap:10px;padding:12px;touch-action:pan-y">
+        <div style="width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff">
+          <div id="tr-gal-counter" style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+          <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+            <button class="btn small" id="tr-gal-del" data-act="gal-del" aria-label="삭제" style="display:none;background:#dc2626;color:#fff;border:1.5px solid #fecaca;font-weight:900">🗑️ 삭제</button>
+            <button class="btn small" data-act="gal-dl" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">⬇️ 저장</button>
+            <button class="btn small" id="tr-gal-auto" data-act="gal-auto" style="display:none;background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">▶ 연속보기</button>
+            <button class="btn small" data-act="gal-close" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">✕ 닫기</button>
+          </div>
+        </div>
+        <div id="tr-modal-stage" style="position:relative;width:100%;max-width:760px;flex:1;display:flex;align-items:center;justify-content:center;min-height:0">
+          <button class="btn" id="tr-gal-prev" data-act="gal-prev" aria-label="이전" style="display:none;position:absolute;left:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">◀</button>
+          <div id="tr-gal-holder" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:0"></div>
+          <button class="btn" id="tr-gal-next" data-act="gal-next" aria-label="다음" style="display:none;position:absolute;right:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">▶</button>
+        </div>
+      </div>`;
+  }
+  function trGalleryBindSwipe(bg) {
+    let sx = 0, sy = 0, active = false, done = false;
+    const stepTo = (dir) => { galleryIdx += dir; renderMediaModal(); };
+    const onStart = (ev) => {
+      const t0 = ev.touches && ev.touches[0];
+      if (!t0) return;
+      sx = t0.clientX; sy = t0.clientY; active = true; done = false;
+    };
+    const onMove = (ev) => {
+      if (!active || done || galleryItems.length < 2) return;
+      const t0 = ev.touches && ev.touches[0];
+      if (!t0) return;
+      const dx = t0.clientX - sx, dy = t0.clientY - sy;
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { if (ev.cancelable !== false && typeof ev.preventDefault === "function") ev.preventDefault(); }
+      if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        done = true; active = false;
+        stepTo(dx < 0 ? 1 : -1);
+      }
+    };
+    const onEnd = (ev) => {
+      if (!active || done) { active = false; return; }
+      active = false;
+      if (galleryItems.length < 2) return;
+      const t0 = ev.changedTouches && ev.changedTouches[0];
+      if (!t0) return;
+      const dx = t0.clientX - sx, dy = t0.clientY - sy;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) { done = true; stepTo(dx < 0 ? 1 : -1); }
+    };
+    bg.addEventListener("touchstart", onStart, { passive: true });
+    bg.addEventListener("touchmove", onMove, { passive: false });
+    bg.addEventListener("touchend", onEnd, { passive: true });
+    bg.addEventListener("touchcancel", () => { active = false; done = false; }, { passive: true });
+  }
+  function trGallerySyncChrome(cur, multi) {
+    const counter = document.getElementById("tr-gal-counter");
+    if (counter) counter.textContent = `${galleryIdx+1} / ${galleryItems.length} · ${cur.label || ""}`;
+    const delBtn = document.getElementById("tr-gal-del");
+    if (delBtn) {
+      delBtn.style.display = trGalleryCanDelete(galleryCtx) ? "" : "none";
+      delBtn.setAttribute("aria-label", `이 ${cur.type === "video" ? "동영상" : "사진"} 삭제`);
+    }
+    const autoBtn = document.getElementById("tr-gal-auto");
+    if (autoBtn) {
+      autoBtn.style.display = multi ? "" : "none";
+      autoBtn.style.background = galleryAuto ? "#16a34a" : "rgba(255,255,255,.16)";
+      autoBtn.textContent = galleryAuto ? "⏸ 연속 중" : "▶ 연속보기";
+    }
+    const prevBtn = document.getElementById("tr-gal-prev");
+    if (prevBtn) prevBtn.style.display = multi ? "" : "none";
+    const nextBtn = document.getElementById("tr-gal-next");
+    if (nextBtn) nextBtn.style.display = multi ? "" : "none";
+  }
+  function trGalleryBindNativeVideo() {
+    const vEl = document.getElementById("tr-modal-vid");
+    const st = document.getElementById("tr-modal-stage");
+    if (!vEl) return;
+    const tryAutoPlay = () => {
+      const p = vEl.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          vEl.muted = true;
+          const p2 = vEl.play();
+          if (p2 && typeof p2.catch === "function") p2.catch(() => {});
+          if (st && !st.querySelector(".tr-unmute-btn")) {
+            const ub = document.createElement("button");
+            ub.type = "button";
+            ub.className = "btn small tr-unmute-btn";
+            ub.textContent = "🔇 소리 켜기";
+            ub.style.cssText = "position:absolute;top:12px;right:12px;z-index:6;background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 12px;font-size:12px";
+            ub.onclick = () => { vEl.muted = false; vEl.play().catch(()=>{}); ub.remove(); };
+            st.appendChild(ub);
+          }
+        });
+      }
+    };
+    tryAutoPlay();
+    vEl.addEventListener("canplay", () => { if (vEl.paused) tryAutoPlay(); }, { once: true });
+  }
+  function trGalleryPaintStage(cur) {
+    const holder = document.getElementById("tr-gal-holder");
+    if (!holder) return;
+    const isVid = (cur.type === "video" || cur.kind === "video");
+    if (!isVid) {
+      const oldImg = document.getElementById("tr-gal-img");
+      if (oldImg && holder.getAttribute("data-kind") === "photo") {
+        // 사진은 img 요소를 유지한 채 src만 바꾼다 → 이전 사진이 남아 있어 빈 화면 깜빡임이 없다
+        if (holder.getAttribute("data-src") !== cur.src) {
+          holder.setAttribute("data-src", cur.src);
+          oldImg.src = cur.src;
+        }
+        return;
+      }
+      holder.setAttribute("data-kind", "photo");
+      holder.setAttribute("data-src", cur.src);
+      holder.innerHTML = `<img id="tr-gal-img" src="${esc(cur.src)}" decoding="async" alt="" style="max-width:100%;max-height:78dvh;object-fit:contain;border-radius:10px;background:#0a0f1a">`;
+      return;
+    }
+    holder.setAttribute("data-kind", "video");
+    // 같은 영상이 이미 떠 있으면(연속보기 토글·타이머 재설정 등) iframe을 다시 만들지 않아 재생이 끊기지 않는다
+    if (holder.getAttribute("data-src") === cur.src && typeof holder.querySelector === "function" && holder.querySelector("#tr-vid-wrap, #tr-modal-vid")) return;
+    holder.setAttribute("data-src", cur.src);
+    const gid = extractGDriveId(cur.src);
+    if (gid) {
+      // 드라이브 영상은 <video>가 MediaError 4로 실패하는 것이 확인돼(시도에만 시간 소모) 처음부터 미리보기 iframe을 쓴다.
+      // 포스터(썸네일)는 0초에 즉시 보여 주고, 플레이어 준비가 끝나면 그 위에 페이드인한다.
+      holder.innerHTML = trGalleryDriveVideoHtml(gid);
+      const frame = document.getElementById("tr-vid-frame");
+      if (frame) {
+        frame.addEventListener("load", () => {
+          frame.style.opacity = "1";
+          frame.style.pointerEvents = "auto";
+          const sp = document.getElementById("tr-vid-spin");
+          if (sp) sp.style.display = "none";
+        }, { once: true });
+      }
+      const poster = document.getElementById("tr-vid-poster");
+      if (poster) poster.addEventListener("error", () => { poster.style.display = "none"; }, { once: true });
+      // iframe이 좌우 터치를 삼키므로, 화면 양 끝 가장자리 띠에서도 스와이프로 바로 넘길 수 있게 한다
+      for (const edgeId of ["tr-vid-edge-l", "tr-vid-edge-r"]) {
+        const edge = document.getElementById(edgeId);
+        if (edge) trGalleryBindSwipe(edge);
+      }
+      return;
+    }
+    holder.innerHTML = `<video id="tr-modal-vid" src="${esc(cur.src)}" controls autoplay playsinline preload="auto" style="max-width:100%;max-height:78dvh;border-radius:10px;background:#000"></video>`;
+    trGalleryBindNativeVideo();
   }
   function renderMediaModal() {
     const box = document.getElementById("modal-box");
@@ -3556,84 +3758,15 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     galleryIdx = ((galleryIdx % galleryItems.length) + galleryItems.length) % galleryItems.length;
     const cur = galleryItems[galleryIdx];
     const multi = galleryItems.length > 1;
-    const playSrc = (() => {
-      const gid0 = extractGDriveId(cur.src);
-      return gid0 ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(gid0)}&export=download&confirm=t` : cur.src;
-    })();
-    box.innerHTML = `
-      <div class="modal-bg" id="tr-modal-bg" style="flex-direction:column;gap:10px;padding:12px">
-        <div style="width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff">
-          <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${galleryIdx+1} / ${galleryItems.length} · ${esc(cur.label)}</div>
-          <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
-            ${trGalleryCanDelete(galleryCtx) ? `<button class="btn small" data-act="gal-del" aria-label="이 ${cur.type === "video" ? "동영상" : "사진"} 삭제" style="background:#dc2626;color:#fff;border:1.5px solid #fecaca;font-weight:900">🗑️ 삭제</button>` : ""}
-            <button class="btn small" data-act="gal-dl" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">⬇️ 저장</button>
-            ${multi ? `<button class="btn small" data-act="gal-auto" style="background:${galleryAuto?"#16a34a":"rgba(255,255,255,.16)"};color:#fff;border-color:rgba(255,255,255,.35)">${galleryAuto?"⏸ 연속 중":"▶ 연속보기"}</button>` : ""}
-            <button class="btn small" data-act="gal-close" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">✕ 닫기</button>
-          </div>
-        </div>
-        <div id="tr-modal-stage" style="position:relative;width:100%;max-width:760px;flex:1;display:flex;align-items:center;justify-content:center;min-height:0">
-          ${multi ? `<button class="btn" data-act="gal-prev" aria-label="이전" style="position:absolute;left:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">◀</button>` : ""}
-          ${cur.type === "photo"
-            ? `<img src="${esc(cur.src)}" style="max-width:100%;max-height:78dvh;object-fit:contain;border-radius:10px">`
-            : `<video id="tr-modal-vid" src="${esc(playSrc)}" controls autoplay playsinline preload="auto" style="max-width:100%;max-height:78dvh;border-radius:10px;background:#000"></video>`}
-          ${multi ? `<button class="btn" data-act="gal-next" aria-label="다음" style="position:absolute;right:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">▶</button>` : ""}
-        </div>
-      </div>`;
-    if (cur.type === "video") {
-      const vEl = document.getElementById("tr-modal-vid");
-      const st = document.getElementById("tr-modal-stage");
-      const gid = extractGDriveId(cur.src);
-      if (vEl) {
-        const tryAutoPlay = () => {
-          const p = vEl.play();
-          if (p && typeof p.catch === "function") {
-            p.catch(() => {
-              vEl.muted = true;
-              const p2 = vEl.play();
-              if (p2 && typeof p2.catch === "function") p2.catch(() => {});
-              if (st && !st.querySelector(".tr-unmute-btn")) {
-                const ub = document.createElement("button");
-                ub.type = "button";
-                ub.className = "btn small tr-unmute-btn";
-                ub.textContent = "🔇 소리 켜기";
-                ub.style.cssText = "position:absolute;top:12px;right:12px;z-index:6;background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 12px;font-size:12px";
-                ub.onclick = () => { vEl.muted = false; vEl.play().catch(()=>{}); ub.remove(); };
-                st.appendChild(ub);
-              }
-            });
-          }
-        };
-        tryAutoPlay();
-        vEl.addEventListener("canplay", () => { if (vEl.paused) tryAutoPlay(); }, { once: true });
-        if (gid) {
-          let triedFallback = false;
-          vEl.onerror = () => {
-            if (!triedFallback && cur.src && vEl.src !== cur.src) {
-              triedFallback = true;
-              vEl.src = cur.src;
-              vEl.load();
-              tryAutoPlay();
-              return;
-            }
-            if (st) vEl.outerHTML = `<iframe src="https://drive.google.com/file/d/${esc(gid)}/preview?autoplay=1" allow="autoplay; fullscreen" style="width:100%;max-width:740px;height:68dvh;border:0;border-radius:10px;background:#000"></iframe>`;
-          };
-        }
-      }
+    // v0101fastplay: 모달 뼈대(헤더·버튼·스테이지)는 한 번만 만들고, 넘길 때는 안쪽만 바꿔 재생성 깜빡임을 없앤다
+    if (!document.getElementById("tr-gal-holder")) {
+      box.innerHTML = trGallerySkeletonHtml();
+      const bg = document.getElementById("tr-modal-bg");
+      if (bg) trGalleryBindSwipe(bg);
     }
-    const bg = document.getElementById("tr-modal-bg");
-    if (bg) {
-      let sx = 0, sy = 0;
-      bg.ontouchstart = (ev) => { if (ev.touches?.[0]) { sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; } };
-      bg.ontouchend = (ev) => {
-        if (!multi || !ev.changedTouches?.[0]) return;
-        const dx = ev.changedTouches[0].clientX - sx;
-        const dy = ev.changedTouches[0].clientY - sy;
-        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
-          galleryIdx += (dx < 0 ? 1 : -1);
-          renderMediaModal();
-        }
-      };
-    }
+    trGallerySyncChrome(cur, multi);
+    trGalleryPaintStage(cur);
+    trGalleryPreloadAround();
     if (galleryAuto && multi) trGalleryAutoArm(cur, multi);
   }
   function openMediaGallery(src, type, btn) {
@@ -4591,6 +4724,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     }
   });
   document.addEventListener("keydown", (e) => {
+    if (galleryModalOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === "ArrowLeft") { e.preventDefault(); galleryIdx--; renderMediaModal(); return; }
+      if (e.key === "ArrowRight") { e.preventDefault(); galleryIdx++; renderMediaModal(); return; }
+      if (e.key === "Escape") { e.preventDefault(); closeMediaModal(); return; }
+    }
     if (e.key === "Enter" && e.target && (e.target.id === "guest-pin" || e.target.id === "guest-room-code")) {
       e.preventDefault();
       const btn = document.querySelector('[data-act="guest-enter"]');
