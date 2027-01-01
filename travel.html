@@ -553,6 +553,28 @@ textarea.inp{min-height:74px;resize:vertical}
     return m ? (m[1] || m[2] || "") : "";
   }
 
+  /* ===== v0101vidthumb: 그리드 동영상 타일 — 드라이브 영상은 <video>(MediaError 4) 대신 실제 썸네일(lh3=w480) + ▶ 배지, 실패 시 다크 ▶ 플레이스홀더로 폴백 ===== */
+  function trVidTileDriveId(urlOrObj, src) {
+    const s = typeof src === "string" ? src.trim() : "";
+    const gd = /^gd:([a-zA-Z0-9_-]{15,})/i.exec(s);
+    if (gd) return gd[1];
+    return extractGDriveId(urlOrObj) || extractGDriveId(src);
+  }
+  function trVidThumbUrl(urlOrObj, src) {
+    const gid = trVidTileDriveId(urlOrObj, src);
+    return gid ? "https://lh3.googleusercontent.com/d/" + encodeURIComponent(gid) + "=w480" : "";
+  }
+  function trVidThumbImgHtml(urlOrObj, src, alt) {
+    const tsrc = trVidThumbUrl(urlOrObj, src);
+    if (!tsrc) return "";
+    return `<img class="tr-vid-thumb" src="${esc(tsrc)}" loading="lazy" decoding="async" alt="${esc(alt || "동영상 미리보기")}" draggable="false" onerror="this.onerror=null;this.style.display='none'">`;
+  }
+  function trVidTileMediaHtml(urlOrObj, src) {
+    const thumb = trVidThumbImgHtml(urlOrObj, src, "동영상 미리보기");
+    if (thumb) return thumb;
+    return `<video src="${esc(src)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video>`;
+  }
+
   async function gdrivePost(payload, onProgress) {
     const body = JSON.stringify(payload);
     if (typeof onProgress === "function") {
@@ -894,7 +916,7 @@ textarea.inp{min-height:74px;resize:vertical}
     if (x.kind !== "video") {
       return `<div class="ph"><button class="open" data-act="open-photo" data-src="${esc(x.src)}" ${galAttrs}><img src="${esc(x.src)}" loading="lazy" alt="사진"></button><span class="badge-spot">#${x.si+1}</span></div>`;
     }
-    return `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" ${galAttrs} style="position:relative"><video src="${esc(x.src)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span><span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span></button><span class="badge-spot badge-vid">#${x.si+1} 🎬</span></div>`;
+    return `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" ${galAttrs} style="position:relative">${trVidTileMediaHtml(x.item, x.src)}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span><span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span></button><span class="badge-spot badge-vid">#${x.si+1} 🎬</span></div>`;
   }
   async function deleteCloudFileStrict(srcOrObj) {
     if (!srcOrObj) return { ok: false, error: "원본 주소 없음" };
@@ -2431,7 +2453,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       return `
       <div class="ph" style="background:#0f172a">
         <button class="open" data-act="open-video" data-src="${esc(u)}" ${galAttrs} style="position:relative">
-          <video src="${esc(u)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video>
+          ${trVidTileMediaHtml(e.item, u)}
           <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span>
         </button>
         <span class="badge-spot badge-vid">#${spotIdx+1} 🎬</span>
@@ -3027,7 +3049,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           const gAttr = `data-gal="allmedia" data-tid="${esc(x.tripId)}" data-si="${x.si}" data-kind="${x.kind || x.type}" data-idx="${x.idx}"`;
           return x.type === "photo"
           ? `<div class="ph"><button class="open" data-act="open-photo" data-src="${esc(x.src)}" ${gAttr}><img src="${esc(x.src)}" loading="lazy" alt="사진"></button><span class="badge-spot" style="max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tripTitle)} #${x.si+1}</span></div>`
-          : `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" ${gAttr} style="position:relative"><video src="${esc(x.src)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span><span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span></button><span class="badge-spot badge-vid" style="max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tripTitle)} #${x.si+1} 🎬</span></div>`;
+          : `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" ${gAttr} style="position:relative">${trVidTileMediaHtml(x.item, x.src)}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span><span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span></button><span class="badge-spot badge-vid" style="max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tripTitle)} #${x.si+1} 🎬</span></div>`;
         }).join("")}</div>`
       : `<div style="text-align:center;color:var(--muted);padding:28px 10px;font-size:13px">표시할 사진·동영상이 없어요.</div>`;
     return `
