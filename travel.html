@@ -3598,7 +3598,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   function trGalleryDriveVideoHtml(gid) {
     const poster = trGalleryDrivePosterUrl(gid);
     return `<div id="tr-vid-wrap" style="position:relative;width:100%;max-width:760px;height:78dvh;border-radius:10px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center">
-          <img id="tr-vid-poster" src="${esc(poster)}" decoding="async" draggable="false" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000">
+          <img id="tr-vid-poster" src="${esc(poster)}" decoding="async" draggable="false" alt="동영상 미리보기" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000">
           <span id="tr-vid-spin" style="position:relative;z-index:1;color:#fff;font-size:12px;font-weight:800;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:999px;pointer-events:none">🎬 불러오는 중…</span>
           <iframe id="tr-vid-frame" src="https://drive.google.com/file/d/${esc(gid)}/preview?autoplay=1" allow="autoplay; fullscreen" allowfullscreen title="동영상" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;opacity:0;pointer-events:none;transition:opacity .22s;z-index:2"></iframe>
           <span id="tr-vid-edge-l" aria-hidden="true" style="position:absolute;left:0;top:0;bottom:44px;width:34px;z-index:3;background:transparent;touch-action:pan-y"></span>
@@ -3715,7 +3715,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       }
       holder.setAttribute("data-kind", "photo");
       holder.setAttribute("data-src", cur.src);
-      holder.innerHTML = `<img id="tr-gal-img" src="${esc(cur.src)}" decoding="async" draggable="false" alt="" style="max-width:100%;max-height:78dvh;object-fit:contain;border-radius:10px;background:#0a0f1a">`;
+      holder.innerHTML = `<img id="tr-gal-img" src="${esc(cur.src)}" decoding="async" draggable="false" alt="크게 보기 사진" style="max-width:100%;max-height:78dvh;object-fit:contain;border-radius:10px;background:#0a0f1a">`;
       return;
     }
     holder.setAttribute("data-kind", "video");
