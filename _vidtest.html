@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>vidtest</title>
+<style>body{background:#111;color:#eee;font:13px/1.45 monospace;padding:12px}pre{white-space:pre-wrap}</style></head>
+<body><h3>Drive blob video test</h3><pre id="out">starting...</pre>
+<script>
+(async () => {
+  const out = document.getElementById("out");
+  const lines = [];
+  const say = (s) => { lines.push(s); out.textContent = lines.join("\n"); };
+  const tests = [
+    ["h264-3.55s-603KB", "1QqLpD5JdRZFF484P14FRR-d6-1NhCBY8"],
+    ["h264-0.62s-333KB", "13dnTaOBdT-jqkHJePgq73Tbixc0nAW5-"],
+    ["hevc-4.33s-7.3MB", "1EgFoR5zq9-W0f3zMlzRZqxkpbHV6mtyv"]
+  ];
+  for (const [name, id] of tests) {
+    const url = "https://drive.usercontent.google.com/download?id=" + id + "&export=download&confirm=t";
+    const t0 = performance.now();
+    const T = () => Math.round(performance.now() - t0);
+    say("=== " + name + " (" + id + ")");
+    let blob = null;
+    try {
+      const res = await fetch(url);
+      say("  fetch status=" + res.status + " ct=" + res.headers.get("content-type") + " t=" + T() + "ms");
+      blob = await res.blob();
+      say("  blob ok size=" + blob.size + " type=" + blob.type + " t=" + T() + "ms");
+    } catch (e) {
+      say("  FETCH ERR " + (e && e.name) + ": " + (e && e.message) + " t=" + T() + "ms");
+      continue;
+    }
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.preload = "auto";
+    v.style.cssText = "display:block;width:240px;height:auto;background:#000;margin:6px 0";
+    document.body.appendChild(v);
+    const log = [];
+    ["loadstart","loadedmetadata","loadeddata","canplay","playing","waiting","ended","error"].forEach(n => v.addEventListener(n, () => log.push(n + "@" + T() + (n === "error" ? ":" + v.error.code : "") + (n === "loadedmetadata" ? "(d=" + (+v.duration.toFixed(2)) + ")" : "") + (n === "ended" ? "(ct=" + (+v.currentTime.toFixed(2)) + ")" : ""))));
+    v.src = URL.createObjectURL(blob);
+    let playRes = "pending";
+    try { await v.play(); playRes = "ok"; } catch (e) { playRes = "ERR:" + (e && e.name); }
+    await new Promise(res => { const done = () => res(); v.addEventListener("ended", done, {once:true}); v.addEventListener("error", done, {once:true}); setTimeout(done, 15000); });
+    say("  play=" + playRes + " duration=" + v.duration + " ct=" + v.currentTime + " ended=" + v.ended + " vw=" + v.videoWidth + " err=" + (v.error ? v.error.code + ":" + v.error.message : "none"));
+    say("  events: " + log.join(" | "));
+    // unmuted replay (autoplay policy check)
+    try { v.muted = false; v.currentTime = 0; await v.play(); say("  unmuted play ok"); } catch (e) { say("  unmuted play ERR:" + (e && e.name)); }
+    v.pause();
+  }
+  say("DONE");
+  document.title = "vidtest DONE";
+})();
+</script></body></html>
