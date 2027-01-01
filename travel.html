@@ -124,6 +124,7 @@ textarea.inp{min-height:74px;resize:vertical}
   overflow:visible;
 }
 .tr-sticky-tabs{display:flex;gap:6px;margin-top:6px}
+.tr-sticky-anchor{display:block;height:0;margin:0;padding:0;border:0;font-size:0;line-height:0;pointer-events:none;visibility:hidden}
 .tr-order-btn{flex:0 0 auto;min-height:36px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:900;cursor:pointer;border:1.5px solid #64748b;background:#ffffff;color:#1e293b;white-space:nowrap;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:3px;color-scheme:light}
 .tr-order-btn.desc{background:#e0e7ff;border-color:#4f46e5;color:#3730a3}
 @keyframes trGalProgWait{0%,100%{opacity:1}50%{opacity:.35}}
@@ -3369,6 +3370,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
               ${t.companions ? `<div>👥 <b>함께한 사람:</b> ${esc(t.companions)}</div>` : ""}
               ${t.memo ? `<div style="margin-top:${t.companions?"2px":"0"}">📝 ${esc(t.memo)}</div>` : ""}
             </div>` : ""}
+            <div class="tr-sticky-anchor" data-trip-id="${esc(t.id)}" aria-hidden="true"></div>
             <div class="tr-sticky-bar" style="background:${p.bg};border-bottom:1.5px solid ${p.bd}">
               <div style="display:grid;grid-template-columns:repeat(${colCnt}, minmax(0, 1fr));gap:6px">
                 ${!isPersonal ? `<button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="share" style="${sqBtn("#dcfce7","#86efac","#166534",activePanel==="share")}"><span style="font-size:18px;line-height:1">👥</span><span>공개</span></button>` : ""}
@@ -3705,6 +3707,45 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   syncTrHeaderHeight();
   window.addEventListener("resize", syncTrHeaderHeight);
   window.addEventListener("orientationchange", syncTrHeaderHeight);
+
+  /* ===== v0101snap: 여행 상세 메뉴줄을 누르면 메뉴줄이 헤더 바로 아래(gap 0)에 딱 붙도록 최상단 스냅 =====
+     · sticky 로 고정된 상태의 bar.getBoundingClientRect().top 은 이미 헤더 높이(hdrH)라 엉뚱한 값이 된다.
+       → 바 바로 위 0px 앵커(.tr-sticky-anchor)의 문서상 자연 위치(rect.top + scrollY)에서 hdrH 를 뺀 지점까지 스크롤.
+     · render() 직후 requestAnimationFrame 에서 실측(scrollY 0 이든 1800 이든 항상 bar top === 헤더 bottom).
+     · 패널을 닫아 문서가 짧아진 경우엔 브라우저가 최대 스크롤에서 안전하게 멈춘다. */
+  function trSnapStickyBarTop(tripId) {
+    const doSnap = () => {
+      const anchors = (document.querySelectorAll ? document.querySelectorAll(".tr-sticky-anchor") : []);
+      let anchor = null;
+      const wantId = tripId || openedTripId || "";
+      if (wantId) {
+        for (let i = 0; i < anchors.length; i++) {
+          if (anchors[i] && anchors[i].dataset && anchors[i].dataset.tripId === wantId) { anchor = anchors[i]; break; }
+        }
+      }
+      if (!anchor && anchors.length) anchor = anchors[0];
+      if (!anchor) return null;
+      const sib = anchor.nextElementSibling;
+      const bar = (sib && sib.classList && sib.classList.contains("tr-sticky-bar")) ? sib : null;
+      let hdrH = 0;
+      if (bar && typeof getComputedStyle === "function") {
+        const tv = parseFloat(getComputedStyle(bar).top); // top: var(--tr-hdr-h) 실제값(헤더 높이)
+        if (Number.isFinite(tv) && tv > 0) hdrH = tv;
+      }
+      if (!(hdrH > 0)) {
+        const h = document.querySelector("header.top");
+        if (h) hdrH = h.getBoundingClientRect().height || 0;
+      }
+      const curY = (window.scrollY || window.pageYOffset || 0);
+      const anchorDocTop = anchor.getBoundingClientRect().top + curY; // sticky 영향 없는 앵커의 자연 위치
+      // +1px: 소수점/반올림 오차로 바가 헤더에 살짝 못 닿는 것을 막아 항상 top === hdrH (gap 0) 로 붙게 한다.
+      const top = Math.max(0, Math.ceil(anchorDocTop - hdrH) + 1);
+      try { window.scrollTo({ top: top, behavior: "auto" }); }
+      catch (_) { try { window.scrollTo(0, top); } catch (__) {} }
+      return top;
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(doSnap); else doSnap();
+  }
 
   function render() {
     syncTrHeaderHeight();
@@ -5519,12 +5560,14 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const vw = t.dataset.view || "scenes";
       window.__tripSpotViewMap[tid] = (vw === "scenes") ? "scenes" : "all";
       render();
+      trSnapStickyBarTop(tid); // v0101snap: 장면별 / 사진·영상 보기 — 메뉴줄이 헤더 바로 아래 붙도록 최상단 스냅
       return;
     }
     if (a === "trip-media-order") {
       // v0101sticky: 사진·영상 정렬 방향 1탭 토글(오래된순 ↔ 최신순) — 그리드·장면별 내부·뷰어 좌우·연속보기 순서 통째로 반전, localStorage 저장
       const nextOrder = trMediaOrderSet(trMediaOrderDesc() ? "asc" : "desc");
       render();
+      trSnapStickyBarTop(t.dataset.id || openedTripId || ""); // v0101snap: 정렬을 바꿔도 메뉴줄이 헤더 바로 아래 붙도록 최상단 스냅
       toast(nextOrder === "desc" ? "↓ 최신순 — 최신 → 과거 순서로 보여드려요" : "↑ 오래된순 — 과거 → 최신 순서로 보여드려요");
       return;
     }
@@ -5543,6 +5586,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         window.__expOpenMap[`saved:${tid}`] = true;
       }
       render();
+      trSnapStickyBarTop(tid); // v0101snap: 경비·장면·공개 패널을 눌러도 메뉴줄이 헤더 바로 아래 붙도록 최상단 스냅(닫을 때는 브라우저가 최대 스크롤에서 안전 정지)
       return;
     }
     if (a === "exp-edit-saved") {
@@ -5762,6 +5806,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const link = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`;
       copyOrShare(link, found.title || "여행 기록");
       uploadJson(`travel-live/${currentUser.id}/${sid}.json`, payload);
+      trSnapStickyBarTop(t.dataset.id || openedTripId || ""); // v0101snap: 공유를 눌러도 메뉴줄이 헤더 바로 아래(최상단)로
       return;
     }
     if (a === "lv-refresh") { if (isGuestCoop) { trGuestPull(true); } else { loadLiveViewer(true); } return; }
