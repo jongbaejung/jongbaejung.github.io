@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="1230trroundscene">
+<meta name="hub-version" content="0102sceneopen">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -2039,7 +2039,7 @@ textarea.inp{min-height:74px;resize:vertical}
   function renderFoldableSpotCard(scope, tripId, sp, i) {
     window.__spotOpenMap = window.__spotOpenMap || {};
     const sk = `${scope}:${tripId}:${sp.id || i}`;
-    const isOpen = !!window.__spotOpenMap[sk];
+    const isOpen = (window.__spotOpenMap[sk] !== false); // v0102sceneopen: 기본 펼침 — 사용자가 직접 접은(false) 장면만 접힘
     const pc = (sp.photos || []).length;
     const vc = (sp.videos || []).length;
     const cnt = (pc || vc) ? `${pc ? "📷" + pc : ""}${pc && vc ? " " : ""}${vc ? "🎬" + vc : ""}` : "";
@@ -5554,6 +5554,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       } else if (tid) {
         openedTripId = tid;
         pushTripDetailGuard();
+        // v0102sceneopen: 여행 기록을 열면 첫 화면이 바로 '장면별' + 모든 장면 펼침
+        window.__tripPanelMap = window.__tripPanelMap || {};
+        window.__tripPanelMap[tid] = "spots";
+        window.__tripSpotViewMap = window.__tripSpotViewMap || {};
+        window.__tripSpotViewMap[tid] = "scenes";
       }
       render();
       try { window.scrollTo(0, 0); } catch (_) {}
@@ -5577,7 +5582,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (a === "spot-fold-toggle") {
       window.__spotOpenMap = window.__spotOpenMap || {};
       const k = t.dataset.key || "";
-      window.__spotOpenMap[k] = !window.__spotOpenMap[k];
+      window.__spotOpenMap[k] = !(window.__spotOpenMap[k] !== false); // v0102sceneopen: 기본 펼침 기준으로 토글
       render();
       return;
     }
