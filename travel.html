@@ -112,6 +112,7 @@ textarea.inp{min-height:74px;resize:vertical}
 .trip-item{
   border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; background:#fff;
 }
+@keyframes trGalProgWait{0%,100%{opacity:1}50%{opacity:.35}}
 </style>
 </head>
 <body>
@@ -237,7 +238,9 @@ textarea.inp{min-height:74px;resize:vertical}
   let galleryAuto = false;
   let galleryTimer = null;
   let galleryArmSeq = 0; // v0101slide: 연속보기 타이머 세대 — 속도 변경·수동 넘김·닫기 뒤 무효화된 옛 타이머/ended 콜백 차단
-  let slideSpeedIdx = -1; // v0101slide: 연속보기 속도(0 빠름 기본 · 1 보통 · 2 영상끝까지), localStorage jjb_tr_slide_speed_v1
+  let slideSpeedIdx = -1; // v0101slide2: 연속보기 속도(0 끝까지 기본 · 1 보통 · 2 빠름), localStorage jjb_tr_slide_speed_v2
+  let galleryLoadTimer = null; // v0101slide2: 동영상 로딩 안전 타임아웃(12초) — iframe load·video playing이 끝내 안 오면 그 시점부터 카운트다운 시작
+  let galleryVidReadyCb = null; // v0101slide2: 동영상 로딩 완료 순간 연속보기 타이머를 출발시키는 대기 콜백
   let cachedGeminiKey = "";
   let aiBusy = false;
   let aiSuggestion = null;
@@ -3133,19 +3136,21 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     el.textContent = msg;
   }
 
-  /* ===== v0101slide: 연속보기 속도 3단계(빠름 기본 · 보통 · 영상끝까지) · 1탭 속도 칩 · 얇은 진행 바 ===== */
-  const TR_SLIDE_SPEED_KEY = "jjb_tr_slide_speed_v1";
+  /* ===== v0101slide2: 연속보기 속도 3단계(끝까지 기본 · 보통 · 빠름) · 1탭 속도 칩 · 얇은 진행 바 · 동영상은 로딩 완료 후 타이머 시작 ===== */
+  const TR_SLIDE_SPEED_KEY = "jjb_tr_slide_speed_v2"; // v2: 예전 v1("fast" 저장) 폰도 기본 '끝까지'로 한 번 리셋
+  const TR_SLIDE_LOAD_TIMEOUT_MS = 12000; // v0101slide2: 동영상 로딩 안전 타임아웃 — load가 끝내 안 오면 이 시점부터 카운트다운 시작
+  const TR_SLIDE_PROG_WAIT_ANIM = "trGalProgWait 1.1s ease-in-out infinite"; // v0101slide2: 로딩 중 0% 대기 점멸
   function trSlideSpeeds() {
     return [
-      { id: "fast", chip: "⚡ 1.5s", name: "빠름", photoMs: 1500, videoMs: 3500, full: false, tip: "빠름 · 사진 1.5초 / 영상 3.5초" },
-      { id: "normal", chip: "보통 2.5s", name: "보통", photoMs: 2500, videoMs: 6000, full: false, tip: "보통 · 사진 2.5초 / 영상 6초" },
-      { id: "full", chip: "끝까지", name: "영상끝까지", photoMs: 3000, videoMs: 0, full: true, tip: "영상끝까지 · 사진 3초 / 영상 재생 끝까지" }
+      { id: "full", chip: "끝까지", name: "영상끝까지", photoMs: 2500, videoMs: 0, full: true, tip: "끝까지 · 사진 2.5초 / 영상 끝까지 시청" },
+      { id: "normal", chip: "보통 2.5s", name: "보통", photoMs: 2500, videoMs: 6000, full: false, tip: "보통 · 사진 2.5초 / 영상 로드 후 6초" },
+      { id: "fast", chip: "⚡ 1.5s", name: "빠름", photoMs: 1500, videoMs: 5000, full: false, tip: "빠름 · 사진 1.5초 / 영상 로드 후 5초" }
     ];
   }
   function trSlideSpeedIdx() {
     const list = trSlideSpeeds();
     if (slideSpeedIdx >= 0 && slideSpeedIdx < list.length) return slideSpeedIdx;
-    let v = 0; // 기본값 = 빠름
+    let v = 0; // v0101slide2: 기본값 = 끝까지
     try {
       const raw = localStorage.getItem(TR_SLIDE_SPEED_KEY);
       if (raw !== null && raw !== undefined && raw !== "") {
@@ -3173,6 +3178,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const wrap = document.getElementById("tr-gal-prog");
     const fill = document.getElementById("tr-gal-prog-fill");
     if (!wrap || !fill) return;
+    if (wrap.style) { wrap.style.animation = "none"; wrap.style.opacity = "1"; }
     if (!(ms > 0)) { wrap.style.display = "none"; return; }
     wrap.style.display = "block";
     fill.style.transition = "none";
@@ -3181,10 +3187,20 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     fill.style.transition = "width " + ms + "ms linear";
     fill.style.width = "100%";
   }
+  /* v0101slide2: 동영상 로딩 중 — 진행 바 0%에서 은은한 점멸로 대기(타이머는 로딩 완료 전까지 출발하지 않는다) */
+  function trSlideProgressWait() {
+    const wrap = document.getElementById("tr-gal-prog");
+    const fill = document.getElementById("tr-gal-prog-fill");
+    if (!wrap || !fill) return;
+    wrap.style.display = "block";
+    wrap.style.animation = TR_SLIDE_PROG_WAIT_ANIM;
+    fill.style.transition = "none";
+    fill.style.width = "0%";
+  }
   function trSlideProgressStop() {
     const wrap = document.getElementById("tr-gal-prog");
     const fill = document.getElementById("tr-gal-prog-fill");
-    if (wrap) wrap.style.display = "none";
+    if (wrap) { wrap.style.display = "none"; wrap.style.animation = "none"; wrap.style.opacity = "1"; }
     if (fill) { fill.style.transition = "none"; fill.style.width = "0%"; }
   }
   function stopGalleryAuto() {
@@ -3195,6 +3211,9 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     galleryArmSeq++;
     clearTimeout(galleryTimer);
     galleryTimer = null;
+    clearTimeout(galleryLoadTimer);
+    galleryLoadTimer = null;
+    galleryVidReadyCb = null;
     try { trSlideProgressStop(); } catch (_) {}
   }
   function trGalleryAutoAdvance(seq) {
@@ -3203,7 +3222,39 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     galleryIdx++;
     renderMediaModal();
   }
-  /* v0101slide: 연속 보기 자동 넘김 — 빠름(기본) 사진 1.5초·영상 3.5초 / 보통 2.5초·6초 / 영상끝까지 사진 3초·영상 ended 즉시(드라이브 iframe은 크기 기반 예상 재생시간) */
+  /* v0101slide2: 동영상 로딩 완료 신호(iframe load · video playing/loadedmetadata) — 대기 중인 연속보기 타이머를 그 순간 출발시킨다 */
+  function trGalleryVideoReady(kind) {
+    const cb = galleryVidReadyCb;
+    if (typeof cb === "function") { try { cb(kind || ""); } catch (_) {} }
+  }
+  /* v0101slide2: 로딩 완료 순간부터 카운트다운 — 끝까지: <video> ended 즉시 / Drive iframe은 크기 기반 예상 재생시간(size/1e6 + 2.5초, 최소 10초) · 보통/빠름: 로드 후 6초/5초 */
+  function trGalleryVideoCountdown(token, cur, cfg) {
+    if (!galleryAuto || token !== galleryArmSeq) return; // 그 사이 속도 변경·닫기로 무효화됐으면 시작하지 않는다
+    const isDrive = !!document.getElementById("tr-vid-frame");
+    const vEl = isDrive ? null : document.getElementById("tr-modal-vid");
+    if (!cfg.full) {
+      if (vEl) vEl.onended = null; // 보통·빠름은 정해진 시간만 — ended 즉시 넘김 없음
+      trSlideProgressStart(cfg.videoMs);
+      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), cfg.videoMs);
+      return;
+    }
+    const sz = Number(cur.item && cur.item.size) || 0;
+    const estMs = sz > 0 ? Math.round((sz / 1e6) * 1000) + 2500 : 30000; // 8Mbps 녹화 기준 예상 재생시간 + 여유
+    const wait = Math.max(10000, Math.min(estMs, 15 * 60 * 1000)); // v0101slide2: 최소 10초
+    if (vEl) {
+      vEl.onended = () => trGalleryAutoAdvance(token);
+      const dur = Number(vEl.duration);
+      const cap = (Number.isFinite(dur) && dur > 0) ? (Math.round(dur * 1000) + 2000) : wait;
+      const ms = Math.max(5000, cap);
+      trSlideProgressStart(ms);
+      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), ms);
+      return;
+    }
+    trSlideProgressStart(wait);
+    galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), wait);
+  }
+  /* v0101slide2: 연속 보기 자동 넘김 — 동영상은 진입 즉시 0ms 출발하지 않고 iframe load / <video> playing·loadedmetadata 순간부터 시작.
+     그 전까지 진행 바는 0% 점멸 대기. 이미 로드된 같은 영상(속도 칩 재설정 등)은 즉시 출발, load가 끝내 안 오면 12초 안전 타임아웃 뒤 출발. */
   function trGalleryAutoArm(cur, multi) {
     trGalleryAutoClear();
     if (!galleryAuto || !multi || !cur) return;
@@ -3215,27 +3266,40 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), cfg.photoMs);
       return;
     }
-    if (!cfg.full) {
-      // 빠름·보통: 동영상도 정해진 시간(3.5초/6초)이 지나면 다음 항목으로 — 모바일에서 Drive iframe 자동재생이 막혀도 멈추지 않는다
-      trSlideProgressStart(cfg.videoMs);
-      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), cfg.videoMs);
+    let started = false; // v0101slide2: load·playing·안전 타임아웃 중 먼저 온 신호 하나만 출발(중복 신호로 재시작 금지)
+    const startCountdown = () => {
+      if (started) return;
+      if (!galleryAuto || token !== galleryArmSeq) return; // 무효화된 옛 로딩 콜백·안전 타이머 무시
+      started = true;
+      galleryVidReadyCb = null;
+      clearTimeout(galleryLoadTimer);
+      galleryLoadTimer = null;
+      trGalleryVideoCountdown(token, cur, cfg);
+    };
+    const frame = document.getElementById("tr-vid-frame");
+    if (frame) {
+      if (frame.getAttribute("data-loaded") === "1") { startCountdown(); return; } // 이미 로드된 iframe 재사용(속도 변경 등)
+      galleryVidReadyCb = startCountdown;
+      galleryLoadTimer = setTimeout(startCountdown, TR_SLIDE_LOAD_TIMEOUT_MS); // 로딩 안전 타임아웃
+      trSlideProgressWait();
       return;
     }
-    const sz = Number(cur.item && cur.item.size) || 0;
-    const estMs = sz > 0 ? Math.round((sz / 1e6) * 1000) + 2500 : 30000; // 8Mbps 녹화 기준 예상 재생시간 + 여유
-    const wait = Math.max(8000, Math.min(estMs, 15 * 60 * 1000));
     const vEl = document.getElementById("tr-modal-vid");
     if (vEl) {
-      vEl.onended = () => trGalleryAutoAdvance(token);
-      const dur = Number(vEl.duration);
-      const cap = (Number.isFinite(dur) && dur > 0) ? (Math.round(dur * 1000) + 2000) : wait;
-      const ms = Math.max(5000, cap);
-      trSlideProgressStart(ms);
-      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), ms);
-    } else {
-      trSlideProgressStart(wait);
-      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), wait);
+      if (vEl.getAttribute("data-ready") === "1" || (typeof vEl.readyState === "number" && vEl.readyState >= 1)) { startCountdown(); return; }
+      galleryVidReadyCb = startCountdown;
+      galleryLoadTimer = setTimeout(startCountdown, TR_SLIDE_LOAD_TIMEOUT_MS);
+      trSlideProgressWait();
+      const markReady = () => { try { vEl.setAttribute("data-ready", "1"); } catch (_) {} startCountdown(); };
+      try {
+        vEl.addEventListener("playing", markReady, { once: true });
+        vEl.addEventListener("loadedmetadata", markReady, { once: true });
+      } catch (_) {}
+      return;
     }
+    galleryVidReadyCb = startCountdown;
+    galleryLoadTimer = setTimeout(startCountdown, TR_SLIDE_LOAD_TIMEOUT_MS);
+    trSlideProgressWait();
   }
   const FAMILY_OWNER_UID = "efe3ad1a-9779-4c2a-b442-0f4868116460";
   async function getGeminiApiKey() {
@@ -3708,7 +3772,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             <button class="btn small" id="tr-gal-del" data-act="gal-del" aria-label="삭제" style="display:none;background:#dc2626;color:#fff;border:1.5px solid #fecaca;font-weight:900">🗑️ 삭제</button>
             <button class="btn small" data-act="gal-dl" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">⬇️ 저장</button>
             <button class="btn small" id="tr-gal-auto" data-act="gal-auto" style="display:none;background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">▶ 연속보기</button>
-            <button class="btn small" id="tr-gal-speed" data-act="gal-speed" aria-label="연속보기 속도" style="display:none;background:#111827;color:#fde047;border:1.5px solid #fde047;font-weight:900;white-space:nowrap">⚡ 1.5s</button>
+            <button class="btn small" id="tr-gal-speed" data-act="gal-speed" aria-label="연속보기 속도" style="display:none;background:#111827;color:#fde047;border:1.5px solid #fde047;font-weight:900;white-space:nowrap">끝까지</button>
             <button class="btn small" data-act="gal-close" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">✕ 닫기</button>
           </div>
         </div>
@@ -3764,7 +3828,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       autoBtn.style.background = galleryAuto ? "#16a34a" : "rgba(255,255,255,.16)";
       autoBtn.textContent = galleryAuto ? "⏸ 연속 중" : "▶ 연속보기";
     }
-    // v0101slide: 속도 칩 — 연속 중이면 노란 배경(고대비), 평소엔 검정 배경 + 노란 글자
+    // v0101slide2: 속도 칩(끝까지 기본) — 연속 중이면 노란 배경(고대비), 평소엔 검정 배경 + 노란 글자
     const spdBtn = document.getElementById("tr-gal-speed");
     if (spdBtn) {
       const sc = trSlideSpeedCfg();
@@ -3840,8 +3904,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         frame.addEventListener("load", () => {
           frame.style.opacity = "1";
           frame.style.pointerEvents = "auto";
+          try { frame.setAttribute("data-loaded", "1"); } catch (_) {}
           const sp = document.getElementById("tr-vid-spin");
           if (sp) sp.style.display = "none";
+          try { trGalleryVideoReady("iframe"); } catch (_) {} // v0101slide2: 로드 완료 순간부터 연속보기 타이머 출발
         }, { once: true });
       }
       const poster = document.getElementById("tr-vid-poster");
@@ -4008,7 +4074,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       return;
     }
     if (a === "gal-speed") {
-      // v0101slide: 1탭으로 빠름 → 보통 → 영상끝까지 순환 + 연속 중이면 새 속도로 타이머·진행 바 즉시 재설정(화면·재생 유지)
+      // v0101slide2: 1탭으로 끝까지 → 보통 → 빠름 순환 + 연속 중이면 새 속도로 타이머·진행 바 즉시 재설정(화면·재생 유지)
       const sc = trSlideSpeedCycle();
       if (galleryModalOpen) renderMediaModal();
       toast(`연속보기 속도 · ${sc.tip}`);
