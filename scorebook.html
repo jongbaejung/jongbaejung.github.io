@@ -4506,7 +4506,7 @@ function viewLiveInput() {
 
     <div class="live-topbar">
       <div>
-        <h2 style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
+        <h2 id="lv-course-title" style="margin:0;font-size:20px">${liveDraft.editingId ? "✏️" : "⛳"} ${esc(liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력"))}</h2>
         <div id="lv-top-summary" class="label" style="text-transform:none">${esc(liveDraft.date)} · ${hc}홀 · 동반자 ${players.length}명 · ${totalFilled}/${totalNeeded}홀 입력${(() => { const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, tot=g+ca+cd+ot; return tot ? ` · 총 비용 ${won(tot)}` : ""; })()}</div>
         <div id="lv-course-chips" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
           <span style="font-size:11px;font-weight:800;color:var(--muted)">코스</span>
@@ -4549,7 +4549,7 @@ function viewLiveInput() {
           <div class="field" style="min-width:0"><label class="label" for="lv-other-fee">식사·기타 (원)</label><input id="lv-other-fee" inputmode="numeric" placeholder="예: 20,000" value="${liveDraft.otherFee ? Number(liveDraft.otherFee).toLocaleString("ko-KR") : ""}"></div>
         </div>
         <div class="field"><label class="label" for="lv-fee-memo">경비 메모 (선택)</label><input id="lv-fee-memo" maxlength="80" placeholder="예: 그늘집 1만, 볼 1만" value="${esc(liveDraft.feeMemo||"")}"></div>
-        ${feeHint(liveDraft.course)}
+        <span id="lv-fee-hint">${feeHint(liveDraft.course)}</span>
         <div id="lv-total-cost-bar" style="padding:8px 10px;border-radius:8px;background:#dcfce7;border:1px solid #4ade80;font-size:13.5px;font-weight:900;color:#14532d;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">${(() => { const g=+liveDraft.greenFee||0, ca=+liveDraft.cartFee||0, cd=+liveDraft.caddieFee||0, ot=+liveDraft.otherFee||0, ext=ca+cd+ot, tot=g+ext; return `<span>총 라운딩 비용</span><span>${won(tot)}${ext ? ` <small style="font-weight:700;color:#166534">(그린피 ${g.toLocaleString("ko-KR")} + 기타 ${ext.toLocaleString("ko-KR")})</small>` : ""}</span>`; })()}</div>
       </div>
       ${rcCourses.length?`<div class="chips">${rcCourses.map(c=>`<button class="btn small" data-act="live-set-course" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}
@@ -9907,7 +9907,7 @@ document.addEventListener("input", e=>{
   if(!liveDraft || !liveDraft.active) return;
   if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
-  if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); if (!String(liveDraft.courseNames || "").trim()) delete liveDraft._cnCleared; try { autoFillLiveCourseNames({ save: false }); } catch(_) {} try { const _lp = liveCourseNameParts(); if (_lp.length) rememberCourseNames(liveDraft.course, _lp[0] || "", _lp[1] || "", Date.now()); } catch(_) {} saveLiveDraft(); }
+  if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); if (!String(liveDraft.courseNames || "").trim()) delete liveDraft._cnCleared; try { autoFillLiveCourseNames({ save: false }); } catch(_) {} try { const _lp = liveCourseNameParts(); if (_lp.length) rememberCourseNames(liveDraft.course, _lp[0] || "", _lp[1] || "", Date.now()); } catch(_) {} saveLiveDraft(); try { const _ct = document.getElementById("lv-course-title"); if (_ct) _ct.textContent = (liveDraft.editingId ? "✏️ " : "⛳ ") + (liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력")); const _fh = document.getElementById("lv-fee-hint"); if (_fh) _fh.innerHTML = feeHint(liveDraft.course); } catch(_) {} }
   if(e.target.id==="lv-course-front" || e.target.id==="lv-course-back"){
     const fEl = $("#lv-course-front"), bEl = $("#lv-course-back");
     const next = joinCourseNames(fEl ? fEl.value : "", bEl ? bEl.value : "");
@@ -10000,14 +10000,14 @@ document.addEventListener("change", async e=>{
   if(liveDraft && liveDraft.active){
     if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); render(); return; }
     if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); return; }
-    if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); if (!String(liveDraft.courseNames || "").trim()) delete liveDraft._cnCleared; try { autoFillLiveCourseNames({ save: false }); } catch(_) {} try { const _lp = liveCourseNameParts(); if (_lp.length) rememberCourseNames(liveDraft.course, _lp[0] || "", _lp[1] || "", Date.now()); } catch(_) {} saveLiveDraft(); render(); return; }
+    if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; const _presetHit = applyCoursePreset(liveDraft.course, false); if (!String(liveDraft.courseNames || "").trim()) delete liveDraft._cnCleared; try { autoFillLiveCourseNames({ save: false }); } catch(_) {} try { const _lp = liveCourseNameParts(); if (_lp.length) rememberCourseNames(liveDraft.course, _lp[0] || "", _lp[1] || "", Date.now()); } catch(_) {} saveLiveDraft(); if (_presetHit) { render(); return; } try { const _ct = document.getElementById("lv-course-title"); if (_ct) _ct.textContent = (liveDraft.editingId ? "✏️ " : "⛳ ") + (liveDraft.course || (liveDraft.editingId ? "라운드 수정 중" : "플레이 중 스코어 입력")); const _fh = document.getElementById("lv-fee-hint"); if (_fh) _fh.innerHTML = feeHint(liveDraft.course); } catch(_) {} return; }
     if(e.target.id==="lv-course-front" || e.target.id==="lv-course-back"){
       clearTimeout(window.__lvCnSaveT);
       window.__lvCnUndoOpen = false;
       const fEl = $("#lv-course-front"), bEl = $("#lv-course-back");
       setLiveCourseNames(fEl ? fEl.value : "", bEl ? bEl.value : "", { undo: true });
       try { updateLiveScorecardPreview(); } catch(_) {}
-      saveLiveDraft(); render(); return;
+      saveLiveDraft(); return;
     }
     if(e.target.id==="lv-fee"){ liveDraft.greenFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
     if(e.target.id==="lv-cart-fee"){ liveDraft.cartFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
