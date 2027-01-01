@@ -1751,6 +1751,145 @@ function joinCourseNames(front, back){
 }
 function liveCourseNameParts(){ return splitCourseNames(liveDraft && liveDraft.courseNames); }
 function liveCourseLabel(half){ const p = liveCourseNameParts(); const i = half === 1 ? 1 : 0; return p[i] || (i ? "IN" : "OUT"); }
+/* ---------- v0101courseauto: 구장별 전반·후반 코스명 기억(자동 기록) + 라이브/입력 양방향 동기화 ---------- */
+const COURSE_AUTO_KEY = "jjb_course_names_by_course_v1";
+function courseAutoKey(course){
+  let n = "";
+  try { n = normCourse(course || ""); } catch(_) { n = String(course || "").trim(); }
+  n = String(n || "").trim();
+  return (n && n !== "골프장 미입력") ? n : "";
+}
+function courseAutoMemoryLoad(){
+  try {
+    const o = JSON.parse(localStorage.getItem(COURSE_AUTO_KEY) || "{}");
+    return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+  } catch(_) { return {}; }
+}
+function courseAutoMemorySave(map){
+  try { localStorage.setItem(COURSE_AUTO_KEY, JSON.stringify(map || {})); } catch(_) {}
+}
+function courseAutoPartsOf(raw){
+  return splitCourseNames(raw).map(x => cleanCourseNamePart(x)).filter(Boolean).slice(0, 2);
+}
+function rememberCourseNames(course, frontOrParts, back, at){
+  const k = courseAutoKey(course);
+  if (!k) return "";
+  const parts = Array.isArray(frontOrParts)
+    ? courseAutoPartsOf(frontOrParts.join("/"))
+    : courseAutoPartsOf(joinCourseNames(frontOrParts || "", back || ""));
+  if (!parts.length) return "";
+  const front = parts[0] || "", backName = parts[1] || "";
+  const map = courseAutoMemoryLoad();
+  const stamp = Number(at) || Date.now();
+  const cur = map[k];
+  if (cur && cur.front === front && cur.back === backName) {
+    const nextAt = Math.max(Number(cur.at) || 0, stamp);
+    if (nextAt !== cur.at) { cur.at = nextAt; map[k] = cur; courseAutoMemorySave(map); }
+    return joinCourseNames(front, backName);
+  }
+  map[k] = { front: front, back: backName, at: stamp };
+  courseAutoMemorySave(map);
+  return joinCourseNames(front, backName);
+}
+function seedCourseNameMemory(){
+  const map = courseAutoMemoryLoad();
+  let changed = false;
+  let list = [];
+  try { list = (typeof sorted === "function" && typeof allRounds === "function") ? sorted(allRounds()) : (Array.isArray(rounds) ? rounds.slice() : []); } catch(_) { list = []; }
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    if (!r || r._isLiveDraft) continue;
+    const k = courseAutoKey(r.course);
+    if (!k) continue;
+    let ps = (Array.isArray(r.courses) ? r.courses : []).map(x => cleanCourseNamePart(x)).filter(Boolean).slice(0, 2);
+    if (!ps.length && typeof r.courseNames === "string" && r.courseNames.trim()) ps = courseAutoPartsOf(r.courseNames);
+    if (!ps.length) continue;
+    const stamp = Number(r.createdAt) || (Date.parse(r.date || "") || 0);
+    const cur = map[k];
+    if (cur && (Number(cur.at) || 0) > stamp) continue;
+    if (!cur || cur.front !== (ps[0] || "") || cur.back !== (ps[1] || "")) {
+      map[k] = { front: ps[0] || "", back: ps[1] || "", at: stamp };
+      changed = true;
+    }
+  }
+  if (changed) courseAutoMemorySave(map);
+  return map;
+}
+function courseNamePreset(course){
+  const k = courseAutoKey(course);
+  if (!k) return null;
+  const map = courseAutoMemoryLoad();
+  let hit = map[k];
+  if (!hit || (!hit.front && !hit.back)) { const seeded = seedCourseNameMemory(); hit = seeded[k]; }
+  if (!hit || (!hit.front && !hit.back)) return null;
+  const parts = courseAutoPartsOf(joinCourseNames(hit.front || "", hit.back || ""));
+  if (!parts.length) return null;
+  return { front: parts[0] || "", back: parts[1] || "" };
+}
+function presetToCourseString(pre){ return pre ? joinCourseNames(pre.front || "", pre.back || "") : ""; }
+function syncLiveCourseInputs(){
+  const p = liveCourseNameParts();
+  const fEl = document.getElementById("lv-course-front"), bEl = document.getElementById("lv-course-back");
+  if (fEl && document.activeElement !== fEl) fEl.value = p[0] || "";
+  if (bEl && document.activeElement !== bEl) bEl.value = p[1] || "";
+  document.querySelectorAll('[data-act="live-edit-course"][data-half="0"] .sb-ce-txt').forEach(el => { el.textContent = p[0] || "OUT"; });
+  document.querySelectorAll('[data-act="live-edit-course"][data-half="1"] .sb-ce-txt').forEach(el => { el.textContent = p[1] || "IN"; });
+}
+function autoFillLiveCourseNames(opts){
+  if (!liveDraft || !liveDraft.active) return false;
+  try { if (sbRoomReadOnly()) return false; } catch(_) {}
+  const cur = String(liveDraft.courseNames || "").trim();
+  if (!cur && liveDraft._cnCleared) return false;
+  const pre = courseNamePreset(liveDraft.course);
+  const nextStr = presetToCourseString(pre);
+  const wasAuto = !!(liveDraft._cnAuto && cur && cur === String(liveDraft._cnAutoSrc || ""));
+  if (cur && !wasAuto && !(opts && opts.force === true)) return false;
+  if (!nextStr && !wasAuto) return false;
+  if (cur !== nextStr) {
+    liveDraft.courseNames = nextStr;
+    if (nextStr) { liveDraft._cnAuto = true; liveDraft._cnAutoSrc = nextStr; delete liveDraft._cnCleared; }
+    else { delete liveDraft._cnAuto; delete liveDraft._cnAutoSrc; }
+    if (!opts || opts.save !== false) { try { saveLiveDraft(); } catch(_) {} }
+    try { syncLiveCourseInputs(); } catch(_) {}
+    return true;
+  }
+  return false;
+}
+function syncDraftCourseInputs(){
+  const p = courseAutoPartsOf(draft && draft.courseNames);
+  const inp = document.getElementById("f-cn");
+  if (inp && document.activeElement !== inp) inp.value = joinCourseNames(p[0] || "", p[1] || "");
+  document.querySelectorAll('[data-dthalf="0"]').forEach(el => { el.textContent = p[0] || "OUT"; });
+  document.querySelectorAll('[data-dthalf="1"]').forEach(el => { el.textContent = p[1] || "IN"; });
+}
+function autoFillDraftCourseNames(opts){
+  if (!draft) return false;
+  const cur = String(draft.courseNames || "").trim();
+  if (cur && !(opts && opts.force === true)) return false;
+  const pre = courseNamePreset(draft.course);
+  const nextStr = presetToCourseString(pre);
+  if (!nextStr || nextStr === cur) return false;
+  draft.courseNames = nextStr;
+  try { syncDraftCourseInputs(); } catch(_) {}
+  return true;
+}
+function roundCourseNameParts(r){
+  if (!r) return [];
+  let parts = (Array.isArray(r.courses) ? r.courses : []).map(x => cleanCourseNamePart(x)).filter(Boolean).slice(0, 2);
+  if (!parts.length && typeof r.courseNames === "string" && r.courseNames.trim()) parts = courseAutoPartsOf(r.courseNames);
+  return parts;
+}
+function effectiveRoundCourseParts(r){
+  const p = roundCourseNameParts(r);
+  if (p.length) return p;
+  const pre = courseNamePreset(r && r.course);
+  return pre ? courseAutoPartsOf(presetToCourseString(pre)) : [];
+}
+function effectiveRoundHalfName(r, i, fb){
+  const p = effectiveRoundCourseParts(r);
+  const v = p[i] || "";
+  return v || fb || (i ? "IN" : "OUT");
+}
 const relStr = n => n===0 ? "E" : (n>0?"+":"")+n;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2200)}
 const openPlayer = new Map();
@@ -3644,17 +3783,27 @@ function setLivePar(holeIdx, newPar) {
 }
 
 /* v1231course: 라이브 전반·후반 코스명 저장 → draft + localStorage + 실시간 공유/방 동기화 */
+/* v0101courseauto: 설정 입력칸·헤더칩 즉시 동기화 + 구장별 코스명 기억에 자동 기록 */
 function setLiveCourseNames(front, back, opts){
   if (!liveDraft) return "";
   const next = joinCourseNames(front, back);
   const prev = String(liveDraft.courseNames || "");
-  if (next === prev) return next;
+  if (next === prev) {
+    if (next) { try { rememberCourseNames(liveDraft.course, front, back, Date.now()); } catch(_) {} }
+    else liveDraft._cnCleared = true;
+    try { syncLiveCourseInputs(); } catch(_) {}
+    return next;
+  }
   if (!opts || opts.undo !== false) {
     window.__liveUndoStack = window.__liveUndoStack || [];
     window.__liveUndoStack.push(JSON.stringify({ course: liveDraft.course, courseNames: liveDraft.courseNames, date: liveDraft.date, teeTime: liveDraft.teeTime, par: liveDraft.par, players: liveDraft.players, scores: liveDraft.scores }));
     if (window.__liveUndoStack.length > 20) window.__liveUndoStack.shift();
   }
   liveDraft.courseNames = next;
+  delete liveDraft._cnAuto; delete liveDraft._cnAutoSrc;
+  if (next) { delete liveDraft._cnCleared; try { rememberCourseNames(liveDraft.course, front, back, Date.now()); } catch(_) {} }
+  else liveDraft._cnCleared = true;
+  try { syncLiveCourseInputs(); } catch(_) {}
   if (!opts || opts.save !== false) saveLiveDraft();
   return next;
 }
@@ -4236,6 +4385,7 @@ function viewLiveInput() {
   const isOff = !navigator.onLine;
   const rcCourses = recentCourseChips();
   const rcPlayers = recentPlayerChips();
+  try { autoFillLiveCourseNames({ save: true }); } catch(_) {}
   const cnParts = liveCourseNameParts();
 
   const holeBtn = (i) => {
@@ -4711,7 +4861,7 @@ function viewInput(){
       <div class="field" style="flex-basis:150px"><label class="label" for="f-date">날짜</label><input id="f-date" type="date" value="${esc(draft.date||"")}"></div>
       <div class="field" style="flex-basis:120px"><label class="label" for="f-tee">티업 시간</label><input id="f-tee" type="time" step="60" value="${esc(draft.teeTime||"")}"></div>
       <div class="field" style="flex-basis:100%"><label class="label" for="f-course">골프장</label><input id="f-course" list="course-list" maxlength="40" placeholder="예: 파주CC (영문·한글·코스명 자동 통합)" value="${esc(draft.course||"")}">${courseListHtml()}<div id="course-norm-hint">${courseNormHintHtml(draft.course)}</div></div>
-      <div class="field" style="flex-basis:160px"><label class="label" for="f-cn">코스명 (전반/후반)</label><input id="f-cn" maxlength="30" placeholder="예: 남/서" value="${esc(draft.courseNames||"")}"></div>
+      <div class="field" style="flex-basis:160px"><label class="label" for="f-cn">전반·후반 코스명 (OUT/IN)</label><input id="f-cn" maxlength="30" placeholder="예: IN/OUT 또는 남/서" value="${esc(draft.courseNames||"")}"></div>
     </div>
     <div class="field" style="max-width:240px;flex:none"><label class="label" for="f-fee">그린피 (원)</label><input id="f-fee" inputmode="numeric" placeholder="예: 180,000" value="${draft.greenFee?Number(draft.greenFee).toLocaleString("ko-KR"):""}"></div>
     ${feeHint(draft.course)}
@@ -4962,7 +5112,8 @@ function applyOcr(d){
     }
     draft.course = normCourse(rawC);
   }
-  if(Array.isArray(d.courses)&&d.courses.length) draft.courseNames=d.courses.filter(Boolean).map(String).join("/").slice(0,30);
+  if(Array.isArray(d.courses)&&d.courses.length){ draft.courseNames=d.courses.filter(Boolean).map(String).join("/").slice(0,30); delete draft._cnCleared; try { const _p=courseAutoPartsOf(draft.courseNames); rememberCourseNames(draft.course, _p[0]||"", _p[1]||"", Date.now()); } catch(_) {} }
+  if(!String(draft.courseNames||"").trim() && !draft._cnCleared){ try { autoFillDraftCourseNames(); } catch(_) {} }
   const okPar=Array.isArray(d.par)&&d.par.length===18&&d.par.every(v=>v>=3&&v<=6);
   if(okPar) draft.par=d.par.map(Number);
 
@@ -5136,7 +5287,7 @@ function feeHint(course){
 function holesEditor(){
   const hc = Number(draft.holeCount) === 9 ? 9 : 18;
   const H = [...Array(hc).keys()];
-  const head = `<tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(draftHalf(0,"OUT"))}</th>${hc>9?`${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(draftHalf(1,"IN"))}</th>`:""}<th class="sub">총타수</th></tr>`;
+  const head = `<tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub" data-dthalf="0" data-act="draft-edit-course" data-half="0" title="눌러서 전반 코스명 입력" style="cursor:pointer">${esc(draftHalf(0,"OUT"))}</th>${hc>9?`${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub" data-dthalf="1" data-act="draft-edit-course" data-half="1" title="눌러서 후반 코스명 입력" style="cursor:pointer">${esc(draftHalf(1,"IN"))}</th>`:""}<th class="sub">총타수</th></tr>`;
   const parRow = `<tr class="par"><td class="name">파</td>${H.slice(0,9).map(i=>`<td><input inputmode="numeric" data-par="${i}" value="${draft.par[i]||""}" aria-label="${i+1}번 홀 파"></td>`).join("")}<td class="sub" data-psub="out">${sum(draft.par.slice(0,9))}</td>${hc>9?`${H.slice(9).map(i=>`<td><input inputmode="numeric" data-par="${i}" value="${draft.par[i]||""}" aria-label="${i+1}번 홀 파"></td>`).join("")}<td class="sub" data-psub="in">${sum(draft.par.slice(9))}</td>`:""}<td class="sub" data-psub="tot">${sum(draft.par.slice(0,hc))}</td></tr>`;
   const rows = draft.players.map((n,pi)=>{
     const s = draft.scores[n] || (draft.scores[n]=Array(18).fill(""));
@@ -5504,7 +5655,7 @@ function roundCardHtml(r, opts){
   const hasHoles = r.par && r.players.some(p=>Array.isArray(p.holes));
   return `
       <div class="round-head">
-        <div class="meta"><span class="date">${esc(r.date)}${r.teeTime?` · ${esc(r.teeTime)} 티업`:""}${(adminViewMode !== "mine")&&r.by?` · <b style="color:#1b5e20">작성자: ${esc(adminUsersMap[r.by]?`${adminUsersMap[r.by].name} (@${adminUsersMap[r.by].username})`:((r.by==="efe3ad1a-9779-4c2a-b442-0f4868116460"||r.by==="20a154f4-ce41-4513-ad5e-b0a14d746554")?`대표님 (@${currentUser?.username||'jongbaejung'})`:r.by.slice(0,8)))}</b>`:""}</span><span class="course">${esc(r.course||"골프장 미입력")}${Array.isArray(r.courses)&&r.courses.length?`<span class="course-sub"> · ${esc(r.courses.join("/"))}</span>`:""}</span>${r.greenFee?`<span class="date" style="color:#111827">그린피 <b>${won(r.greenFee)}</b></span>`:""}</div>
+        <div class="meta"><span class="date">${esc(r.date)}${r.teeTime?` · ${esc(r.teeTime)} 티업`:""}${(adminViewMode !== "mine")&&r.by?` · <b style="color:#1b5e20">작성자: ${esc(adminUsersMap[r.by]?`${adminUsersMap[r.by].name} (@${adminUsersMap[r.by].username})`:((r.by==="efe3ad1a-9779-4c2a-b442-0f4868116460"||r.by==="20a154f4-ce41-4513-ad5e-b0a14d746554")?`대표님 (@${currentUser?.username||'jongbaejung'})`:r.by.slice(0,8)))}</b>`:""}</span><span class="course">${esc(r.course||"골프장 미입력")}${(() => { const _rcc = effectiveRoundCourseParts(r); return _rcc.length?`<span class="course-sub"> · ${esc(_rcc.join("/"))}</span>`:""; })()}</span>${r.greenFee?`<span class="date" style="color:#111827">그린피 <b>${won(r.greenFee)}</b></span>`:""}</div>
         <div class="chips" style="align-items:center">${roundActionChips(r)}</div>
       </div>
       <div class="totals"${detailMode ? "" : ` data-act="open" data-id="${r.id}" style="cursor:pointer"`}>${totals.map(x=>`<div class="tot ${x.t===best?"win":""}">${esc(x.n)} <b>${x.t?x.t:"-"}</b>${x.t?`<span class="rel">${relStr(x.t-pt)}</span>`:""}</div>`).join("")}</div>
@@ -5622,7 +5773,7 @@ function roundDetail(r,hasHoles){
       <button class="btn" style="width:100%;margin:0 0 12px;padding:12px 14px;font-weight:800;font-size:14.5px;background:#f0f5f1;border:1.5px solid #7cc47f;color:#1e5429;border-radius:10px;justify-content:center" data-act="score-edit" data-id="${r.id}">📸 스코어카드 · 사진으로 수정하기 (라이브 화면)</button>
       <div class="row" style="align-items:flex-end">
         <div class="field" style="flex:1 1 200px"><label class="label" for="ed-course-${r.id}">골프장 이름</label><input id="ed-course-${r.id}" maxlength="40" value="${esc(r.course||"")}"></div>
-        <div class="field" style="flex:1 1 140px"><label class="label" for="ed-cn-${r.id}">코스명 (전반/후반)</label><input id="ed-cn-${r.id}" placeholder="예: 남/서" maxlength="30" value="${esc((Array.isArray(r.courses)?r.courses:[]).join("/"))}"></div>
+        <div class="field" style="flex:1 1 140px"><label class="label" for="ed-cn-${r.id}">코스명 (전반/후반)</label><input id="ed-cn-${r.id}" placeholder="예: IN/OUT 또는 남/서" maxlength="30" value="${esc(effectiveRoundCourseParts(r).join("/"))}"></div>
         <div style="flex-basis:100%;height:0"></div>
         ${r.players.map((pl,i)=>`<div class="field" style="flex:1 1 110px"><label class="label" for="ed-pn-${r.id}-${i}">이름 ${i+1}</label><input id="ed-pn-${r.id}-${i}" maxlength="12" value="${esc(pl.name)}"></div>`).join("")}
         <div style="flex-basis:100%;height:0"></div>
@@ -5692,7 +5843,7 @@ function scoreEditor(r){
   let html="";
   if(d.par && hp.length){
     const pin=i=>`<td><input inputmode="numeric" data-epar="${i}" value="${d.par[i]||""}" aria-label="${i+1}번 홀 파"></td>`;
-    const head=`<tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(halfName(r,0,"OUT"))}</th>${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(halfName(r,1,"IN"))}</th><th class="sub">합계</th></tr>`;
+    const head=`<tr class="hole"><th class="name">홀</th>${H.slice(0,9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(effectiveRoundHalfName(r,0,"OUT"))}</th>${H.slice(9).map(i=>`<th>${i+1}</th>`).join("")}<th class="sub">${esc(effectiveRoundHalfName(r,1,"IN"))}</th><th class="sub">합계</th></tr>`;
     const parRow=`<tr class="par"><td class="name">파</td>${H.slice(0,9).map(pin).join("")}<td class="sub" data-epsub="out">${sum(d.par.slice(0,9))}</td>${H.slice(9).map(pin).join("")}<td class="sub" data-epsub="in">${sum(d.par.slice(9))}</td><td class="sub" data-epsub="tot">${sum(d.par)}</td></tr>`;
     const rows=hp.map(({x,i:pi})=>{ const s=x.holes, nm=r.players[pi]?.name||"";
       const cell=i=>`<td><input inputmode="numeric" data-es="${pi}" data-h="${i}" value="${s[i]||""}" aria-label="${esc(nm)} ${i+1}번 홀 타수"></td>`;
@@ -5807,7 +5958,8 @@ async function makeStory(id, memoArg){
     const pt=parTotal(r);
     const facts=r.players.map(p=>{ const t=playerTotal(p); return `${p.name} ${t?t+"타("+relStr(t-pt)+")":"기록 없음"}`; }).join(", ");
     const fun=roundFun(r).map(l=>"- "+l.t).join("\n");
-    const cn=Array.isArray(r.courses)&&r.courses.length?" ("+r.courses.join("/")+")":"";
+    const _rcnP=effectiveRoundCourseParts(r);
+    const cn=_rcnP.length?" ("+_rcnP.join("/")+")":"";
     const tsc=r.players.map(p=>({n:p.name,t:playerTotal(p),h:r.par&&Array.isArray(p.holes)&&p.holes.length===18&&p.holes.every(v=>v>0)?p.holes:null})).filter(x=>x.t);
     let teamTbl="";
     if(tsc.length===4) [[0,1,2,3],[0,2,1,3],[0,3,1,2]].forEach(([a,b,c,d])=>{
@@ -5852,11 +6004,12 @@ const SIGN="\n— 정종배 스코어북";
 function roundText(r){
   const pt=parTotal(r);
   const ts=r.players.map(p=>({p,t:playerTotal(p)})).sort((a,b)=>(a.t||999)-(b.t||999));
-  const cn=Array.isArray(r.courses)&&r.courses.length?` (${r.courses.join("/")})`:"";
+  const _rcn=effectiveRoundCourseParts(r);
+  const cn=_rcn.length?` (${_rcn.join("/")})`:"";
   let s=`⛳ ${dotDate(r.date)} ${r.course||""}${cn}${r.teeTime?` · ${r.teeTime} 티업`:""}\n`;
   let rank=0, prev=null;
   ts.forEach((x,i)=>{ if(x.t!==prev){ rank=i+1; prev=x.t; }
-    const h=Array.isArray(x.p.holes)&&x.p.holes.length===18&&x.p.holes.every(v=>v>0)?` · ${halfName(r,0)} ${sum(x.p.holes.slice(0,9))} / ${halfName(r,1)} ${sum(x.p.holes.slice(9))}`:"";
+    const h=Array.isArray(x.p.holes)&&x.p.holes.length===18&&x.p.holes.every(v=>v>0)?` · ${effectiveRoundHalfName(r,0)} ${sum(x.p.holes.slice(0,9))} / ${effectiveRoundHalfName(r,1)} ${sum(x.p.holes.slice(9))}`:"";
     s+=x.t?`${rank}등 ${x.p.name} ${x.t}타 (${relStr(x.t-pt)})${h}\n`:`${x.p.name} -\n`; });
   if(r.story) s+=`\n📖 ${r.story}\n`;
   const fl=roundFun(r);
@@ -6181,7 +6334,7 @@ function renderScorecardToCanvas(r){
     const colTW = 64;
     const colSW = 74; // 104 + 486 + 64 + 74 = 728
     const colTotW = colTW + colSW;
-    const _cSrc = String(r.courseNames || (Array.isArray(r.courses) ? r.courses.filter(Boolean).join("/") : "") || "");
+    const _cSrc = String(r.courseNames || (Array.isArray(r.courses) ? r.courses.filter(Boolean).join("/") : "") || (typeof effectiveRoundCourseParts === "function" ? effectiveRoundCourseParts(r).join("/") : "") || "");
     const _cParts = _cSrc.split(/[·\/,\|]+/).map(s => s.trim()).filter(Boolean);
 
     const drawHalfTable = (isFront) => {
@@ -7044,7 +7197,7 @@ function scorecardView(r,open){
     const wmHalf = hasWm ? sum(idx.map(i => Number(r.whiteMeters[i]) || 0)) : 0;
     const lmHalf = hasLm ? sum(idx.map(i => Number(r.ladyMeters[i]) || 0)) : 0;
     return `<div class="sx-scroll"><table class="sx" style="min-width:440px"><colgroup><col class="l">${idx.map(()=>"<col>").join("")}<col class="t"><col class="g"></colgroup>
-      <tr><th class="l">${esc(halfName(r,last?1:0,"HOLE"))}</th>${idx.map(i=>`<th>${i+1}</th>`).join("")}<th class="t">T</th><th class="g">타수</th></tr>
+      <tr><th class="l">${esc(effectiveRoundHalfName(r,last?1:0,last?"IN":"OUT"))}</th>${idx.map(i=>`<th>${i+1}</th>`).join("")}<th class="t">T</th><th class="g">타수</th></tr>
       <tr class="par"><td class="l">Par</td>${idx.map(i=>`<td>${r.par[i]}</td>`).join("")}<td class="t">${sum(r.par.slice(off,off+9))}</td><td class="g">${sum(r.par.slice(off,off+9))}</td></tr>
       ${hasWm ? `<tr style="background:#f8fafc;color:#475569;font-size:11px"><td class="l">화이트(m)</td>${idx.map(i=>`<td>${Number(r.whiteMeters[i])>0?Number(r.whiteMeters[i]):"·"}</td>`).join("")}<td class="t">-</td><td class="g">${wmHalf||""}</td></tr>` : ""}
       ${hasLm ? `<tr style="background:#fdf2f8;color:#9d174d;font-size:11px"><td class="l">레이디(m)</td>${idx.map(i=>`<td>${Number(r.ladyMeters[i])>0?Number(r.ladyMeters[i]):"·"}</td>`).join("")}<td class="t">-</td><td class="g">${lmHalf||""}</td></tr>` : ""}
@@ -8771,7 +8924,7 @@ document.addEventListener("click", async e=>{
   }
   if(a==="demo-on"){ showDemo=true; render(); }
   if(a==="demo-off"){ showDemo=false; render(); }
-  if(a==="reset"){ Object.assign(draft,{course:"",courseNames:"",greenFee:"",players:[],scores:{},totals:{},par:DEFAULT_PAR.slice(),photos:[],videos:[],fromPhoto:false}); ocr={busy:false,msg:"",preview:""}; render(); window.scrollTo(0,0); }
+  if(a==="reset"){ Object.assign(draft,{course:"",courseNames:"",greenFee:"",players:[],scores:{},totals:{},par:DEFAULT_PAR.slice(),photos:[],videos:[],fromPhoto:false}); delete draft._cnCleared; ocr={busy:false,msg:"",preview:""}; render(); window.scrollTo(0,0); }
   if(a==="norm-draft-course"){ draft.course=normCourse(draft.course); render(); }
   if(a==="rm-mem"){ draft.photos.splice(+t.dataset.i,1); render(); }
   if(a==="rm-mem-vid"){ const removed=draft.videos?.splice(+t.dataset.i,1)[0]; deleteVideoFromCloud(removed); render(); }
@@ -8805,6 +8958,7 @@ document.addEventListener("click", async e=>{
       delete updated.caddieFee;
       updated.story = generateSmartStory(updated, rounds);
       await saveRound(updated);
+      try { rememberCourseNames(updated.course, cv[0] || "", cv[1] || "", Date.now()); } catch(_) {}
       editingRoundId = null;
       toast("수정 내용과 새로운 라운드 이야기를 저장했어요");
     }
@@ -8838,7 +8992,7 @@ document.addEventListener("click", async e=>{
       date: r.date || nowKst().slice(0,10),
       teeTime: r.teeTime || "",
       course: r.course || "",
-      courseNames: r.courseNames || (Array.isArray(r.courses) ? r.courses.filter(Boolean).join("/") : ""),
+      courseNames: effectiveRoundCourseParts(r).join("/"),
       greenFee: r.greenFee || null,
       par,
       whiteMeters: Array.isArray(r.whiteMeters) && r.whiteMeters.length === 18 ? r.whiteMeters.slice() : Array(18).fill(""),
@@ -9113,6 +9267,11 @@ document.addEventListener("click", async e=>{
     draft.holeCount = Number(t.dataset.hc) === 9 ? 9 : 18;
     render(); return;
   }
+  if(a==="draft-edit-course"){
+    const el = $("#f-cn");
+    if (el) { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch(_) {} el.focus(); try { el.select(); } catch(_) {} }
+    return;
+  }
   if(a==="live-toggle-setup"){
     if(liveDraft && liveDraft.showSetup){
       const dEl = $("#lv-date"), tEl = $("#lv-tee"), cEl = $("#lv-course"), fEl = $("#lv-fee"), caEl = $("#lv-cart-fee"), cdEl = $("#lv-caddie-fee"), otEl = $("#lv-other-fee"), fmEl = $("#lv-fee-memo");
@@ -9130,7 +9289,7 @@ document.addEventListener("click", async e=>{
     liveDraft.showSetup = !liveDraft.showSetup; saveLiveDraft(); render(); return;
   }
   if(a==="live-toggle-table"){ liveDraft.showTable = !liveDraft.showTable; saveLiveDraft(); render(); return; }
-  if(a==="live-set-course"){ liveDraft.course = t.dataset.c || ""; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); render(); return; }
+  if(a==="live-set-course"){ liveDraft.course = t.dataset.c || ""; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); if (!String(liveDraft.courseNames || "").trim()) delete liveDraft._cnCleared; try { autoFillLiveCourseNames({ save: false }); } catch(_) {} saveLiveDraft(); render(); return; }
   if(a==="live-add-known"){ addLivePlayer(t.dataset.n); return; }
   if(a==="live-add-player"){ addLivePlayer($("#lv-player")?.value); return; }
   if(a==="live-rm-player"){
@@ -9596,6 +9755,9 @@ document.addEventListener("click", async e=>{
     if(cdEl) liveDraft.caddieFee = String(cdEl.value || "").replace(/\D/g, "");
     if(otEl) liveDraft.otherFee = String(otEl.value || "").replace(/\D/g, "");
     if(fmEl) liveDraft.feeMemo = String(fmEl.value || "").trim();
+    const _lvCf = $("#lv-course-front"), _lvCb = $("#lv-course-back");
+    if (_lvCf || _lvCb) liveDraft.courseNames = joinCourseNames(_lvCf ? _lvCf.value : "", _lvCb ? _lvCb.value : "");
+    if (!String(liveDraft.courseNames || "").trim() && !liveDraft._cnCleared) { try { autoFillLiveCourseNames({ save: false }); } catch(_) {} }
     const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
     const course = String(liveDraft.course || "").trim() || "골프장 미입력";
     const date = /^\d{4}-\d{2}-\d{2}$/.test(liveDraft.date||"") ? liveDraft.date : nowKst().slice(0,10);
@@ -9637,7 +9799,11 @@ document.addEventListener("click", async e=>{
       }
     }
     const holePenalties = (liveDraft.holePenalties && typeof liveDraft.holePenalties === "object") ? JSON.parse(JSON.stringify(liveDraft.holePenalties)) : {};
-    const liveCourses = splitCourseNames(liveDraft.courseNames).slice(0, 3);
+    let liveCourses = splitCourseNames(liveDraft.courseNames).slice(0, 3);
+    if (!liveCourses.length && !liveDraft._cnCleared) {
+      const _lvPre = courseNamePreset(liveDraft.course);
+      if (_lvPre) { liveCourses = courseAutoPartsOf(presetToCourseString(_lvPre)); if (liveCourses.length) liveDraft.courseNames = liveCourses.join("/"); }
+    }
     const r = orig ? {
       ...orig,
       holeCount: hc,
@@ -9696,6 +9862,7 @@ document.addEventListener("click", async e=>{
       toast("저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
       return;
     }
+    try { const _rcs = (Array.isArray(r.courses) ? r.courses : []); rememberCourseNames(r.course, _rcs[0] || "", _rcs[1] || "", Date.now()); } catch(_) {}
     const wasEdit = !!orig;
     const oldSid = liveDraft?.liveShareId;
     const oldPin = String(liveDraft?.livePin || "").trim();
@@ -9740,7 +9907,7 @@ document.addEventListener("input", e=>{
   if(!liveDraft || !liveDraft.active) return;
   if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); }
   if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); }
-  if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); }
+  if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); if (!String(liveDraft.courseNames || "").trim()) delete liveDraft._cnCleared; try { autoFillLiveCourseNames({ save: false }); } catch(_) {} try { const _lp = liveCourseNameParts(); if (_lp.length) rememberCourseNames(liveDraft.course, _lp[0] || "", _lp[1] || "", Date.now()); } catch(_) {} saveLiveDraft(); }
   if(e.target.id==="lv-course-front" || e.target.id==="lv-course-back"){
     const fEl = $("#lv-course-front"), bEl = $("#lv-course-back");
     const next = joinCourseNames(fEl ? fEl.value : "", bEl ? bEl.value : "");
@@ -9752,11 +9919,13 @@ document.addEventListener("input", e=>{
         if (window.__liveUndoStack.length > 20) window.__liveUndoStack.shift();
       }
       liveDraft.courseNames = next;
+      delete liveDraft._cnAuto; delete liveDraft._cnAutoSrc;
+      if (next) delete liveDraft._cnCleared; else liveDraft._cnCleared = true;
       const _cp = splitCourseNames(next);
       document.querySelectorAll('[data-act="live-edit-course"][data-half="0"] .sb-ce-txt').forEach(el => { el.textContent = _cp[0] || "OUT"; });
       document.querySelectorAll('[data-act="live-edit-course"][data-half="1"] .sb-ce-txt').forEach(el => { el.textContent = _cp[1] || "IN"; });
       clearTimeout(window.__lvCnSaveT);
-      window.__lvCnSaveT = setTimeout(() => { try { saveLiveDraft(); } catch(_) {} }, 250);
+      window.__lvCnSaveT = setTimeout(() => { try { saveLiveDraft(); } catch(_) {} try { rememberCourseNames(liveDraft.course, fEl ? fEl.value : "", bEl ? bEl.value : "", Date.now()); } catch(_) {} try { updateLiveScorecardPreview(); } catch(_) {} }, 250);
     }
     return;
   }
@@ -9831,12 +10000,13 @@ document.addEventListener("change", async e=>{
   if(liveDraft && liveDraft.active){
     if(e.target.id==="lv-date"){ liveDraft.date = e.target.value; saveLiveDraft(); render(); return; }
     if(e.target.id==="lv-tee"){ liveDraft.teeTime = e.target.value; saveLiveDraft(); return; }
-    if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); saveLiveDraft(); render(); return; }
+    if(e.target.id==="lv-course"){ liveDraft.course = e.target.value; delete liveDraft._presetApplied; applyCoursePreset(liveDraft.course, false); if (!String(liveDraft.courseNames || "").trim()) delete liveDraft._cnCleared; try { autoFillLiveCourseNames({ save: false }); } catch(_) {} try { const _lp = liveCourseNameParts(); if (_lp.length) rememberCourseNames(liveDraft.course, _lp[0] || "", _lp[1] || "", Date.now()); } catch(_) {} saveLiveDraft(); render(); return; }
     if(e.target.id==="lv-course-front" || e.target.id==="lv-course-back"){
       clearTimeout(window.__lvCnSaveT);
       window.__lvCnUndoOpen = false;
       const fEl = $("#lv-course-front"), bEl = $("#lv-course-back");
       setLiveCourseNames(fEl ? fEl.value : "", bEl ? bEl.value : "", { undo: true });
+      try { updateLiveScorecardPreview(); } catch(_) {}
       saveLiveDraft(); render(); return;
     }
     if(e.target.id==="lv-fee"){ liveDraft.greenFee = String(e.target.value || "").replace(/\D/g, ""); clearTimeout(window.__lvDraftSaveT); saveLiveDraft(); return; }
@@ -9907,7 +10077,8 @@ document.addEventListener("change", async e=>{
             const baseC = String(out.course).trim().replace(/\s*\([^)]*\)\s*$/, "").trim();
             const subC = Array.isArray(out.courses) ? out.courses.map(x => String(x || "").trim()).filter(Boolean).join("·") : "";
             liveDraft.course = baseC.slice(0, 40);
-            if (subC) liveDraft.courseNames = subC;
+            if (subC) { liveDraft.courseNames = subC; delete liveDraft._cnAuto; delete liveDraft._cnAutoSrc; delete liveDraft._cnCleared; try { const _sp = splitCourseNames(subC); rememberCourseNames(liveDraft.course, _sp[0] || "", _sp[1] || "", Date.now()); } catch(_) {} }
+            else if (!String(liveDraft.courseNames || "").trim() && !liveDraft._cnCleared) { try { autoFillLiveCourseNames({ save: false }); } catch(_) {} }
             filled.push(`구장(${liveDraft.course})`);
           }
           if (Array.isArray(out.players) && out.players.length) {
@@ -10023,7 +10194,8 @@ JSON 형식만 출력: {"date":"2026-12-24","teeTime":"08:00","course":"골프�
             const baseC = String(out.course).trim().replace(/\s*\([^)]*\)\s*$/, "").trim();
             const subC = Array.isArray(out.courses) ? out.courses.map(x => String(x || "").trim()).filter(Boolean).join("·") : "";
             if (!String(liveDraft.course || "").trim()) liveDraft.course = baseC.slice(0, 40);
-            if (subC && !String(liveDraft.courseNames || "").trim()) liveDraft.courseNames = subC;
+            if (subC && !String(liveDraft.courseNames || "").trim()) { liveDraft.courseNames = subC; delete liveDraft._cnAuto; delete liveDraft._cnAutoSrc; delete liveDraft._cnCleared; try { const _sp = splitCourseNames(subC); rememberCourseNames(liveDraft.course, _sp[0] || "", _sp[1] || "", Date.now()); } catch(_) {} }
+            else if (!String(liveDraft.courseNames || "").trim() && !liveDraft._cnCleared) { try { autoFillLiveCourseNames({ save: false }); } catch(_) {} }
           }
           liveDraft.players = (Array.isArray(liveDraft.players) ? liveDraft.players : []).filter(n => typeof n === "string" && n && !n.startsWith("[obje"));
           if (liveDraft.scores) Object.keys(liveDraft.scores).forEach(k => { if (k.startsWith("[obje")) delete liveDraft.scores[k]; });
@@ -10643,10 +10815,10 @@ document.addEventListener("input", e=>{
   const el=e.target;
   if(el.id==="f-date") draft.date=el.value;
   if(el.id==="f-tee") draft.teeTime=el.value;
-  if(el.id==="f-course"){ draft.course=el.value; const h=$("#course-norm-hint"); if(h) h.innerHTML=courseNormHintHtml(draft.course); }
+  if(el.id==="f-course"){ draft.course=el.value; const h=$("#course-norm-hint"); if(h) h.innerHTML=courseNormHintHtml(draft.course); try { autoFillDraftCourseNames(); } catch(_) {} }
   if(el.id==="f-fee"){ const d=el.value.replace(/\D/g,"").slice(0,8); draft.greenFee=d; el.value=d?Number(d).toLocaleString("ko-KR"):""; }
   if(el.id && el.id.startsWith("ed-fee-")){ const d=el.value.replace(/\D/g,"").slice(0,8); el.value=d?Number(d).toLocaleString("ko-KR"):""; }
-  if(el.id==="f-cn") draft.courseNames=el.value;
+  if(el.id==="f-cn"){ draft.courseNames=el.value; if (String(el.value || "").trim()) delete draft._cnCleared; else draft._cnCleared = true; const _dp=courseAutoPartsOf(el.value); document.querySelectorAll('[data-dthalf="0"]').forEach(x=>{ x.textContent=_dp[0]||"OUT"; }); document.querySelectorAll('[data-dthalf="1"]').forEach(x=>{ x.textContent=_dp[1]||"IN"; }); }
   if(editDraft && el.dataset.epar!==undefined){ const v=el.value.replace(/\D/g,"").slice(0,1); el.value=v; editDraft.par[+el.dataset.epar]=+v||0;
     const ps=(k,val)=>{ const c=document.querySelector(`[data-epsub="${k}"]`); if(c) c.textContent=val||""; };
     ps("out",sum(editDraft.par.slice(0,9))); ps("in",sum(editDraft.par.slice(9))); ps("tot",sum(editDraft.par)); }
@@ -10731,12 +10903,15 @@ async function doSave(btn){
     if(missing.length){ toast(`${missing[0]}님의 총타수를 넣어 주세요`); return; }
     players = draft.players.map(n=>({name:n, total:+draft.totals[n]}));
   }
-  const r = { id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), holeCount: hc, date:draft.date, teeTime:draft.teeTime||null, course:draft.course.trim(), courses:String(draft.courseNames||"").split(/[\/,·]/).map(x=>x.trim()).filter(Boolean).slice(0,3), photos:(draft.photos||[]).slice(), videos:(draft.videos||[]).slice(), greenFee: draft.greenFee?+draft.greenFee:null, 
+  if (!splitCourseNames(draft.courseNames).length && !draft._cnCleared) { try { autoFillDraftCourseNames(); } catch(_) {} }
+  const draftCourses = splitCourseNames(draft.courseNames).slice(0, 3);
+  const r = { id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), holeCount: hc, date:draft.date, teeTime:draft.teeTime||null, course:draft.course.trim(), courses:draftCourses, photos:(draft.photos||[]).slice(), videos:(draft.videos||[]).slice(), greenFee: draft.greenFee?+draft.greenFee:null, 
     par: draft.mode==="holes" ? draft.par.slice(0, hc) : null, players, createdAt: Date.now() };
   btn.disabled=true;
   try{
     await saveRound(r);
-    Object.assign(draft,{course:"",courseNames:"",greenFee:"",players:[],scores:{},totals:{},par:DEFAULT_PAR.slice(),photos:[],videos:[],fromPhoto:false}); ocr={busy:false,msg:"",preview:""};
+    try { rememberCourseNames(r.course, draftCourses[0] || "", draftCourses[1] || "", Date.now()); } catch(_) {}
+    Object.assign(draft,{course:"",courseNames:"",greenFee:"",players:[],scores:{},totals:{},par:DEFAULT_PAR.slice(),photos:[],videos:[],fromPhoto:false}); delete draft._cnCleared; ocr={busy:false,msg:"",preview:""};
     showDemo=false; tab="rounds"; render(); toast("라운드를 저장했어요");
   }catch(err){ btn.disabled=false; toast("저장하지 못했어요. 편집 권한이 있는지 확인해 주세요"); }
 }
