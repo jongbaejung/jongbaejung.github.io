@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="0102sceneopen">
+<meta name="hub-version" content="0102scorecard">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -2224,6 +2224,239 @@ textarea.inp{min-height:74px;resize:vertical}
     return rows ? `${core}\n\n${rows}` : core;
   }
 
+  /* ===== v0102scorecard: 스코어북 라운드(라이브·저장) → 스코어카드 이미지(Canvas, 폭 1400px) 자동 생성 → 장면 사진 맨 끝에 등록 ===== */
+  const TR_SC_FONT = "'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',sans-serif";
+  function trScFont(sz, wt) { return `${wt || 700} ${sz}px ${TR_SC_FONT}`; }
+  function trScRelText(diff) {
+    if (!Number.isFinite(diff)) return "–";
+    if (diff === 0) return "E";
+    return diff > 0 ? "+" + diff : String(diff);
+  }
+  function trScHoleBadge(score, par) {
+    // 버디 이하 = 붉은·주황 계열 / 파 = 중립 회색 / 보기 = 파랑 / 더블보기 이상 = 네이비
+    if (!(Number(score) > 0)) return { bg: "#f1f5f9", fg: "#94a3b8", text: "–" };
+    const d = Number(score) - (Number(par) || 4);
+    if (d <= -3) return { bg: "#6d28d9", fg: "#ffffff", text: String(score) }; // 알바트로스 이하
+    if (d === -2) return { bg: "#c2410c", fg: "#ffffff", text: String(score) }; // 이글
+    if (d === -1) return { bg: "#dc2626", fg: "#ffffff", text: String(score) }; // 버디
+    if (d === 0) return { bg: "#e2e8f0", fg: "#0f172a", text: String(score) }; // 파
+    if (d === 1) return { bg: "#1d4ed8", fg: "#ffffff", text: String(score) }; // 보기
+    return { bg: "#0f172a", fg: "#fca5a5", text: String(score) }; // 더블보기 이상
+  }
+  function trScNowText() {
+    const d = new Date(); const p = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function renderScorecardCanvas(r, fromLive) {
+    if (typeof document === "undefined") return null;
+    const hc = Number(r && r.holeCount) === 9 ? 9 : 18;
+    const course = String((r && r.course) || "").trim() || "골프장";
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String((r && r.date) || "")) ? String(r.date) : "";
+    const par = Array.isArray(r && r.par) && r.par.length >= 9 ? r.par : [];
+    const entries = roundPlayerEntries(r || {});
+    if (!entries.length || !entries.some(e => (e.holes || []).some(v => Number(v) > 0))) return null;
+    const cs = Array.isArray(r && r.courses) ? r.courses.map(x => String(x || "").trim()).filter(Boolean) : [];
+    const outName = cs[0] || "OUT";
+    const inName = hc === 18 ? (cs[1] || "IN") : "";
+
+    const W = 1400, PAD = 48, contentW = W - PAD * 2;
+    const nameW = 168;
+    const holeW = hc === 18 ? 50 : 86;
+    const subCols = hc === 18 ? ["out", "in", "tot", "rel"] : ["out", "tot", "rel"];
+    const subW = Math.floor((contentW - nameW - hc * holeW) / subCols.length);
+    const tableW = nameW + hc * holeW + subW * subCols.length;
+    const x0 = PAD + Math.max(0, Math.floor((contentW - tableW) / 2));
+
+    const HEAD_H = 152, ROW_A = 46, ROW_B = 40, PAR_H = 48, ROW_H = 54, FOOT_H = 70;
+    const tableTop = HEAD_H + 26;
+    const tableBottom = tableTop + ROW_A + ROW_B + PAR_H + entries.length * ROW_H;
+    const H = tableBottom + FOOT_H;
+
+    let c = null;
+    try { c = document.createElement("canvas"); } catch (_) { c = null; }
+    if (!c || !c.getContext) return null;
+    c.width = W; c.height = H;
+    try { c.style.colorScheme = "light"; } catch (_) {}
+    const g = c.getContext("2d");
+    if (!g) return null;
+
+    const rr = (x, y, w, h, rad) => {
+      const k = Math.max(0, Math.min(rad, w / 2, h / 2));
+      g.beginPath();
+      g.moveTo(x + k, y); g.lineTo(x + w - k, y); g.quadraticCurveTo(x + w, y, x + w, y + k);
+      g.lineTo(x + w, y + h - k); g.quadraticCurveTo(x + w, y + h, x + w - k, y + h);
+      g.lineTo(x + k, y + h); g.quadraticCurveTo(x, y + h, x, y + h - k);
+      g.lineTo(x, y + k); g.quadraticCurveTo(x, y, x + k, y); g.closePath();
+    };
+    const mid = (txt, cx2, cy2, sz, wt, color) => {
+      g.font = trScFont(sz, wt); g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(String(txt), cx2, cy2 + 1);
+    };
+    const fit = (txt, maxW, sz, wt) => {
+      let t = String(txt == null ? "" : txt);
+      g.font = trScFont(sz, wt);
+      if (g.measureText(t).width <= maxW) return t;
+      while (t.length > 1 && g.measureText(t + "…").width > maxW) t = t.slice(0, -1);
+      return t + "…";
+    };
+
+    // 배경: 다크 모드와 무관하게 항상 흰 카드
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
+
+    // 헤더 밴드(네이비 → 그린) + 앰버 포인트 라인
+    const grad = g.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, "#0b1e3a"); grad.addColorStop(0.55, "#12406b"); grad.addColorStop(1, "#14532d");
+    g.fillStyle = grad; g.fillRect(0, 0, W, HEAD_H);
+    g.fillStyle = "#fbbf24"; g.fillRect(0, HEAD_H - 6, W, 6);
+
+    g.textBaseline = "middle";
+    g.font = trScFont(48, 900); g.fillStyle = "#ffffff"; g.textAlign = "left";
+    g.fillText(fit("⛳ " + course, contentW - 320, 48, 900), PAD, 52);
+    if (date) { g.font = trScFont(34, 800); g.fillStyle = "#fde68a"; g.textAlign = "right"; g.fillText(date, W - PAD, 54); }
+
+    let chipX = PAD; const chipY = 113;
+    const chip = (label, bg, fg) => {
+      g.font = trScFont(24, 800); g.textAlign = "left"; g.textBaseline = "middle";
+      const tw = g.measureText(label).width;
+      rr(chipX, chipY - 20, tw + 30, 40, 12); g.fillStyle = bg; g.fill();
+      g.fillStyle = fg; g.fillText(label, chipX + 15, chipY + 1);
+      chipX += tw + 30 + 12;
+    };
+    chip("OUT · " + outName, "#fde68a", "#1e293b");
+    if (hc === 18) chip("IN · " + inName, "#bbf7d0", "#14532d");
+    chip(hc + "홀 기준", "#e2e8f0", "#0f172a");
+    if (fromLive) chip("진행 중", "#f97316", "#ffffff");
+
+    // 표 열 위치
+    const cols = []; let gx = x0;
+    cols.push({ x: gx, w: nameW, kind: "name" }); gx += nameW;
+    for (let i = 0; i < hc; i++) { cols.push({ x: gx, w: holeW, kind: "hole", h: i }); gx += holeW; }
+    subCols.forEach(sk => { cols.push({ x: gx, w: subW, kind: "sub", s: sk }); gx += subW; });
+    const tableRight = gx;
+    const yA = tableTop, yB = tableTop + ROW_A, yHdrEnd = yB + ROW_B;
+
+    // --- 헤더: Row A(그룹 밴드) + Row B(홀 번호) ---
+    g.fillStyle = "#0f172a"; g.fillRect(x0, yA, tableW, ROW_A);
+    g.fillStyle = "#1e3a5f"; g.fillRect(x0 + nameW, yB, hc * holeW, ROW_B);
+    g.fillStyle = "#0f172a"; g.fillRect(x0, yA, nameW, ROW_A + ROW_B);
+    mid("선수", x0 + nameW / 2, yA + (ROW_A + ROW_B) / 2, 25, 800, "#ffffff");
+    mid("OUT · " + outName, x0 + nameW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
+    if (hc === 18) mid("IN · " + inName, x0 + nameW + 9 * holeW + subW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
+    cols.filter(cl => cl.kind === "hole").forEach(cl => mid(String(cl.h + 1), cl.x + cl.w / 2, yB + ROW_B / 2, 24, 800, "#e2e8f0"));
+    cols.filter(cl => cl.kind === "sub").forEach(cl => {
+      g.fillStyle = "#14532d"; g.fillRect(cl.x, yA, cl.w, ROW_A + ROW_B);
+      const lab = cl.s === "out" ? (hc === 18 ? "전반" : "OUT") : (cl.s === "in" ? "후반" : (cl.s === "tot" ? "합계" : "파 대비"));
+      mid(lab, cl.x + cl.w / 2, yA + (ROW_A + ROW_B) / 2, 22, 800, "#ffffff");
+    });
+    g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(x0, yB + 0.5); g.lineTo(tableRight, yB + 0.5); g.stroke();
+
+    // --- PAR 행 ---
+    const parAt = i => (par.length ? (Number(par[i]) || 4) : 4);
+    let parFront = 0, parBack = 0;
+    for (let i = 0; i < hc; i++) { if (i < 9) parFront += parAt(i); else parBack += parAt(i); }
+    g.fillStyle = "#eef2f7"; g.fillRect(x0, yHdrEnd, tableW, PAR_H);
+    g.textAlign = "left"; g.textBaseline = "middle";
+    g.font = trScFont(27, 900); g.fillStyle = "#0f172a"; g.fillText("PAR", x0 + 18, yHdrEnd + PAR_H / 2 + 1);
+    cols.filter(cl => cl.kind === "hole").forEach(cl => mid(String(parAt(cl.h)), cl.x + cl.w / 2, yHdrEnd + PAR_H / 2, 26, 800, "#0f172a"));
+    cols.filter(cl => cl.kind === "sub").forEach(cl => {
+      const v = cl.s === "out" ? parFront : (cl.s === "in" ? parBack : (cl.s === "tot" ? parFront + parBack : null));
+      mid(v == null ? "–" : String(v), cl.x + cl.w / 2, yHdrEnd + PAR_H / 2, 26, 800, v == null ? "#94a3b8" : "#0f172a");
+    });
+
+    // --- 선수별 행 ---
+    entries.forEach((e, ei) => {
+      const ry = yHdrEnd + PAR_H + ei * ROW_H;
+      g.fillStyle = (ei % 2 === 0) ? "#ffffff" : "#f8fafc"; g.fillRect(x0, ry, tableW, ROW_H);
+      g.fillStyle = "#e2e8f0"; g.fillRect(x0, ry + ROW_H - 1, tableW, 1);
+      g.textAlign = "left"; g.textBaseline = "middle";
+      g.font = trScFont(27, 800); g.fillStyle = "#0f172a";
+      g.fillText(fit(e.name, nameW - 30, 27, 800), x0 + 16, ry + ROW_H / 2 + 1);
+      cols.filter(cl => cl.kind === "hole").forEach(cl => {
+        const sc = Number(e.holes[cl.h]) || 0;
+        const b = trScHoleBadge(sc, parAt(cl.h));
+        const bw = Math.min(cl.w - 8, 50), bh = 38;
+        const bx = cl.x + (cl.w - bw) / 2, by = ry + (ROW_H - bh) / 2;
+        rr(bx, by, bw, bh, 9); g.fillStyle = b.bg; g.fill();
+        mid(b.text, cl.x + cl.w / 2, ry + ROW_H / 2, 25, 900, b.fg);
+      });
+      let front = 0, back = 0, played = 0, rel = 0;
+      for (let i = 0; i < hc; i++) {
+        const sc = Number(e.holes[i]) || 0;
+        if (sc > 0) { played++; rel += sc - parAt(i); if (i < 9) front += sc; else back += sc; }
+      }
+      const total = Number(e.total) || (front + back);
+      cols.filter(cl => cl.kind === "sub").forEach(cl => {
+        let txt = "–", color = "#94a3b8", sz = 30, wt = 800;
+        if (cl.s === "out") { txt = front > 0 ? String(front) : "–"; color = front > 0 ? "#0f172a" : "#94a3b8"; }
+        else if (cl.s === "in") { txt = back > 0 ? String(back) : "–"; color = back > 0 ? "#0f172a" : "#94a3b8"; }
+        else if (cl.s === "tot") { txt = total > 0 ? String(total) : "–"; color = total > 0 ? "#0f172a" : "#94a3b8"; sz = 34; wt = 900; }
+        else if (cl.s === "rel") { txt = played ? trScRelText(rel) : "–"; color = !played ? "#94a3b8" : (rel < 0 ? "#15803d" : (rel > 0 ? "#b91c1c" : "#0f172a")); }
+        mid(txt, cl.x + cl.w / 2, ry + ROW_H / 2, sz, wt, color);
+      });
+    });
+
+    g.strokeStyle = "#cbd5e1"; g.lineWidth = 2;
+    g.strokeRect(x0 + 1, yA + 1, tableW - 2, tableBottom - yA - 2);
+
+    g.textBaseline = "middle";
+    g.font = trScFont(22, 700); g.fillStyle = "#64748b"; g.textAlign = "left";
+    g.fillText("정종배 여행·추억 기록 · 스코어북 스코어카드", PAD, tableBottom + 38);
+    g.font = trScFont(22, 700); g.fillStyle = "#94a3b8"; g.textAlign = "right";
+    g.fillText("생성 " + trScNowText(), W - PAD, tableBottom + 38);
+    return c;
+  }
+  function renderScorecardDataUrl(r, fromLive, opts) {
+    const c = renderScorecardCanvas(r, fromLive);
+    if (!c) return "";
+    const o = opts || {};
+    try { return c.toDataURL(o.mime || "image/png", o.quality); } catch (e) { return ""; }
+  }
+  function trScorecardShrunkDataUrl(canvas, maxW, quality) {
+    try {
+      const w = Math.min(canvas.width, maxW || 720);
+      const h = Math.max(1, Math.round(canvas.height * w / canvas.width));
+      const t = document.createElement("canvas"); t.width = w; t.height = h;
+      const tg = t.getContext("2d"); tg.fillStyle = "#ffffff"; tg.fillRect(0, 0, w, h);
+      tg.drawImage(canvas, 0, 0, w, h);
+      return t.toDataURL("image/jpeg", quality || 0.62);
+    } catch (e) { return ""; }
+  }
+  // 이 라운드의 스코어카드를 만들어 장면 사진 맨 끝에 등록한다.
+  // 이전에 자동 등록한 카드(_scorecardUrl)만 교체하며 사용자가 직접 올린 사진·동영상은 건드리지 않는다.
+  async function attachRoundScorecard(roundSpot, r, fromLive, roundKey) {
+    if (!roundSpot) return { ok: false, added: false };
+    const canvas = renderScorecardCanvas(r, fromLive);
+    if (!canvas) return { ok: false, added: false };
+    const course = String((r && r.course) || "").trim();
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String((r && r.date) || "")) ? String(r.date) : "";
+    const key = String(roundKey || `${course}|${date}`);
+    const prevUrl = String(roundSpot._scorecardUrl || "");
+    const prevKey = prevUrl ? trMediaKeyOf(prevUrl) : "";
+    const isOldCard = p => (!!prevUrl && (p === prevUrl || (!!prevKey && trMediaKeyOf(p) === prevKey)));
+    let entry = "", fallback = false;
+    try {
+      const dataUrl = canvas.toDataURL("image/png");
+      const uploaded = await uploadPhotoToCloud(dataUrl, (liveDraft && liveDraft.id) || "draft", Date.now());
+      if (uploaded && !/^data:image\//i.test(uploaded)) entry = uploaded;
+    } catch (e) { console.warn("scorecard upload err:", e); }
+    if (!entry) {
+      fallback = true;
+      entry = trScorecardShrunkDataUrl(canvas, 720, 0.62);
+    }
+    if (!entry) return { ok: false, added: false };
+    if (!Array.isArray(roundSpot.photos)) roundSpot.photos = [];
+    const kept = roundSpot.photos.filter(p => !isOldCard(p));
+    const replaced = roundSpot.photos.length - kept.length;
+    roundSpot.photos.length = 0;
+    kept.forEach(p => roundSpot.photos.push(p));
+    roundSpot.photos.push(entry);
+    roundSpot._scorecardKey = key;
+    roundSpot._scorecardUrl = entry;
+    roundSpot._scorecardAt = Date.now();
+    return { ok: true, added: true, replaced: replaced > 0, fallback: fallback, entry: entry };
+  }
+
   // 한 라운드 = 한 장면: 같은 라운드(코스+날짜)의 요약 장면/홀별 자동 장면을 구분한다
   function roundSpotLegacyMatch(sp, course, date) {
     if (!sp || !sp._roundSummary) return false;
@@ -2350,6 +2583,10 @@ textarea.inp{min-height:74px;resize:vertical}
       roundSpot.photos = finalPhotos;
       roundSpot.videos = finalVideos;
 
+      // 3-2) v0102scorecard: 이 라운드 스코어카드 이미지를 자동 생성해 장면 사진 맨 끝에 등록 (다시 불러오면 이전 자동 카드 교체)
+      let scRes = null;
+      try { scRes = await attachRoundScorecard(roundSpot, r, fromLive, roundKey); } catch (scErr) { console.warn("scorecard attach err:", scErr); }
+
       // 4) 홀 메모를 한 장면 메모에 'N번 홀:' 라벨로 모은다
       if (!roundSpot._holeMemos || typeof roundSpot._holeMemos !== "object") roundSpot._holeMemos = {};
       let memoCnt = 0;
@@ -2395,7 +2632,10 @@ textarea.inp{min-height:74px;resize:vertical}
       saveLiveDraft();
       scheduleLivePush();
       scorePickOpen = false;
-      toast(`⛳ ${course || "라운드"} 한 장면에 사진 ${finalPhotos.length}장 · 동영상 ${finalVideos.length}편${memoCnt ? ` · 홀 메모 ${memoCnt}개` : ""} 모았어요${holeSpots.length ? ` (홀별 장면 ${holeSpots.length}개 합침)` : ""}`);
+      const scAdded = !!(scRes && scRes.added);
+      const photoCntMsg = Math.max(0, finalPhotos.length - (scAdded ? 1 : 0));
+      const scToast = scAdded ? (scRes.fallback ? " · ⛳ 스코어카드는 드라이브 업로드에 실패해 축소 저장했어요" : (scRes.replaced ? " · ⛳ 스코어카드 새로 교체" : " · ⛳ 스코어카드 1장 자동 등록")) : "";
+      toast(`⛳ ${course || "라운드"} 한 장면에 사진 ${photoCntMsg}장 · 동영상 ${finalVideos.length}편${memoCnt ? ` · 홀 메모 ${memoCnt}개` : ""} 모았어요${holeSpots.length ? ` (홀별 장면 ${holeSpots.length}개 합침)` : ""}${scToast}`);
     } catch(err) {
       console.warn("Score import err:", err);
       toast("스코어북 데이터를 가져오지 못했어요. 다시 시도해 주세요");
@@ -7083,6 +7323,14 @@ function updateBurstStatusUI() {
     armed = false;
     showExitModal();
   });
+  /* v0102scorecard 임시 검증 훅 (검증 후 제거) */
+  window.__trScorecardDebug = {
+    renderScorecardCanvas: renderScorecardCanvas,
+    renderScorecardDataUrl: renderScorecardDataUrl,
+    attachRoundScorecard: attachRoundScorecard,
+    setLiveDraft: function (d) { liveDraft = d; render(); },
+    getLiveDraft: function () { return liveDraft; }
+  };
 })();
 </script>
 </body>
