@@ -1598,19 +1598,272 @@ async function uploadPhotoToCloud(dataUrl, roundId) {
   throw lastErr || new Error("사진 구글 드라이브 업로드에 실패했어요.");
 }
 async function deleteVideoFromCloud(v) {
-  if (!v) return;
-  const driveId = extractGDriveId(v);
-  if (driveId) {
-    try { await gdrivePost({ action: "delete", fileId: driveId }); } catch (e) { console.warn("GDrive delete err:", e); }
-    return;
-  }
-  if (!v.path) return;
+  try { await deleteMediaOriginal(v); } catch (e) { console.warn("GDrive delete err:", e); }
+}
+/* ================= v0101mediadel: 미디어 식별 · 여행 기록 양방향 삭제 · 원본 삭제 ================= */
+const SB_MEDIA_DEL_CONFIRM = "원본 파일과 연결된 여행 기록에서도 함께 삭제됩니다.";
+function sbStoragePathFromUrl(u) {
+  const m = /\/storage\/v1\/object\/(?:public\/|sign\/)?round-media\/([^?#]+)/.exec(String(u || ""));
+  return m ? decodeURIComponent(m[1]) : "";
+}
+function sbNormMediaUrl(u) {
+  let s = String(u || "").trim();
+  if (!s) return "";
+  s = s.split("#")[0];
+  const q = s.indexOf("?");
+  if (q >= 0) s = s.slice(0, q);
+  s = s.replace(/=(w\d+|s\d+|h\d+)(?:-[a-z0-9]+)*$/i, "");
+  return s;
+}
+function sbMediaSrcOf(x) {
+  if (!x) return "";
+  if (typeof x === "string") return x;
+  return String(x.url || x.previewUrl || "");
+}
+function sbMediaKeyOf(x) {
+  if (!x) return "";
+  const src = sbMediaSrcOf(x);
+  const driveId = extractGDriveId(x);
+  if (driveId) return "gd:" + driveId;
+  const spPath = sbStoragePathFromUrl(src) || ((typeof x === "object" && x.path) ? String(x.path) : "");
+  if (spPath) return "sp:" + spPath;
+  const norm = sbNormMediaUrl(src);
+  return norm ? "url:" + norm : "";
+}
+function sbMediaIsEntry(x, key) { return !!key && sbMediaKeyOf(x) === key; }
+function sbMediaPruneNode(root, key) {
+  let removed = 0;
+  if (!root || !key) return 0;
+  const pruneArr = (arr) => {
+    for (let i = arr.length - 1; i >= 0; i--) {
+      if (sbMediaIsEntry(arr[i], key)) { arr.splice(i, 1); removed++; }
+    }
+  };
+  const seen = new Set();
+  const walk = (o, depth) => {
+    if (!o || typeof o !== "object" || depth > 7 || seen.has(o)) return;
+    seen.add(o);
+    if (Array.isArray(o)) { for (const x of o) if (x && typeof x === "object") walk(x, depth + 1); return; }
+    if (Array.isArray(o.photos)) pruneArr(o.photos);
+    if (Array.isArray(o.videos)) pruneArr(o.videos);
+    for (const hk of ["holePhotos", "holeVideos"]) {
+      const m = o[hk];
+      if (m && typeof m === "object" && !Array.isArray(m)) {
+        for (const h of Object.keys(m)) if (Array.isArray(m[h])) pruneArr(m[h]);
+      }
+    }
+    for (const k of Object.keys(o)) {
+      if (k === "photos" || k === "videos" || k === "holePhotos" || k === "holeVideos") continue;
+      const v = o[k];
+      if (v && typeof v === "object") walk(v, depth + 1);
+    }
+  };
+  walk(root, 0);
+  return removed;
+}
+function sbMediaHasKey(root, key) {
+  if (!root || !key) return false;
+  let found = false;
+  const hasArr = arr => arr.some(x => sbMediaIsEntry(x, key));
+  const seen = new Set();
+  const walk = (o, depth) => {
+    if (found || !o || typeof o !== "object" || depth > 7 || seen.has(o)) return;
+    seen.add(o);
+    if (Array.isArray(o)) { for (const x of o) { if (found) return; if (x && typeof x === "object") walk(x, depth + 1); } return; }
+    if (Array.isArray(o.photos) && hasArr(o.photos)) { found = true; return; }
+    if (Array.isArray(o.videos) && hasArr(o.videos)) { found = true; return; }
+    for (const hk of ["holePhotos", "holeVideos"]) {
+      const m = o[hk];
+      if (m && typeof m === "object" && !Array.isArray(m)) {
+        for (const h of Object.keys(m)) if (Array.isArray(m[h]) && hasArr(m[h])) { found = true; return; }
+      }
+    }
+    for (const k of Object.keys(o)) {
+      if (k === "photos" || k === "videos" || k === "holePhotos" || k === "holeVideos") continue;
+      const v = o[k];
+      if (v && typeof v === "object") { walk(v, depth + 1); if (found) return; }
+    }
+  };
+  walk(root, 0);
+  return found;
+}
+async function sbListStorage(prefix) {
   try {
-    await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/${v.path}`, {
-      method: "DELETE",
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/list/round-media`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ prefix, limit: 200 })
+    });
+    if (!res || !res.ok) return [];
+    const arr = await res.json();
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) { return []; }
+}
+async function sbFetchPublicJson(path) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/round-media/${path}?t=${Date.now()}`, {
+      cache: "no-store",
       headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
     });
-  } catch (e) { console.warn("Video delete err:", e); }
+    if (!res || !res.ok) return null;
+    return await res.json();
+  } catch (_) { return null; }
+}
+async function sbUploadJsonPath(path, obj) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/${path}`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "x-upsert": "true" },
+      body: JSON.stringify(obj)
+    });
+    return !!(res && res.ok);
+  } catch (_) { return false; }
+}
+async function deleteMediaOriginal(x) {
+  if (!x) return { ok: false, error: "원본 주소 없음" };
+  const src = sbMediaSrcOf(x);
+  if (/^data:/i.test(src)) return { ok: false, skipped: true, error: "기기에만 있는 사진" };
+  const driveId = extractGDriveId(x);
+  if (driveId) {
+    try {
+      const r = await gdrivePost({ action: "delete", fileId: driveId });
+      if (r && r.ok !== false) return { ok: true, type: "drive" };
+      return { ok: false, type: "drive", error: String((r && (r.error || r.message)) || "드라이브 삭제 실패") };
+    } catch (e) { return { ok: false, type: "drive", error: String((e && e.message) || e) }; }
+  }
+  const p = sbStoragePathFromUrl(src) || (typeof x === "object" && x && x.path) || "";
+  if (p) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/round-media/${p}`, {
+        method: "DELETE",
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+      });
+      if (res && (res.ok || res.status === 404)) return { ok: true, type: "storage" };
+      return { ok: false, type: "storage", error: "HTTP " + (res ? res.status : "-") };
+    } catch (e) { return { ok: false, type: "storage", error: String((e && e.message) || e) }; }
+  }
+  return { ok: false, type: "none", error: "원본 주소를 찾지 못했어요" };
+}
+async function sbPatchLiveShareJson(uid, sid, key) {
+  try {
+    if (!uid || !sid || !key) return false;
+    const path = `live/${uid}/${encodeURIComponent(sid)}.json`;
+    const obj = await sbFetchPublicJson(path);
+    if (!obj || typeof obj !== "object") return false;
+    if (!sbMediaPruneNode(obj, key)) return false;
+    return await sbUploadJsonPath(path, obj);
+  } catch (_) { return false; }
+}
+/* 연결된 여행 기록(저장된 여행 + 이 기기 초안 + 클라우드 초안/공유 사본 + 비회원 방)에서 같은 원본 제거 */
+async function sbPruneTravelCopies(key, ownerUid) {
+  const out = { places: 0, errors: [] };
+  if (!key || /^url:data:/i.test(key) || !navigator.onLine || !ownerUid) return out;
+  try {
+    const raw = localStorage.getItem("jjb_travel_draft");
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (sbMediaPruneNode(d, key)) {
+        localStorage.setItem("jjb_travel_draft", JSON.stringify(d));
+        out.places++;
+      }
+    }
+  } catch (_) {}
+  try {
+    const trips = await sbFetchPublicJson(`travel/${ownerUid}/trips.json`);
+    if (Array.isArray(trips)) {
+      let n = 0;
+      trips.forEach(tr => { if (tr && typeof tr === "object") n += sbMediaPruneNode(tr, key); });
+      if (n) {
+        const ok = await sbUploadJsonPath(`travel/${ownerUid}/trips.json`, trips);
+        if (ok) out.places++; else out.errors.push("여행 기록 저장 실패");
+      }
+    }
+  } catch (_) { out.errors.push("여행 기록 확인 실패"); }
+  try {
+    const list = await sbListStorage(`travel-live/${ownerUid}`);
+    const names = (list || []).map(x => String((x && x.name) || "")).filter(nm => /\.json$/.test(nm));
+    await Promise.all(names.map(async nm => {
+      try {
+        const p = `travel-live/${ownerUid}/${nm}`;
+        const obj = await sbFetchPublicJson(p);
+        if (!obj || typeof obj !== "object") return;
+        if (!sbMediaPruneNode(obj, key)) return;
+        const ok = await sbUploadJsonPath(p, obj);
+        if (ok) out.places++; else out.errors.push("여행 초안 저장 실패");
+      } catch (_) {}
+    }));
+  } catch (_) {}
+  try {
+    const list = await sbListStorage("tr_live");
+    const names = (list || []).map(x => String((x && x.name) || "")).filter(nm => /\.json$/.test(nm));
+    await Promise.all(names.map(async nm => {
+      try {
+        const p = `tr_live/${nm}`;
+        const room = await sbFetchPublicJson(p);
+        if (!room || typeof room !== "object") return;
+        if (room.ownerId && room.ownerId !== ownerUid) return;
+        if (!sbMediaPruneNode(room, key)) return;
+        room.updatedAt = Date.now();
+        const ok = await sbUploadJsonPath(p, room);
+        if (ok) out.places++; else out.errors.push("여행 방 저장 실패");
+      } catch (_) {}
+    }));
+  } catch (_) {}
+  return out;
+}
+/* (뷰어가 지운 경우 등) 소유자의 라운드 행·라이브 공유 파일에서 같은 원본 제거 */
+async function sbPruneOwnerRounds(key, uid) {
+  const out = { changed: 0, error: "" };
+  if (!key || !uid || !navigator.onLine || /^url:data:/i.test(key)) return out;
+  try {
+    const res = await suRpc("sb_get_rounds", { p_user_id: uid, p_include_all: false });
+    if (!res || !res.ok) { out.error = "라운드 조회 HTTP " + (res ? res.status : "-"); return out; }
+    const rows = await res.json();
+    const targets = (Array.isArray(rows) ? rows : []).filter(r => r && r.data && !r.data._isLiveDraft && sbMediaHasKey(r.data, key));
+    for (const row of targets) {
+      let data;
+      try { data = JSON.parse(JSON.stringify(row.data)); } catch (_) { continue; }
+      if (!sbMediaPruneNode(data, key)) continue;
+      data.id = row.id;
+      const fres = await suRpc("sb_save_round", {
+        p_id: row.id,
+        p_user_id: uid,
+        p_date: row.date || data.date || null,
+        p_course: row.course || data.course || null,
+        p_green_fee: row.green_fee != null ? Number(row.green_fee) : (data.greenFee ? Number(data.greenFee) : 0),
+        p_data: data
+      });
+      if (!fres || !fres.ok) { out.error = "라운드 저장 HTTP " + (fres ? fres.status : "-"); continue; }
+      const sids = [...new Set([data.liveShareId, row.id].filter(Boolean))];
+      for (const sid of sids) { try { await sbPatchLiveShareJson(uid, sid, key); } catch (_) {} }
+      out.changed++;
+    }
+  } catch (e) { out.error = String((e && e.message) || e); }
+  return out;
+}
+async function sbAfterMediaDelete(item, noun, opts) {
+  opts = opts || {};
+  const key = sbMediaKeyOf(item);
+  const ownerUid = opts.ownerUid || (currentUser && currentUser.id) || "";
+  let places = 0, errors = [];
+  try { const pr = await sbPruneTravelCopies(key, ownerUid); places = pr.places || 0; errors = pr.errors || []; } catch (_) {}
+  let roundsChanged = 0, roundErr = "";
+  if (opts.pruneRounds && ownerUid) {
+    try { const rr = await sbPruneOwnerRounds(key, ownerUid); roundsChanged = rr.changed || 0; roundErr = rr.error || ""; } catch (_) {}
+  }
+  if (Array.isArray(opts.liveShareSids)) {
+    for (const sid of opts.liveShareSids) { if (sid) { try { await sbPatchLiveShareJson(ownerUid, sid, key); } catch (_) {} } }
+  }
+  let del = { ok: false, error: "" };
+  try { del = await deleteMediaOriginal(item); } catch (e) { del = { ok: false, error: String((e && e.message) || e) }; }
+  let msg = `🗑️ ${noun} 삭제 완료`;
+  if (places) msg += ` · 여행 기록 ${places}곳 함께`;
+  if (roundsChanged) msg += ` · 라운딩 ${roundsChanged}개 함께`;
+  if (roundErr) msg += ` · 라운딩 확인 실패(${String(roundErr).slice(0, 24)})`;
+  if (del.ok) msg += " · 원본 삭제";
+  else if (!del.skipped) msg += ` · 원본 실패(${String(del.error || "?").slice(0, 26)})`;
+  toast(msg);
+  return { key, places, roundsChanged, del };
 }
 
 async function fileToDataUrl(file, maxDim = 2560, quality = 0.92) {
@@ -3812,7 +4065,7 @@ function setLiveCourseNames(front, back, opts){
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=1231cam2";
+const TRAVEL_PAGE_URL = "travel.html?v=0101mediadel";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -8756,10 +9009,11 @@ document.addEventListener("click", async e=>{
     const pidx = +t.dataset.pidx;
     const r = rounds.find(x => x.id === id);
     if(!r || !Array.isArray(r.photos) || pidx < 0 || pidx >= r.photos.length) return;
-    r.photos.splice(pidx, 1);
+    if(!confirm("이 사진을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return;
+    const removed = r.photos.splice(pidx, 1)[0];
     await saveRound(r);
     render();
-    toast("사진을 삭제했어요.");
+    await sbAfterMediaDelete(removed, "사진", { ownerUid: r.by || (currentUser && currentUser.id) || "", liveShareSids: [r.liveShareId, r.id] });
     return;
   }
   if(a==="del-round-video"){
@@ -8767,11 +9021,11 @@ document.addEventListener("click", async e=>{
     const vidx = +t.dataset.vidx;
     const r = rounds.find(x => x.id === id) || (typeof allAdminRounds!=="undefined"?allAdminRounds.find(x=>x.id===id):null);
     if(!r || !Array.isArray(r.videos) || vidx < 0 || vidx >= r.videos.length) return;
+    if(!confirm("이 동영상을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return;
     const removed = r.videos.splice(vidx, 1)[0];
-    await deleteVideoFromCloud(removed);
     await saveRound(r);
     render();
-    toast("동영상을 삭제했어요.");
+    await sbAfterMediaDelete(removed, "동영상", { ownerUid: r.by || (currentUser && currentUser.id) || "", liveShareSids: [r.liveShareId, r.id] });
     return;
   }
     if(a==="open-pwa"){ pwaModalOpen = true; render(); return; }
@@ -8928,8 +9182,8 @@ document.addEventListener("click", async e=>{
   if(a==="demo-off"){ showDemo=false; render(); }
   if(a==="reset"){ Object.assign(draft,{course:"",courseNames:"",greenFee:"",players:[],scores:{},totals:{},par:DEFAULT_PAR.slice(),photos:[],videos:[],fromPhoto:false}); delete draft._cnCleared; ocr={busy:false,msg:"",preview:""}; render(); window.scrollTo(0,0); }
   if(a==="norm-draft-course"){ draft.course=normCourse(draft.course); render(); }
-  if(a==="rm-mem"){ draft.photos.splice(+t.dataset.i,1); render(); }
-  if(a==="rm-mem-vid"){ const removed=draft.videos?.splice(+t.dataset.i,1)[0]; deleteVideoFromCloud(removed); render(); }
+  if(a==="rm-mem"){ const mi=+t.dataset.i; const removed=(Array.isArray(draft.photos)?draft.photos:[])[mi]; if(removed===undefined) return; if(!confirm("이 사진을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return; draft.photos.splice(mi,1); render(); await sbAfterMediaDelete(removed, "사진", {}); }
+  if(a==="rm-mem-vid"){ const mj=+t.dataset.i; const removed=Array.isArray(draft.videos)?draft.videos[mj]:null; if(!removed) return; if(!confirm("이 동영상을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return; draft.videos.splice(mj,1); render(); await sbAfterMediaDelete(removed, "동영상", {}); }
   if(a==="view-photo" || a==="view-video"){ openMediaLightbox(t); }
   if(a==="save-when"){ const id=t.dataset.id, r=rounds.find(x=>x.id===id); if(!r) return;
     const dv=$("#ed-date-"+id)?.value||"", tv=$("#ed-tee-"+id)?.value||"";
@@ -9170,28 +9424,30 @@ document.addEventListener("click", async e=>{
   }
   if(a==="glv-del-hole-photo"){
     if(!isGroupLiveEditor || !grpLiveUnlocked || !grpLiveTeamData) return;
-    if(!confirm("이 사진을 삭제할까요?")) return;
+    if(!confirm("이 사진을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return;
     const h = String(t.dataset.h); const idx = Number(t.dataset.i);
+    let removedP = null;
     if(grpLiveTeamData.holePhotos && Array.isArray(grpLiveTeamData.holePhotos[h])){
-      grpLiveTeamData.holePhotos[h].splice(idx, 1);
+      removedP = grpLiveTeamData.holePhotos[h].splice(idx, 1)[0] || null;
       if(!grpLiveTeamData.holePhotos[h].length) delete grpLiveTeamData.holePhotos[h];
     }
     grpLiveTeamData.updatedAt = Date.now();
-    saveGrpLiveLocal(); scheduleGrpLivePush(); render(); toast("사진을 삭제했어요");
+    saveGrpLiveLocal(); scheduleGrpLivePush(); render();
+    if(removedP) await sbAfterMediaDelete(removedP, "사진", {});
     return;
   }
   if(a==="glv-del-hole-vid"){
     if(!isGroupLiveEditor || !grpLiveUnlocked || !grpLiveTeamData) return;
-    if(!confirm("이 동영상을 삭제할까요?")) return;
+    if(!confirm("이 동영상을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return;
     const h = String(t.dataset.h); const idx = Number(t.dataset.i);
     let removedObj = null;
     if(grpLiveTeamData.holeVideos && Array.isArray(grpLiveTeamData.holeVideos[h])){
       removedObj = grpLiveTeamData.holeVideos[h].splice(idx, 1)[0] || null;
       if(!grpLiveTeamData.holeVideos[h].length) delete grpLiveTeamData.holeVideos[h];
     }
-    if(removedObj && removedObj.path) deleteVideoFromCloud(removedObj);
     grpLiveTeamData.updatedAt = Date.now();
-    saveGrpLiveLocal(); scheduleGrpLivePush(); render(); toast("동영상을 삭제했어요");
+    saveGrpLiveLocal(); scheduleGrpLivePush(); render();
+    if(removedObj) await sbAfterMediaDelete(removedObj, "동영상", {});
     return;
   }
   if(a==="glv-toggle-players"){ grpLiveShowPlayers = !grpLiveShowPlayers; render(); return; }
@@ -9410,14 +9666,68 @@ document.addEventListener("click", async e=>{
     const h = String(t.dataset.h);
     const idx = Number(t.dataset.i);
     if(liveDraft && liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])){
-      liveDraft.holePhotos[h].splice(idx, 1);
+      if(!confirm("이 사진을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return;
+      const removedP = liveDraft.holePhotos[h].splice(idx, 1)[0];
       if(!liveDraft.holePhotos[h].length) delete liveDraft.holePhotos[h];
       saveLiveDraft();
+      try { scheduleLiveShareSync(); } catch(_) {}
       render();
+      if(removedP) await sbAfterMediaDelete(removedP, "사진", { pruneRounds: true });
     }
     return;
   }
-  if(a==="viewer-del-hole-photo"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 사진을 삭제할까요?")) return; const k = String(t.dataset.k), pid = t.dataset.pid; if(liveGuestMedia?.holePhotos && Array.isArray(liveGuestMedia.holePhotos[k])){ liveGuestMedia.holePhotos[k] = liveGuestMedia.holePhotos[k].filter(x => x !== pid); if(!liveGuestMedia.holePhotos[k].length) delete liveGuestMedia.holePhotos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holePhotos && Array.isArray(liveViewerRound.holePhotos[k])){ liveViewerRound.holePhotos[k] = liveViewerRound.holePhotos[k].filter(x => x !== pid); if(!liveViewerRound.holePhotos[k].length) delete liveViewerRound.holePhotos[k]; } render(); toast("사진을 삭제했어요"); return; } if(a==="viewer-del-hole-vid"){ if(!isLiveViewer || !liveViewerUnlocked) return; if(!confirm("이 동영상을 삭제할까요?")) return; const k = String(t.dataset.k), vurl = t.dataset.vurl; let removedObj = null; if(liveGuestMedia?.holeVideos && Array.isArray(liveGuestMedia.holeVideos[k])){ removedObj = liveGuestMedia.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveGuestMedia.holeVideos[k] = liveGuestMedia.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveGuestMedia.holeVideos[k].length) delete liveGuestMedia.holeVideos[k]; await pushGuestMedia(liveUid, liveId, liveGuestMedia); } if(liveViewerRound?.holeVideos && Array.isArray(liveViewerRound.holeVideos[k])){ if(!removedObj) removedObj = liveViewerRound.holeVideos[k].find(v => videoUrl(v) === vurl) || null; liveViewerRound.holeVideos[k] = liveViewerRound.holeVideos[k].filter(v => videoUrl(v) !== vurl); if(!liveViewerRound.holeVideos[k].length) delete liveViewerRound.holeVideos[k]; } if(removedObj && removedObj.path) deleteVideoFromCloud(removedObj); render(); toast("동영상을 삭제했어요"); return; } if(a==="live-del-hole-vid"){ const h = String(t.dataset.h); const idx = Number(t.dataset.i); if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){ const removed = liveDraft.holeVideos[h].splice(idx, 1)[0]; if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h]; if(removed && removed.path) deleteVideoFromCloud(removed); saveLiveDraft(); render(); } return; } if(a==="live-voice"){ toggleLiveVoiceInput(); return; }
+  if(a==="viewer-del-hole-photo"){
+    if(!isLiveViewer || !liveViewerUnlocked) return;
+    if(!confirm("이 사진을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return;
+    const k = String(t.dataset.k), pid = t.dataset.pid;
+    if(liveGuestMedia?.holePhotos && Array.isArray(liveGuestMedia.holePhotos[k])){
+      liveGuestMedia.holePhotos[k] = liveGuestMedia.holePhotos[k].filter(x => x !== pid);
+      if(!liveGuestMedia.holePhotos[k].length) delete liveGuestMedia.holePhotos[k];
+      await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+    }
+    if(liveViewerRound?.holePhotos && Array.isArray(liveViewerRound.holePhotos[k])){
+      liveViewerRound.holePhotos[k] = liveViewerRound.holePhotos[k].filter(x => x !== pid);
+      if(!liveViewerRound.holePhotos[k].length) delete liveViewerRound.holePhotos[k];
+    }
+    render();
+    await sbAfterMediaDelete(pid, "사진", { ownerUid: liveUid, liveShareSids: [liveId], pruneRounds: true });
+    return;
+  }
+  if(a==="viewer-del-hole-vid"){
+    if(!isLiveViewer || !liveViewerUnlocked) return;
+    if(!confirm("이 동영상을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return;
+    const k = String(t.dataset.k), vurl = t.dataset.vurl;
+    let removedObj = null;
+    if(liveGuestMedia?.holeVideos && Array.isArray(liveGuestMedia.holeVideos[k])){
+      removedObj = liveGuestMedia.holeVideos[k].find(v => videoUrl(v) === vurl) || null;
+      liveGuestMedia.holeVideos[k] = liveGuestMedia.holeVideos[k].filter(v => videoUrl(v) !== vurl);
+      if(!liveGuestMedia.holeVideos[k].length) delete liveGuestMedia.holeVideos[k];
+      await pushGuestMedia(liveUid, liveId, liveGuestMedia);
+    }
+    if(liveViewerRound?.holeVideos && Array.isArray(liveViewerRound.holeVideos[k])){
+      if(!removedObj) removedObj = liveViewerRound.holeVideos[k].find(v => videoUrl(v) === vurl) || null;
+      liveViewerRound.holeVideos[k] = liveViewerRound.holeVideos[k].filter(v => videoUrl(v) !== vurl);
+      if(!liveViewerRound.holeVideos[k].length) delete liveViewerRound.holeVideos[k];
+    }
+    render();
+    await sbAfterMediaDelete(removedObj || vurl, "동영상", { ownerUid: liveUid, liveShareSids: [liveId], pruneRounds: true });
+    return;
+  }
+  if(a==="live-del-hole-vid"){
+    const h = String(t.dataset.h);
+    const idx = Number(t.dataset.i);
+    if(liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])){
+      if(!confirm("이 동영상을 삭제할까요?\n" + SB_MEDIA_DEL_CONFIRM)) return;
+      const removed = liveDraft.holeVideos[h].splice(idx, 1)[0];
+      if(!liveDraft.holeVideos[h].length) delete liveDraft.holeVideos[h];
+      saveLiveDraft();
+      try { scheduleLiveShareSync(); } catch(_) {}
+      render();
+      if(removed) await sbAfterMediaDelete(removed, "동영상", { pruneRounds: true });
+    }
+    return;
+  }
+  if(a==="live-voice"){ toggleLiveVoiceInput(); return; }
   if(a==="live-memo-voice"){ toggleLiveMemoVoiceInput(); return; }
   if(a==="open-burst-cam"){ openBurstCamera(t.dataset.mode || "host", t.dataset.media || "photo"); return; } if(a==="live-hole-clear"){
     const h = Math.max(0, Math.min(17, Number(liveDraft.hole)||0));

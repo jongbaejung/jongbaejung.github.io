@@ -230,6 +230,7 @@ textarea.inp{min-height:74px;resize:vertical}
   let hostUploadBusy = 0;
   let hostUploadErr = "";
   let galleryItems = [];
+  let galleryCtx = null; // v0101mediadel: 통합 뷰어 문맥(전체보기·장면별)
   let galleryIdx = 0;
   let galleryAuto = false;
   let galleryTimer = null;
@@ -735,20 +736,447 @@ textarea.inp{min-height:74px;resize:vertical}
   }
 
   async function deleteCloudFile(pathOrObj) {
-    if (!pathOrObj) return;
-    const driveId = extractGDriveId(pathOrObj);
-    if (driveId) {
-      try { await gdrivePost({ action: "delete", fileId: driveId }); } catch(_) {}
-      return;
+    try { await deleteCloudFileStrict(pathOrObj); } catch(_) {}
+  }
+  /* ================= v0101mediadel: 미디어 식별 · 사진·동영상 통합 정렬 · 양방향(라운딩)·원본 삭제 ================= */
+  const TR_MEDIA_DEL_CONFIRM = "원본 파일과 연결된 라운딩 기록에서도 함께 삭제됩니다.";
+  function trStoragePathFromUrl(u) {
+    const m = /\/storage\/v1\/object\/(?:public\/|sign\/)?round-media\/([^?#]+)/.exec(String(u || ""));
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+  function trNormMediaUrl(u) {
+    let s = String(u || "").trim();
+    if (!s) return "";
+    s = s.split("#")[0];
+    const q = s.indexOf("?");
+    if (q >= 0) s = s.slice(0, q);
+    s = s.replace(/=(w\d+|s\d+|h\d+)(?:-[a-z0-9]+)*$/i, "");
+    return s;
+  }
+  function trMediaSrcOf(x) {
+    if (!x) return "";
+    if (typeof x === "string") return x;
+    return String(x.url || x.previewUrl || "");
+  }
+  function trMediaKeyOf(x) {
+    if (!x) return "";
+    const src = trMediaSrcOf(x);
+    const driveId = extractGDriveId(x);
+    if (driveId) return "gd:" + driveId;
+    const spPath = trStoragePathFromUrl(src) || ((typeof x === "object" && x.path) ? String(x.path) : "");
+    if (spPath) return "sp:" + spPath;
+    const norm = trNormMediaUrl(src);
+    return norm ? "url:" + norm : "";
+  }
+  function trMediaIsEntry(x, key) { return !!key && trMediaKeyOf(x) === key; }
+  function trMediaPruneNode(root, key) {
+    let removed = 0;
+    if (!root || !key) return 0;
+    const pruneArr = (arr) => {
+      for (let i = arr.length - 1; i >= 0; i--) {
+        if (trMediaIsEntry(arr[i], key)) { arr.splice(i, 1); removed++; }
+      }
+    };
+    const seen = new Set();
+    const walk = (o, depth) => {
+      if (!o || typeof o !== "object" || depth > 7 || seen.has(o)) return;
+      seen.add(o);
+      if (Array.isArray(o)) { for (const x of o) if (x && typeof x === "object") walk(x, depth + 1); return; }
+      if (Array.isArray(o.photos)) pruneArr(o.photos);
+      if (Array.isArray(o.videos)) pruneArr(o.videos);
+      for (const hk of ["holePhotos", "holeVideos"]) {
+        const m = o[hk];
+        if (m && typeof m === "object" && !Array.isArray(m)) {
+          for (const h of Object.keys(m)) if (Array.isArray(m[h])) pruneArr(m[h]);
+        }
+      }
+      for (const k of Object.keys(o)) {
+        if (k === "photos" || k === "videos" || k === "holePhotos" || k === "holeVideos") continue;
+        const v = o[k];
+        if (v && typeof v === "object") walk(v, depth + 1);
+      }
+    };
+    walk(root, 0);
+    return removed;
+  }
+  function trMediaHasKey(root, key) {
+    if (!root || !key) return false;
+    let found = false;
+    const hasArr = arr => arr.some(x => trMediaIsEntry(x, key));
+    const seen = new Set();
+    const walk = (o, depth) => {
+      if (found || !o || typeof o !== "object" || depth > 7 || seen.has(o)) return;
+      seen.add(o);
+      if (Array.isArray(o)) { for (const x of o) { if (found) return; if (x && typeof x === "object") walk(x, depth + 1); } return; }
+      if (Array.isArray(o.photos) && hasArr(o.photos)) { found = true; return; }
+      if (Array.isArray(o.videos) && hasArr(o.videos)) { found = true; return; }
+      for (const hk of ["holePhotos", "holeVideos"]) {
+        const m = o[hk];
+        if (m && typeof m === "object" && !Array.isArray(m)) {
+          for (const h of Object.keys(m)) if (Array.isArray(m[h]) && hasArr(m[h])) { found = true; return; }
+        }
+      }
+      for (const k of Object.keys(o)) {
+        if (k === "photos" || k === "videos" || k === "holePhotos" || k === "holeVideos") continue;
+        const v = o[k];
+        if (v && typeof v === "object") { walk(v, depth + 1); if (found) return; }
+      }
+    };
+    walk(root, 0);
+    return found;
+  }
+  function trParseTimeMs(raw) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(String(raw || "").trim());
+    if (!m) return NaN;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0), 0).getTime();
+  }
+  function trVideoTimeMs(v) {
+    const nm = (v && typeof v === "object" && v.name) ? String(v.name) : "";
+    const m = /(\d{4})(\d{2})(\d{2})[_-](\d{2})(\d{2})(\d{2})/.exec(nm);
+    if (!m) return NaN;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])).getTime();
+  }
+  function trSpotTimeMs(sp) {
+    let t = trParseTimeMs(sp && sp.time);
+    if (Number.isFinite(t)) return t;
+    if (sp && sp._roundDate) t = trParseTimeMs(sp._roundDate);
+    return Number.isFinite(t) ? t : NaN;
+  }
+  function trSortMediaEntries(arr) {
+    const out = (arr || []).map(e => ({ ...e }));
+    let last = null;
+    for (let i = 0; i < out.length; i++) {
+      if (Number.isFinite(out[i].t)) last = out[i].t;
+      else if (last != null) out[i].t = last;
     }
-    const path = typeof pathOrObj === "string" ? pathOrObj : pathOrObj.path;
-    if (!path) return;
-    try {
-      await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
-        method: "DELETE",
-        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+    let next = null;
+    for (let i = out.length - 1; i >= 0; i--) {
+      if (Number.isFinite(out[i].t)) next = out[i].t;
+      else if (next != null) out[i].t = next;
+    }
+    return out.map((e, i) => ({ e, i })).sort((a, b) => {
+      const ta = Number.isFinite(a.e.t) ? a.e.t : null, tb = Number.isFinite(b.e.t) ? b.e.t : null;
+      if (ta != null && tb != null && ta !== tb) return ta - tb;
+      return a.i - b.i;
+    }).map(x => x.e);
+  }
+  function trSpotMediaEntries(sp) {
+    const out = [];
+    const st = trSpotTimeMs(sp);
+    const photos = Array.isArray(sp && sp.photos) ? sp.photos : [];
+    const videos = Array.isArray(sp && sp.videos) ? sp.videos : [];
+    photos.forEach((p, idx) => {
+      const src = trMediaSrcOf(p);
+      if (!src) return;
+      out.push({ kind: "photo", type: "photo", idx, item: p, src, key: trMediaKeyOf(p), t: st });
+    });
+    videos.forEach((v, idx) => {
+      const src = trMediaSrcOf(v);
+      if (!src) return;
+      const vt = trVideoTimeMs(v);
+      out.push({ kind: "video", type: "video", idx, item: v, src, key: trMediaKeyOf(v), t: Number.isFinite(vt) ? vt : st });
+    });
+    return trSortMediaEntries(out);
+  }
+  function trTripMediaEntries(t) {
+    const out = [];
+    (t && Array.isArray(t.spots) ? t.spots : []).forEach((sp, si) => {
+      trSpotMediaEntries(sp).forEach(e => {
+        out.push({ ...e, si, tripId: t.id, label: `${t.title || "기록"} · #${si+1} ${sp.title || ("장면 " + (si+1))}` });
       });
-    } catch(_) {}
+    });
+    return trSortMediaEntries(out);
+  }
+  function trMixedTileHtml(x, tripId, galKind) {
+    const galAttrs = `data-gal="${galKind || "tripmix"}" data-tid="${esc(tripId || x.tripId || "")}" data-si="${x.si}" data-kind="${x.kind}" data-idx="${x.idx}"`;
+    if (x.kind !== "video") {
+      return `<div class="ph"><button class="open" data-act="open-photo" data-src="${esc(x.src)}" ${galAttrs}><img src="${esc(x.src)}" loading="lazy" alt="사진"></button><span class="badge-spot">#${x.si+1}</span></div>`;
+    }
+    return `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" ${galAttrs} style="position:relative"><video src="${esc(x.src)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span><span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span></button><span class="badge-spot badge-vid">#${x.si+1} 🎬</span></div>`;
+  }
+  async function deleteCloudFileStrict(srcOrObj) {
+    if (!srcOrObj) return { ok: false, error: "원본 주소 없음" };
+    const src = trMediaSrcOf(srcOrObj);
+    if (/^data:/i.test(src)) return { ok: false, skipped: true, error: "기기에만 있는 사진" };
+    const driveId = extractGDriveId(srcOrObj);
+    if (driveId) {
+      try {
+        const r = await gdrivePost({ action: "delete", fileId: driveId });
+        if (r && r.ok !== false) return { ok: true, type: "drive" };
+        return { ok: false, type: "drive", error: String((r && (r.error || r.message)) || "드라이브 삭제 실패") };
+      } catch (e) {
+        return { ok: false, type: "drive", error: String((e && e.message) || e) };
+      }
+    }
+    const p = trStoragePathFromUrl(src) || (typeof srcOrObj === "object" && srcOrObj && srcOrObj.path) || "";
+    if (p) {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${p}`, {
+          method: "DELETE",
+          headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+        });
+        if (res && (res.ok || res.status === 404)) return { ok: true, type: "storage" };
+        return { ok: false, type: "storage", error: "HTTP " + (res ? res.status : "-") };
+      } catch (e) {
+        return { ok: false, type: "storage", error: String((e && e.message) || e) };
+      }
+    }
+    return { ok: false, type: "none", error: "원본 주소를 찾지 못했어요" };
+  }
+  async function trListStorage(prefix) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${BUCKET}`, {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ prefix, limit: 200 })
+      });
+      if (!res || !res.ok) return [];
+      const arr = await res.json();
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  async function trPatchLiveShareJson(uid, sid, key) {
+    try {
+      if (!uid || !sid || !key) return false;
+      const path = `live/${uid}/${encodeURIComponent(sid)}.json`;
+      const obj = await fetchJson(path);
+      if (!obj || typeof obj !== "object") return false;
+      if (!trMediaPruneNode(obj, key)) return false;
+      return await uploadJson(path, obj);
+    } catch (_) { return false; }
+  }
+  /* 연결된 스코어북 라운드(rounds + liveShareId 공유 파일)에서 같은 원본을 가진 항목 모두 제거 */
+  async function trPruneScorebookRounds(key) {
+    const out = { changed: 0, error: "" };
+    if (!key || !navigator.onLine) return out;
+    if (/^url:data:/i.test(key)) return out;
+    let uid = "";
+    try { uid = scorebookUserId() || ""; } catch (_) {}
+    if (!uid && currentUser && currentUser.id) uid = currentUser.id;
+    if (!uid) return out;
+    try {
+      const res = await suRpc("sb_get_rounds", { p_user_id: uid, p_include_all: false });
+      if (!res || !res.ok) { out.error = "라운드 조회 HTTP " + (res ? res.status : "-"); return out; }
+      const rows = await res.json();
+      const list = (Array.isArray(rows) ? rows : []).filter(r => r && r.data && !r.data._isLiveDraft && trMediaHasKey(r.data, key));
+      for (const row of list) {
+        let data;
+        try { data = JSON.parse(JSON.stringify(row.data)); } catch (_) { continue; }
+        const n = trMediaPruneNode(data, key);
+        if (!n) continue;
+        data.id = row.id;
+        const fres = await suRpc("sb_save_round", {
+          p_id: row.id,
+          p_user_id: uid,
+          p_date: row.date || data.date || null,
+          p_course: row.course || data.course || null,
+          p_green_fee: row.green_fee != null ? Number(row.green_fee) : (data.greenFee ? Number(data.greenFee) : 0),
+          p_data: data
+        });
+        if (!fres || !fres.ok) { out.error = "라운드 저장 HTTP " + (fres ? fres.status : "-"); continue; }
+        const sids = [...new Set([data.liveShareId, row.id].filter(Boolean))];
+        for (const sid of sids) { try { await trPatchLiveShareJson(uid, sid, key); } catch (_) {} }
+        out.changed++;
+      }
+    } catch (e) { out.error = String((e && e.message) || e); }
+    return out;
+  }
+  /* 저장된 여행의 공유 사본(travel-live) + 비회원 방(tr_live) 사본에서도 같은 원본 제거 */
+  async function trPatchTripCloudCopies(trip, key) {
+    if (!trip || !key || !navigator.onLine) return 0;
+    const uid = (currentUser && currentUser.id) || "";
+    if (!uid) return 0;
+    let places = 0;
+    const sids = [...new Set([trip.shareId, trip.id].filter(Boolean))];
+    for (const sid of sids) {
+      try {
+        const path = `travel-live/${uid}/${encodeURIComponent(sid)}.json`;
+        const obj = await fetchJson(path);
+        if (!obj || typeof obj !== "object") continue;
+        if (trMediaPruneNode(obj, key)) { if (await uploadJson(path, obj)) places++; }
+      } catch (_) {}
+    }
+    try {
+      const list = await trListStorage("tr_live");
+      for (const f of list) {
+        const nm = String((f && f.name) || "");
+        if (!/\.json$/.test(nm)) continue;
+        try {
+          const room = await trFetchRoom(nm.replace(/\.json$/, ""));
+          if (!room || !room.draft) continue;
+          if (room.draft.id !== trip.id && room.draft.shareId !== trip.shareId) continue;
+          let n = trMediaPruneNode(room.draft, key);
+          if (room.guestMedia) n += trMediaPruneNode(room.guestMedia, key);
+          if (n) {
+            room.updatedAt = Date.now();
+            if (await uploadJson(`tr_live/${encodeURIComponent(room.code || nm.replace(/\.json$/, ""))}.json`, room)) places++;
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return places;
+  }
+  /* 진행 중 비회원 방(tr_live)의 guestMedia·draft에서 같은 원본 제거 — 다시 병합되어 되살아나지 않게 */
+  async function trCleanHostRoomMedia(key) {
+    if (!hostRoom || !hostRoom.code || !key) return 0;
+    let n = 0;
+    try { if (hostRoom.lastGuestMedia) n += trMediaPruneNode(hostRoom.lastGuestMedia, key); } catch (_) {}
+    try {
+      const room = await trFetchRoom(hostRoom.code);
+      if (room) {
+        if (room.guestMedia) n += trMediaPruneNode(room.guestMedia, key);
+        if (room.draft) n += trMediaPruneNode(room.draft, key);
+        if (n) {
+          room.updatedAt = Date.now();
+          await uploadJson(`tr_live/${encodeURIComponent(hostRoom.code)}.json`, room);
+          hostRoom.lastGuestMedia = normalizeGuestMedia(room.guestMedia);
+          saveHostRoom();
+        }
+      }
+    } catch (_) {}
+    return n;
+  }
+  /* ---------- 통합 뷰어 문맥·삭제 ---------- */
+  function trGalleryCtxFromBtn(btn) {
+    const ds = (btn && btn.dataset) || {};
+    if (!ds.gal) return null;
+    if (ds.gal === "allmedia") return { scope: "allmedia" };
+    if (ds.gal === "tripmix") return { scope: "tripmix", tripId: ds.tid || openedTripId || "" };
+    if (ds.gal === "spot") return { scope: "spot", ctxScope: ds.gscope || (tab === "live" ? "live" : "saved"), tripId: ds.tid || openedTripId || "", si: Number(ds.si) };
+    return null;
+  }
+  function trGalleryBuildItems(ctx) {
+    if (!ctx) return collectGalleryItems();
+    if (ctx.scope === "allmedia") {
+      const mType = window.__mediaTypeFilter || "all";
+      const mTrip = window.__mediaTripFilter || "all";
+      const all = collectAllMediaItems();
+      const byTrip = mTrip === "all" ? all : all.filter(x => x.tripId === mTrip);
+      const shown = mType === "all" ? byTrip : byTrip.filter(x => x.type === (mType === "photo" ? "photo" : "video"));
+      return shown.map(x => ({ ...x, scope: "allmedia", ctxScope: "saved" }));
+    }
+    if (ctx.scope === "tripmix") {
+      const t = trips.find(x => x.id === ctx.tripId);
+      if (!t) return [];
+      return trTripMediaEntries(t).map(e => ({ type: e.kind, kind: e.kind, idx: e.idx, src: e.src, key: e.key, label: e.label, tripId: t.id, si: e.si, scope: "tripmix", ctxScope: "saved" }));
+    }
+    if (ctx.scope === "spot") {
+      let sp = null;
+      const si = Number(ctx.si);
+      if (ctx.ctxScope === "live") sp = (liveDraft && liveDraft.spots) ? liveDraft.spots[si] : null;
+      else if (ctx.ctxScope === "saved") { const t = trips.find(x => x.id === ctx.tripId); sp = t ? (t.spots || [])[si] : null; }
+      else if (ctx.ctxScope === "family") { const t = familyTrips.find(x => x.id === ctx.tripId); sp = t ? (t.spots || [])[si] : null; }
+      else if (ctx.ctxScope === "viewer") sp = liveViewerTrip ? (liveViewerTrip.spots || [])[si] : null;
+      if (!sp) return [];
+      const lab = `#${si + 1} ${sp.title || ("장면 " + (si + 1))}`;
+      return trSpotMediaEntries(sp).map(e => ({ type: e.kind, kind: e.kind, idx: e.idx, src: e.src, key: e.key, label: lab, tripId: ctx.tripId || "", si, scope: "spot", ctxScope: ctx.ctxScope }));
+    }
+    return [];
+  }
+  function trGalleryCanDelete(ctx) {
+    if (isGuestCoop || isLiveViewer) return false;
+    if (!ctx) return !!(currentUser && tab === "live" && liveDraft && liveDraft.active);
+    if (ctx.scope === "allmedia") return !!currentUser && tab === "media";
+    if (ctx.scope === "tripmix") return !!currentUser && tab === "list";
+    if (ctx.scope === "spot") return !!currentUser && ((ctx.ctxScope === "saved" && tab === "list") || (ctx.ctxScope === "live" && tab === "live"));
+    return false;
+  }
+  function trDeleteResultMessage(noun, r) {
+    let msg = `🗑️ ${noun}을 삭제했어요`;
+    if (r && r.rounds) msg += ` · 라운딩 ${r.rounds}개에서도 삭제`;
+    if (r && r.roundErr) msg += ` · 라운딩 확인 실패(${String(r.roundErr).slice(0, 40)})`;
+    if (r && r.del && r.del.ok) msg += " · 원본 파일도 삭제";
+    else if (!(r && r.del && r.del.skipped)) msg += ` · 원본 삭제 확인 안 됨(${String((r && r.del && r.del.error) || "?").slice(0, 50)})`;
+    return msg;
+  }
+  async function trDeleteMediaCore(loc, noun) {
+    if (!loc || window.__trMediaDelBusy) return { ok: false };
+    window.__trMediaDelBusy = true;
+    try {
+      const kindKey = loc.kind === "video" ? "videos" : "photos";
+      let target = null;
+      let trip = null;
+      if (loc.ctxScope === "live") {
+        if (!liveDraft || !liveDraft.active) { toast("진행 중인 기록이 없어요."); return { ok: false }; }
+        const sp = (liveDraft.spots || [])[Number(loc.si)];
+        target = sp && Array.isArray(sp[kindKey]) ? sp[kindKey][Number(loc.idx)] : null;
+      } else {
+        trip = trips.find(x => x.id === loc.tripId) || null;
+        const sp = trip ? (trip.spots || [])[Number(loc.si)] : null;
+        target = sp && Array.isArray(sp[kindKey]) ? sp[kindKey][Number(loc.idx)] : null;
+      }
+      const key = loc.key || trMediaKeyOf(target);
+      const src = loc.src || trMediaSrcOf(target);
+      if (!key) { toast("삭제할 항목을 찾지 못했어요."); return { ok: false }; }
+      let removed = 0;
+      if (loc.ctxScope === "live") {
+        const snap = JSON.stringify(liveDraft);
+        removed = trMediaPruneNode(liveDraft, key);
+        if (!removed) { toast("이미 삭제된 항목이에요."); return { ok: false }; }
+        if (hostRoom && hostRoom.code) { try { await trCleanHostRoomMedia(key); } catch (_) {} }
+        saveLiveDraft();
+        let pushed = false;
+        try { pushed = await pushLiveNow(); } catch (_) { pushed = false; }
+        if (!pushed) {
+          liveDraft = JSON.parse(snap);
+          saveLiveDraft();
+          render();
+          toast("저장에 실패해 삭제를 취소했어요. 연결 확인 후 다시 시도해 주세요.");
+          return { ok: false };
+        }
+      } else {
+        if (!trip) { toast("기록을 찾지 못했어요."); return { ok: false }; }
+        const snap = JSON.stringify(trip);
+        removed = trMediaPruneNode(trip, key);
+        if (!removed) { toast("이미 삭제된 항목이에요."); return { ok: false }; }
+        const okSave = await saveTrips();
+        if (!okSave) {
+          const i = trips.findIndex(x => x.id === trip.id);
+          if (i >= 0) trips[i] = JSON.parse(snap);
+          render();
+          toast("여행 기록 저장에 실패해 삭제를 취소했어요. 연결 확인 후 다시 시도해 주세요.");
+          return { ok: false };
+        }
+        try { await trPatchTripCloudCopies(trip, key); } catch (_) {}
+      }
+      let rs = { changed: 0, error: "" };
+      try { rs = await trPruneScorebookRounds(key); } catch (e) { rs = { changed: 0, error: String((e && e.message) || e) }; }
+      let del = { ok: false, error: "" };
+      try { del = await deleteCloudFileStrict(src || target); } catch (e) { del = { ok: false, error: String((e && e.message) || e) }; }
+      render();
+      toast(trDeleteResultMessage(noun, { removed, rounds: rs.changed, roundErr: rs.error, del }));
+      return { ok: true, removed, rounds: rs.changed, del };
+    } finally {
+      window.__trMediaDelBusy = false;
+    }
+  }
+  async function trDeleteGalleryCurrent() {
+    const cur = galleryItems[galleryIdx];
+    if (!cur) return;
+    if (!trGalleryCanDelete(galleryCtx)) { toast("이 기록은 보기 전용이라 삭제할 수 없어요."); return; }
+    if (window.__trMediaDelBusy) return;
+    const noun = cur.type === "video" ? "동영상" : "사진";
+    if (!confirm(`이 ${noun}을 삭제할까요?\n${TR_MEDIA_DEL_CONFIRM}`)) return;
+    galleryAuto = false;
+    try { stopGalleryAuto(); } catch (_) {}
+    const prevIdx = galleryIdx;
+    const ctxScope = cur.ctxScope || (galleryCtx && galleryCtx.ctxScope) || "saved";
+    const loc = {
+      ctxScope,
+      tripId: cur.tripId || (galleryCtx && galleryCtx.tripId) || "",
+      si: cur.si,
+      kind: cur.kind || cur.type,
+      idx: cur.idx,
+      key: cur.key,
+      src: cur.src
+    };
+    const res = await trDeleteMediaCore(loc, noun);
+    if (!res || !res.ok) return;
+    galleryItems = trGalleryBuildItems(galleryCtx);
+    if (!galleryItems.length) { closeMediaModal(); return; }
+    galleryIdx = Math.min(prevIdx, galleryItems.length - 1);
+    render();
+    renderMediaModal();
   }
 
   function ensureMediaInputs() {
@@ -985,7 +1413,7 @@ textarea.inp{min-height:74px;resize:vertical}
         ${isOpen ? `
           ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:6px">📍 ${esc(sp.place)}</div>` : ""}
           ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
-          ${renderMediaGrid(sp, i, false, false)}
+          ${renderMediaGrid(sp, i, false, false, scope, tripId)}
         ` : ""}
       </div>`;
   }
@@ -1982,32 +2410,34 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     refreshHostRoomModal();
   }
 
-  function renderMediaGrid(sp, spotIdx, allowDel, isGuest) {
-    const photos = Array.isArray(sp.photos) ? sp.photos : [];
-    const videos = Array.isArray(sp.videos) ? sp.videos : [];
-    if (!photos.length && !videos.length) return `<div style="font-size:12.5px;color:var(--muted);margin-top:8px">아직 등록된 사진·동영상이 없어요.</div>`;
-    const pHtml = photos.map((src, i) => {
-      const u = typeof src === "string" ? src : (src?.url || src?.previewUrl || "");
-      return `
+  function renderMediaGrid(sp, spotIdx, allowDel, isGuest, galScope, galTripId) {
+    const entries = trSpotMediaEntries(sp);
+    if (!entries.length) return `<div style="font-size:12.5px;color:var(--muted);margin-top:8px">아직 등록된 사진·동영상이 없어요.</div>`;
+    const gs = galScope || "saved";
+    const gtid = galTripId || "";
+    const html = entries.map(e => {
+      const u = e.src;
+      const galAttrs = `data-gal="spot" data-gscope="${esc(gs)}" data-tid="${esc(gtid)}" data-si="${spotIdx}" data-kind="${e.kind}" data-idx="${e.idx}"`;
+      if (e.kind === "photo") {
+        return `
       <div class="ph">
-        <button class="open" data-act="open-photo" data-src="${esc(u)}"><img src="${esc(u)}" loading="lazy" alt="사진"></button>
+        <button class="open" data-act="open-photo" data-src="${esc(u)}" ${galAttrs}><img src="${esc(u)}" loading="lazy" alt="사진"></button>
         <span class="badge-spot">#${spotIdx+1}</span>
-        ${allowDel ? `<button class="del" data-act="${isGuest?'guest-del-photo':'host-del-photo'}" data-s="${spotIdx}" data-i="${i}">✕</button>` : ""}
+        ${allowDel ? `<button class="del" data-act="${isGuest?'guest-del-photo':'host-del-photo'}" data-s="${spotIdx}" data-i="${e.idx}">✕</button>` : ""}
       </div>`;
-    }).join("");
-    const vHtml = videos.map((v, i) => {
-      const u = typeof v === "string" ? v : (v?.url || "");
+      }
       return `
       <div class="ph" style="background:#0f172a">
-        <button class="open" data-act="open-video" data-src="${esc(u)}" style="position:relative">
+        <button class="open" data-act="open-video" data-src="${esc(u)}" ${galAttrs} style="position:relative">
           <video src="${esc(u)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video>
           <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span>
         </button>
         <span class="badge-spot badge-vid">#${spotIdx+1} 🎬</span>
-        ${allowDel ? `<button class="del" data-act="${isGuest?'guest-del-video':'host-del-video'}" data-s="${spotIdx}" data-i="${i}">✕</button>` : ""}
+        <span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span>
+        ${allowDel ? `<button class="del" data-act="${isGuest?'guest-del-video':'host-del-video'}" data-s="${spotIdx}" data-i="${e.idx}">✕</button>` : ""}
       </div>`;
     }).join("");
-    return `<div class="media-grid">${pHtml}${vHtml}</div>`;
+    return `<div class="media-grid">${html}</div>`;
   }
 
   function shareTargetLabel(t, others) {
@@ -2198,7 +2628,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         <label class="lbl">메모 / 일기</label>
         <textarea id="sp-note" class="inp" placeholder="그 순간의 느낌이나 기억할 내용을 적어두세요">${esc(sp.note)}</textarea>
 
-        ${renderMediaGrid(sp, sIdx, true, false)}
+        ${renderMediaGrid(sp, sIdx, true, false, "live", (liveDraft && (liveDraft.id || liveDraft.shareId)) || "")}
         ${spots.length > 1 ? `<div style="margin-top:10px;text-align:right"><button class="btn small danger" data-act="spot-del">이 장면 삭제</button></div>` : ""}
       </div>`;
     return `
@@ -2290,25 +2720,22 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             ${activePanel === "exp" ? `<div style="margin-top:8px">${renderExpenseBlock(t, "saved", t.id)}</div>` : ""}
             ${activePanel === "spots" ? (() => {
               window.__tripSpotViewMap = window.__tripSpotViewMap || {};
-              const sView = window.__tripSpotViewMap[t.id] || "scenes";
-              const allP = [];
-              const allV = [];
-              (t.spots || []).forEach((sp, si) => {
-                (sp.photos || []).forEach(p => { const u = typeof p === "string" ? p : (p?.url || p?.previewUrl || ""); if (u) allP.push({ u, si, title: sp.title || (`장면 ${si+1}`) }); });
-                (sp.videos || []).forEach(v => { const u = typeof v === "string" ? v : (v?.url || ""); if (u) allV.push({ u, si, title: sp.title || (`장면 ${si+1}`) }); });
-              });
-              const pill = (on, bg, ink) => `flex:1;min-height:32px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;border:1.5px solid ${on?ink:"#cbd5e1"};background:${on?bg:"#fff"};color:${on?ink:"#475569"}`;
+              let sView = window.__tripSpotViewMap[t.id] || "scenes";
+              if (sView !== "scenes" && sView !== "all") sView = "all";
+              window.__tripSpotViewMap[t.id] = sView;
+              const spotCnt = (t.spots || []).length;
+              const mixItems = trTripMediaEntries(t);
+              const pill = (on, bg, ink) => `flex:1;min-height:36px;border-radius:999px;font-size:12.5px;font-weight:900;cursor:pointer;border:1.5px solid ${on?ink:"#cbd5e1"};background:${on?bg:"#fff"};color:${on?ink:"#475569"}`;
               return `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
-                <div style="display:flex;gap:5px">
-                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="scenes" style="${pill(sView==="scenes","#dbeafe","#1d4ed8")}">장면별 (${(t.spots||[]).length})</button>
-                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="photos" style="${pill(sView==="photos","#dcfce7","#166534")}">📷 전체 사진 (${allP.length})</button>
-                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="videos" style="${pill(sView==="videos","#ede9fe","#6d28d9")}">🎬 전체 동영상 (${allV.length})</button>
+                <div style="display:flex;gap:6px">
+                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="scenes" style="${pill(sView==="scenes","#dbeafe","#1d4ed8")}">장면별 (${spotCnt})</button>
+                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="all" style="${pill(sView==="all","#dcfce7","#166534")}">🖼️ 사진·영상 보기 (${mixItems.length})</button>
                 </div>
                 ${sView === "scenes"
                   ? ((t.spots||[]).map((sp, i) => renderFoldableSpotCard("saved", t.id, sp, i)).join("") || `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 장면이 없어요.</div>`)
-                  : (sView === "photos"
-                    ? (allP.length ? `<div class="media-grid">${allP.map(x => `<div class="ph"><button class="open" data-act="open-photo" data-src="${esc(x.u)}"><img src="${esc(x.u)}" loading="lazy" alt="사진"></button><span class="badge-spot">#${x.si+1}</span></div>`).join("")}</div>` : `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 사진이 없어요.</div>`)
-                    : (allV.length ? `<div class="media-grid">${allV.map(x => `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.u)}" style="position:relative"><video src="${esc(x.u)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span></button><span class="badge-spot badge-vid">#${x.si+1} 🎬</span></div>`).join("")}</div>` : `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 동영상이 없어요.</div>`))}
+                  : (mixItems.length
+                    ? `<div class="media-grid">${mixItems.map(x => trMixedTileHtml(x, t.id, "tripmix")).join("")}</div>`
+                    : `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 사진·동영상이 없어요.</div>`)}
               </div>`;
             })() : ""}
           </div>
@@ -2418,7 +2845,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
           </div>
           ${sp.place ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">📍 ${esc(sp.place)}</div>` : ""}
           ${sp.note ? `<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(sp.note)}</div>` : ""}
-          ${renderMediaGrid(sp, i, (liveViewerUnlocked && !isGuestCoop && !lockedView), true)}
+          ${renderMediaGrid(sp, i, (liveViewerUnlocked && !isGuestCoop && !lockedView), true, (isGuestCoop ? "guest" : "viewer"), (liveViewerTrip && liveViewerTrip.id) || "")}
         </div>
       `).join("")}
     </div>`;
@@ -2572,16 +2999,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const out = [];
     const sorted = trips.slice().sort((a,b) => String(b.startDate||"").localeCompare(String(a.startDate||"")));
     sorted.forEach(t => {
-      (t.spots || []).forEach((sp, si) => {
-        const lbl = `${t.title || "기록"} · #${si+1} ${sp.title || ("장면 " + (si+1))}`;
-        (sp.photos || []).forEach(p => {
-          const u = typeof p === "string" ? p : (p?.url || p?.previewUrl || "");
-          if (u) out.push({ type: "photo", src: u, label: lbl, tripId: t.id, tripTitle: t.title || "기록", date: t.startDate || "", si });
-        });
-        (sp.videos || []).forEach(v => {
-          const u = typeof v === "string" ? v : (v?.url || "");
-          if (u) out.push({ type: "video", src: u, label: lbl, tripId: t.id, tripTitle: t.title || "기록", date: t.startDate || "", si });
-        });
+      trTripMediaEntries(t).forEach(e => {
+        const sp = (t.spots || [])[e.si] || {};
+        const lbl = `${t.title || "기록"} · #${e.si+1} ${sp.title || ("장면 " + (e.si+1))}`;
+        out.push({ type: e.kind, kind: e.kind, src: e.src, label: lbl, tripId: t.id, tripTitle: t.title || "기록", date: t.startDate || "", si: e.si, idx: e.idx, key: e.key });
       });
     });
     return out;
@@ -2600,10 +3021,12 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const shown = mType === "all" ? byTrip : byTrip.filter(x => x.type === (mType === "photo" ? "photo" : "video"));
     const pill = (on, bg, ink) => `flex:1;min-height:36px;border-radius:10px;font-size:12.5px;font-weight:900;cursor:pointer;border:${on?"2px":"1.5px"} solid ${on?ink:"#cbd5e1"};background:${on?bg:"#fff"};color:${on?ink:"#475569"}`;
     const gridHtml = shown.length
-      ? `<div class="media-grid">${shown.map(x => x.type === "photo"
-          ? `<div class="ph"><button class="open" data-act="open-photo" data-src="${esc(x.src)}"><img src="${esc(x.src)}" loading="lazy" alt="사진"></button><span class="badge-spot" style="max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tripTitle)} #${x.si+1}</span></div>`
-          : `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" style="position:relative"><video src="${esc(x.src)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span></button><span class="badge-spot badge-vid" style="max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tripTitle)} #${x.si+1} 🎬</span></div>`
-        ).join("")}</div>`
+      ? `<div class="media-grid">${shown.map(x => {
+          const gAttr = `data-gal="allmedia" data-tid="${esc(x.tripId)}" data-si="${x.si}" data-kind="${x.kind || x.type}" data-idx="${x.idx}"`;
+          return x.type === "photo"
+          ? `<div class="ph"><button class="open" data-act="open-photo" data-src="${esc(x.src)}" ${gAttr}><img src="${esc(x.src)}" loading="lazy" alt="사진"></button><span class="badge-spot" style="max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tripTitle)} #${x.si+1}</span></div>`
+          : `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" ${gAttr} style="position:relative"><video src="${esc(x.src)}#t=0.5" preload="metadata" muted playsinline style="pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span><span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span></button><span class="badge-spot badge-vid" style="max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.tripTitle)} #${x.si+1} 🎬</span></div>`;
+        }).join("")}</div>`
       : `<div style="text-align:center;color:var(--muted);padding:28px 10px;font-size:13px">표시할 사진·동영상이 없어요.</div>`;
     return `
       <div class="card" style="background:#f8fafc;border:1.5px solid #cbd5e1">
@@ -3110,7 +3533,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       <div class="modal-bg" id="tr-modal-bg" style="flex-direction:column;gap:10px;padding:12px">
         <div style="width:100%;max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff">
           <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${galleryIdx+1} / ${galleryItems.length} · ${esc(cur.label)}</div>
-          <div style="display:flex;gap:6px;flex-shrink:0">
+          <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+            ${trGalleryCanDelete(galleryCtx) ? `<button class="btn small" data-act="gal-del" aria-label="이 ${cur.type === "video" ? "동영상" : "사진"} 삭제" style="background:#dc2626;color:#fff;border:1.5px solid #fecaca;font-weight:900">🗑️ 삭제</button>` : ""}
             <button class="btn small" data-act="gal-dl" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">⬇️ 저장</button>
             ${multi ? `<button class="btn small" data-act="gal-auto" style="background:${galleryAuto?"#16a34a":"rgba(255,255,255,.16)"};color:#fff;border-color:rgba(255,255,255,.35)">${galleryAuto?"⏸ 연속 중":"▶ 연속보기"}</button>` : ""}
             <button class="btn small" data-act="gal-close" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">✕ 닫기</button>
@@ -3188,10 +3612,17 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       }
     }
   }
-  function openMediaGallery(src, type) {
-    galleryItems = collectGalleryItems();
+  function openMediaGallery(src, type, btn) {
+    const ds = (btn && btn.dataset) || {};
+    galleryCtx = trGalleryCtxFromBtn(btn) || null;
+    galleryItems = trGalleryBuildItems(galleryCtx);
     if (!galleryItems.length) galleryItems = [{ type, src, label: "" }];
-    const idx = galleryItems.findIndex(x => x.src === src && x.type === type);
+    let idx = -1;
+    if (galleryCtx && ds.si !== undefined && (ds.kind || ds.idx !== undefined)) {
+      const siN = Number(ds.si), kd = ds.kind || type, ix = Number(ds.idx);
+      idx = galleryItems.findIndex(x => x.si === siN && (x.kind || x.type) === kd && x.idx === ix && (!x.tripId || !ds.tid || x.tripId === ds.tid));
+    }
+    if (idx < 0) idx = galleryItems.findIndex(x => x.src === src && x.type === type);
     galleryIdx = idx >= 0 ? idx : 0;
     galleryAuto = false;
     if (!galleryModalOpen) {
@@ -3278,13 +3709,14 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (a === "tr-room-guest-share") { await trShareGuestInvite(); return; }
 
     if (a === "open-photo") {
-      openMediaGallery(t.dataset.src, "photo");
+      openMediaGallery(t.dataset.src, "photo", t);
       return;
     }
     if (a === "open-video") {
-      openMediaGallery(t.dataset.src, "video");
+      openMediaGallery(t.dataset.src, "video", t);
       return;
     }
+    if (a === "gal-del") { await trDeleteGalleryCurrent(); return; }
     if (a === "gal-prev") { galleryIdx--; renderMediaModal(); return; }
     if (a === "gal-next") { galleryIdx++; renderMediaModal(); return; }
     if (a === "gal-close") { closeMediaModal(); return; }
@@ -3668,17 +4100,22 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       saveLiveDraft(); scheduleLivePush(); aiSuggestion = null; render(); toast("장면 추천을 적용했어요!"); return;
     }
     if (a === "host-del-photo" && liveDraft) {
-      if (!confirm("이 사진을 삭제할까요?")) return;
-      const sp = liveDraft.spots[Number(t.dataset.s)];
-      sp?.photos?.splice(Number(t.dataset.i), 1);
-      saveLiveDraft(); scheduleLivePush(); render(); return;
+      const sI = Number(t.dataset.s), iI = Number(t.dataset.i);
+      const spH = (liveDraft.spots || [])[sI];
+      const itH = spH && Array.isArray(spH.photos) ? spH.photos[iI] : null;
+      if (!itH) return;
+      if (!confirm("이 사진을 삭제할까요?\n" + TR_MEDIA_DEL_CONFIRM)) return;
+      await trDeleteMediaCore({ ctxScope: "live", si: sI, kind: "photo", idx: iI, key: trMediaKeyOf(itH), src: trMediaSrcOf(itH) }, "사진");
+      return;
     }
     if (a === "host-del-video" && liveDraft) {
-      if (!confirm("이 동영상을 삭제할까요?")) return;
-      const sp = liveDraft.spots[Number(t.dataset.s)];
-      const [rem] = sp?.videos?.splice(Number(t.dataset.i), 1) || [];
-      if (rem?.path) deleteCloudFile(rem.path);
-      saveLiveDraft(); scheduleLivePush(); render(); return;
+      const sJ = Number(t.dataset.s), iJ = Number(t.dataset.i);
+      const spV = (liveDraft.spots || [])[sJ];
+      const itV = spV && Array.isArray(spV.videos) ? spV.videos[iJ] : null;
+      if (!itV) return;
+      if (!confirm("이 동영상을 삭제할까요?\n" + TR_MEDIA_DEL_CONFIRM)) return;
+      await trDeleteMediaCore({ ctxScope: "live", si: sJ, kind: "video", idx: iJ, key: trMediaKeyOf(itV), src: trMediaSrcOf(itV) }, "동영상");
+      return;
     }
     if (a === "share-live" && liveDraft && currentUser) {
       const sid = liveDraft.shareId || liveDraft.id;
@@ -3778,7 +4215,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (a === "trip-spot-view") {
       const tid = t.dataset.id || "";
       window.__tripSpotViewMap = window.__tripSpotViewMap || {};
-      window.__tripSpotViewMap[tid] = t.dataset.view || "scenes";
+      const vw = t.dataset.view || "scenes";
+      window.__tripSpotViewMap[tid] = (vw === "scenes") ? "scenes" : "all";
       render();
       return;
     }
