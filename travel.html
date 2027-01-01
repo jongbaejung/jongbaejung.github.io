@@ -3719,7 +3719,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
        브라우저가 최대 스크롤에서 안전하게 멈춘다. */
   let trSnapTail = { tripId: "", px: 0 }; // v0101snap: 스냅 때만 쓰는 카드 끝 스크롤 여유(px) — 상세를 닫거나 나가면 리셋
   function trSnapTailReset() { trSnapTail = { tripId: "", px: 0 }; }
-  function trSnapStickyBarTop(tripId) {
+  function trSnapStickyBarTop(tripId, force) {
     const doSnap = () => {
       const anchors = (document.querySelectorAll ? document.querySelectorAll(".tr-sticky-anchor") : []);
       let anchor = null;
@@ -3750,7 +3750,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       // 바 아래에 무언가 그려졌는지(경비·공개·장면 패널/장면별/사진·영상 보기 본문) — 스크롤 여유가 필요한 경우에만 확보
       try {
         const afterBar = bar ? bar.nextElementSibling : null;
-        const hasBelow = !!(afterBar && !(afterBar.classList && afterBar.classList.contains("tr-snap-tail")));
+        const hasBelow = !!force || !!(afterBar && !(afterBar.classList && afterBar.classList.contains("tr-snap-tail")));
         const docEl = document.documentElement;
         const viewH = window.innerHeight || (docEl && docEl.clientHeight) || 0;
         const parent = anchor.parentElement;
@@ -5844,7 +5844,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const link = `${location.origin}${location.pathname}?live_uid=${encodeURIComponent(currentUser.id)}&live_id=${encodeURIComponent(sid)}`;
       copyOrShare(link, found.title || "여행 기록");
       uploadJson(`travel-live/${currentUser.id}/${sid}.json`, payload);
-      trSnapStickyBarTop(t.dataset.id || openedTripId || ""); // v0101snap: 공유를 눌러도 메뉴줄이 헤더 바로 아래(최상단)로
+      trSnapStickyBarTop(t.dataset.id || openedTripId || "", true); // v0101snap: 공유를 눌러도 메뉴줄이 헤더 바로 아래(최상단)로 — 패널이 닫혀 있어도 force 로 스냅
       return;
     }
     if (a === "lv-refresh") { if (isGuestCoop) { trGuestPull(true); } else { loadLiveViewer(true); } return; }
