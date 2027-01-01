@@ -3139,14 +3139,6 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const dur = Number(vEl.duration);
       const cap = (Number.isFinite(dur) && dur > 0) ? (Math.round(dur * 1000) + 2000) : wait;
       galleryTimer = setTimeout(trGalleryAutoAdvance, Math.max(5000, cap));
-      vEl.addEventListener("pause", () => { if (!vEl.ended && galleryAuto) trGalleryAutoClear(); });
-      vEl.addEventListener("play", () => {
-        if (galleryAuto && galleryTimer == null) {
-          const d2 = Number(vEl.duration);
-          const c2 = (Number.isFinite(d2) && d2 > 0) ? (Math.round(d2 * 1000) + 2000) : wait;
-          galleryTimer = setTimeout(trGalleryAutoAdvance, Math.max(5000, c2));
-        }
-      });
     } else {
       galleryTimer = setTimeout(trGalleryAutoAdvance, wait);
     }
