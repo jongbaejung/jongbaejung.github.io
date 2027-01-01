@@ -277,7 +277,7 @@
   }
   function drawerHTML(v) {
     var h = '<div class="drawer-ov' + (drawerOpen ? " open" : "") + '" id="drawerOv" data-act="drawer-close"></div>' +
-      '<nav class="drawer' + (drawerOpen ? " open" : "") + '" aria-label="모바일 메뉴">' +
+      '<nav id="drawer" class="drawer' + (drawerOpen ? " open" : "") + '" aria-label="모바일 메뉴">' +
       '<div class="drawer-h"><span>뉴젠 그룹웨어 <small style="font-weight:600;opacity:.8">복사본</small></span><button type="button" class="icon-btn" data-act="drawer-close" aria-label="닫기">' + SVG.close + '</button></div>' +
       '<button type="button" class="drawer-item' + (v === "home" ? " on" : "") + '" data-act="nav" data-view="home">' + SVG.home + '홈</button>';
     MENUS.forEach(function (m) {
