@@ -238,7 +238,7 @@ textarea.inp{min-height:74px;resize:vertical}
   let galleryAuto = false;
   let galleryTimer = null;
   let galleryArmSeq = 0; // v0101slide: 연속보기 타이머 세대 — 속도 변경·수동 넘김·닫기 뒤 무효화된 옛 타이머/ended 콜백 차단
-  let slideSpeedIdx = -1; // v0101slide2: 연속보기 속도(0 끝까지 기본 · 1 보통 · 2 빠름), localStorage jjb_tr_slide_speed_v2
+  let slideSpeedIdx = -1; // v0101slide2: 연속보기 속도(0 끝까지 기본 · 1 보통 · 2 빠름), localStorage jjb_tr_slide_speed_v2 · v0101slide3 끝까지=실제 길이+1초
   let galleryLoadTimer = null; // v0101slide2: 동영상 로딩 안전 타임아웃(12초) — iframe load·video playing이 끝내 안 오면 그 시점부터 카운트다운 시작
   let galleryVidReadyCb = null; // v0101slide2: 동영상 로딩 완료 순간 연속보기 타이머를 출발시키는 대기 콜백
   let cachedGeminiKey = "";
@@ -732,6 +732,33 @@ textarea.inp{min-height:74px;resize:vertical}
     }
     throw new Error("동영상 전송이 끝나지 않았어요. 다시 시도해 주세요.");
   }
+  /* v0101slide3: 새로 올리는 동영상의 실제 길이(ms)를 브라우저에서 미리 읽어 기록 — 이후 연속보기 '끝까지'가 정확히 동작 */
+  function trProbeVideoDurationMs(file) {
+    return new Promise(resolve => {
+      let done = false, url = "", v = null, tm = null;
+      const finish = (ms) => {
+        if (done) return;
+        done = true;
+        clearTimeout(tm);
+        try { if (url && typeof URL !== "undefined" && URL.revokeObjectURL) URL.revokeObjectURL(url); } catch (_) {}
+        try { if (v) { v.removeAttribute("src"); if (typeof v.load === "function") v.load(); } } catch (_) {}
+        const n = Number(ms);
+        resolve((Number.isFinite(n) && n > 0) ? Math.round(n) : 0);
+      };
+      try {
+        if (!file || typeof document === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") { finish(0); return; }
+        url = URL.createObjectURL(file);
+        v = document.createElement("video");
+        v.preload = "metadata";
+        v.muted = true;
+        v.onloadedmetadata = () => finish((Number(v.duration) || 0) * 1000);
+        v.onerror = () => finish(0);
+        tm = setTimeout(() => finish(0), 4000);
+        v.src = url;
+      } catch (_) { finish(0); }
+    });
+  }
+
   async function uploadVideoToCloud(file, tripId, onProgress) {
     if (!file) throw new Error("파일이 없습니다.");
     if (file.size > MAX_VIDEO_BYTES) {
@@ -754,7 +781,9 @@ textarea.inp{min-height:74px;resize:vertical}
     if (!init || !init.uploadUrl) throw new Error("드라이브 업로드 준비에 실패했어요.");
     const driveId = await driveSessionPut(init.uploadUrl, file, mimeType, onProgress);
     const done = await gdrivePost({ action: "finish_upload", fileId: driveId });
-    return {
+    let durationMs = 0; // v0101slide3: 새 업로드 영상은 실제 길이를 함께 기록 → 연속보기 '끝까지'가 durationMs+1초로 정확히 넘어간다
+    try { durationMs = await trProbeVideoDurationMs(file); } catch (_) {}
+    const out = {
       url: done.url,
       previewUrl: done.previewUrl,
       thumbUrl: done.thumbUrl,
@@ -762,6 +791,8 @@ textarea.inp{min-height:74px;resize:vertical}
       name: rawName.slice(0, 60),
       size: file.size || 0
     };
+    if (durationMs > 0) out.durationMs = durationMs;
+    return out;
   }
 
   async function deleteCloudFile(pathOrObj) {
@@ -3142,7 +3173,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   const TR_SLIDE_PROG_WAIT_ANIM = "trGalProgWait 1.1s ease-in-out infinite"; // v0101slide2: 로딩 중 0% 대기 점멸
   function trSlideSpeeds() {
     return [
-      { id: "full", chip: "끝까지", name: "영상끝까지", photoMs: 2500, videoMs: 0, full: true, tip: "끝까지 · 사진 2.5초 / 영상 끝까지 시청" },
+      { id: "full", chip: "끝까지", name: "영상끝까지", photoMs: 2500, videoMs: 0, full: true, tip: "끝까지 · 사진 2.5초 / 영상 끝난 뒤 1초 후 넘김" },
       { id: "normal", chip: "보통 2.5s", name: "보통", photoMs: 2500, videoMs: 6000, full: false, tip: "보통 · 사진 2.5초 / 영상 로드 후 6초" },
       { id: "fast", chip: "⚡ 1.5s", name: "빠름", photoMs: 1500, videoMs: 5000, full: false, tip: "빠름 · 사진 1.5초 / 영상 로드 후 5초" }
     ];
@@ -3222,12 +3253,219 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     galleryIdx++;
     renderMediaModal();
   }
+  /* ===== v0101slide3: 실제 영상 길이 맵 — Google Drive videoMediaMetadata.durationMillis (2027-01-01 gog --readonly drive get 조회, Drive 영상 183개) =====
+     iframe 미리보기는 교차 출처라 duration/ended 를 읽을 수 없어, 연속보기 '끝까지'는 이 실제 길이 + 정확히 1.0초를 쓴다. */
+  const TR_SLIDE_VIDEO_GAP_MS = 1000; // v0101slide3: 영상이 끝난 뒤 다음으로 넘어가기까지 정확히 1.0초
+  const TR_VID_DURATION_MS = {
+    "1-dyXOdSCxoi4smmEzlHZo2rXSN6JEHQ6": 10529,
+    "10NdjDAtxvjv9Y3zOxnYpoX4QbWSXSMb-": 12202,
+    "113kzb2mHeEiXOFEM-rYHZhe0Kntoi4ux": 7531,
+    "11x6Xd9DtzH7U4m31GB264XSxEsFYZ1CL": 13660,
+    "1277Zt7gbPp5dEtnDTtKv1WisemNbZm_N": 18494,
+    "12QZHWF99OGZgRcjZ6qDbH2IQUrrn2D95": 20290,
+    "12eCzQcSkx1sgF8_oH-K2G2btoyVpTHcO": 19834,
+    "12jHYQR91kip69osF1nc7oDiq0-326TbF": 24589,
+    "12kQiaMVPQcx3Xtx4fHOzzAms_m-POl64": 19358,
+    "12tsvSQqYHvg6MWFN6QNl2eFxKCDTtUQO": 9864,
+    "13WhCviWqFErekDIeMeeV9ql7H59BbTx1": 9162,
+    "13coY5_i1eOWHJB-80uFHdWO6GhS5tOmg": 7233,
+    "13f3pS04Z0yA13kA2lIqSWJyg7zVT7IH2": 34008,
+    "13s8gSvGZEDGwNi1xY29m2cl8K7MxwpAz": 20622,
+    "14OAW9Ks9cNvrxxKkqvM1p86I1NpwJ_Y4": 15160,
+    "15Du9y443QhONY85AvbEM5sYBPeMfnlZ-": 7358,
+    "15N442Wl9amLcZaN2K4JfpnLUTJHLlC4g": 5930,
+    "16XwTw4cYQwntgVSvJ3Mqpb4aImrj1jVU": 7601,
+    "173h47CK46OX4I0cnWwBsp026h4DCDvXK": 16593,
+    "17E3g6w-0MoWBcbUkM4NsvYs2N9UArwYv": 24989,
+    "1871_CufdqTzSBWv6DKf2gcli9BbHN3kU": 22334,
+    "18VxGNgp3Q0OW1gGq9g1yZ4JVZgnWpF6Q": 24500,
+    "19Abmn45MGAVLj7sfIz7FFBhHY6lu29Uw": 8562,
+    "19cgWOiF7jEHPimrItPA4SIFN-4TrhEq2": 21756,
+    "1AAdhub5nNOmXFGH7b8jUrFcIQIchmNcP": 12727,
+    "1BGK5Ivd2McXOg7Jc_VBvxPSovGUDwJiW": 20956,
+    "1Bhu93xBGySlRKlCV_LkObMiwobgqok9a": 21621,
+    "1Bq9ItOspwhewj1SLGxrhxPNDyMIl6gh2": 8844,
+    "1BwqZWXiFvMH92HVeuIP4WUn3J63RFoJy": 8069,
+    "1ByqtYLykNLCLr-jT_eAfk4p5bh3piqAz": 16126,
+    "1C0BAY6gGi8q4Oc4MiLjSbnXNLNB_9R8B": 37170,
+    "1DKO1CvrdxjGAan0ud7JNzuvBBSqej0e7": 19157,
+    "1DriXjhwk9LEKhxuNc2F6y2rQaSgtCtl9": 31112,
+    "1EHmuHvDzJGR9JLDhL34Fnl1w8kIKHlZi": 17805,
+    "1EM8NkByaa53VGHpA2FswX52oP6CYdBQb": 7565,
+    "1EaI0529hK8kfv5lV_5hhdeTlhQS5cPrK": 12028,
+    "1EgFoR5zq9-W0f3zMlzRZqxkpbHV6mtyv": 4331,
+    "1ErPcTpY1u-F4MIQblT0JqxC5cV7qewlT": 30186,
+    "1F6n2ZbmFRA8oDw8lJ7Wr5odbTbDI9qva": 12827,
+    "1FKD9CqPzziMrg-FOQDBmBbCszJ0fzkV4": 11603,
+    "1Fa73ppAoMsC8YtesLxtxNHYoLcw5sUcd": 21828,
+    "1FoX7cqKy_K9mMZF0EmReOsfbBRUQiKXq": 10303,
+    "1FvIUZyd6EYZiskhK7vnLU0AZeiXw8eok": 16159,
+    "1G7C5VKxsijncbPv_VUDk8ETPFSwKZW4D": 13759,
+    "1GLbfqylagH-in7HoRsnqKPW6p4XdOXlU": 6592,
+    "1GqvYXqSLNyOXvALJhEv8MmVVvQE4rFET": 33981,
+    "1H4Caq_mM7t8z-QPCM_FFgpR-6nVVnKa4": 24089,
+    "1HSAviwGPqM9LLRaCG27oKMJEotE96tAP": 7101,
+    "1Hbobmg1nt4Ic9Bc8mEO2bcZKj-yPIfIc": 12430,
+    "1JLb4XidgK1F9nDBfhNeyQA3-DzQ_H4Pi": 8033,
+    "1JrDDFbM0_lt1xzJRYGx7sQSD_D1hlrV-": 30058,
+    "1JrlOSmlzKv8yE-Fkcp6LkzwmaYYy2mrD": 20826,
+    "1L2YMhrAkHu98uX6OW1n6pmnmA0VybBHa": 6564,
+    "1LLZQXnd5AkLfPkvvs5hTc5x71S0ZLgfs": 9296,
+    "1LUriuO7BrJyESefM72TKd_s5D7Lx2LBD": 5731,
+    "1MI-5VN1wRGetJHeShdu3jW1Ttk-ycIXL": 20231,
+    "1MW4VdtKt9GlwUqkFFruOF5ziMtMekdFe": 6164,
+    "1NMv0EaqRpAvRkp7z6nlyCchbpuhG4SLL": 28627,
+    "1NOvi9nLJnWgogdXL6AeakdJW4AykyQ_Y": 11959,
+    "1NgZ1avZ0q6Z5uh_YNXbkgDHPRm8OQGd5": 25256,
+    "1O47nffsNwWgbxlbyBlCWz4wSsqYS6oyX": 2467,
+    "1OPMWCaiym79-hqFwUiTEP7-3S__wLbcb": 8263,
+    "1Owg34NE69VsJWlD3dGw4F3mS4xXugPS5": 8507,
+    "1OzKfqjxIGf-_9aVgyVT5iubsASs7XfV2": 6669,
+    "1P95gNwSR1_XZxysRrx2GlcVDuFAil3jH": 16926,
+    "1P9h2jjt2dfTtWrjHUtjcyKohLkfvBR2C": 12828,
+    "1PHaLOZGmcyUnhK4MbjbjIG1rKNQvyJnD": 9930,
+    "1PNvFzErBBr-yirysqdMxWwlRxHPiDW_s": 8163,
+    "1PpgMnGjgkmG5sFQYEv7waJVVUXvSOX2g": 11933,
+    "1QHfZ-0Aokdz2fzi7v2Lkc7xd_Gvi2PhJ": 16221,
+    "1Qh3EAF0Xd0YNf2ynST75wXA-GIaiIVXa": 22813,
+    "1RM0q0gSBM_TpGc-q09vAy2MwkQoJ_-iK": 7895,
+    "1RwzAPmqRj5wHy0Llw752VdNtyUd41vww": 30373,
+    "1SZWk2euZz3fh9Q4Hb34AwLM2IBj-hMzn": 14228,
+    "1SbLk7PcfvSQahemgPb-W1r95oDc6N6LQ": 20724,
+    "1Tm6vtZI2LX5Ere6PAWGd-FSgTHKim_ns": 22589,
+    "1UjPip8EopvYXsRWoTJS9kHDbL-j4w6T_": 22559,
+    "1VkW6NofBR3XTw1nIXYf-DvLJ4Yxt8UHL": 22822,
+    "1VlzvjIM7LSEeyZ471W2pbdw2bt25axyf": 29054,
+    "1Wh5bNdpgW1kRLOCVSlU3Gu2IYWnKdOaC": 13061,
+    "1X2rjiMCmBbzgWtk82KIoDakCHFkfsEJm": 13960,
+    "1XRGhTmdR6izPSObN7MU5Z7efjRKSv2m7": 15630,
+    "1Xy3dNq15yvhq3J94CbkTIVCnkIwbDIXy": 9599,
+    "1Y3V9Wgy4YoEyXbK13IAK4hkHss4I8bMl": 14473,
+    "1YUQ8AACHgjIdkgdDu4xReELF444PV5t9": 8867,
+    "1Ydkd4EHYxdXp7_yPo6ZlDq5XbWWlQxtF": 2668,
+    "1Z3VyOtoUKIyV6zJzPshGZUheAqF5p0Ih": 13660,
+    "1ZU4CNqr6llB9G1fwzow_wlILyv7rQz_p": 6132,
+    "1ZfM3Z0_ENrE3_nY5IUCCUrLCQFDE1aI3": 17959,
+    "1Zmu0QnkX0CoZjoMp3LFhO92P9o9FWn6a": 13260,
+    "1Zy1YckkFMX_iQA4VP33swtm0HTnKVgW-": 12634,
+    "1_RLTVkVgjZJyxd5HAKuwrxiemm1LUJZV": 15513,
+    "1_WXtAgfnSTAIt_bIg7REaFRHPPy2ZG3G": 20419,
+    "1_Wa08Gb7Cz5Z1CIr2G7brs_bsfZlNfVY": 16559,
+    "1_num1c0MhJcO3_cu8xdsWpzlMub9o9-O": 27899,
+    "1a4UvJfomLccp5eNfbJXNNBb7aLLiy7va": 9961,
+    "1aJsTp59clkKKTvs-1VvSZuKhJSOY7pD2": 11798,
+    "1aXl80KJzH99cfh7OF2EjJ_IvOD1Cn7mq": 3133,
+    "1af6zMLCxPThejbOkQhxP95Kr3SDGoPN8": 14623,
+    "1ai23Cv_czZm_Z3qPOydub57jLHwNAVlE": 16912,
+    "1airRSPIs0RwARVe-aIWYkKwm4ejC_dK6": 33217,
+    "1anxHtmC2QWnL3AwdpyvMnHvC3XAXNuXq": 24533,
+    "1axBtW_PxM7c607mUpFhmObzT2OAhm9_Q": 5930,
+    "1blcXBrkBg_8tlK9jXIabD3sjalHIXVV0": 7269,
+    "1bqCxvLRzw6J0IHJUa1mWDqEwgZHxFUhI": 16267,
+    "1c7UdCSkXdEoLnY-Ncr-BYGKrYXT11dyZ": 15863,
+    "1cF9_EraG6q2CBFM5aVjk8XxkJ4Bma2aI": 1895,
+    "1cQjtpc1OGdOZs2JyffIx7ZQZlW6mrEZB": 16392,
+    "1cbgnuf3yOj7iLkX3dCS_meHRB-jos9M_": 16228,
+    "1crnSP9dzDJlWS0JvNaNc0Qb9-TGQbq3B": 5397,
+    "1cunp9otmzooszkAyHA5Q8rktm4Ywy5De": 17332,
+    "1dQiyaGOJWUIEoS194tjloB3MH7vK6HQR": 40002,
+    "1dlZpd8wSYp9YlhdyUVHUGNtnGc9_NruY": 19434,
+    "1dsyYW9JEgNtJb439h7jxhYPBp3eDlAN0": 9529,
+    "1e1beJqKeTR-9RYOj6psQ_d5czVaOUvn6": 25189,
+    "1eSW9NKuL98qtlDmfpOUlC3fAbnp5ae8A": 27760,
+    "1eUjR7pCgR1ipXjHX4vbSe2YOIkaj-Z6v": 16726,
+    "1fAQzJtnU52KisEBHQMcK9v4GN3jwC09P": 13960,
+    "1gZ-cvnsCdwG3fa2HD481-3XvOxI6Na-V": 10595,
+    "1gtwy8sv6tKfegI2GgIPgH8wG5ZLFah5S": 23756,
+    "1h0Kz3eAvLth9nWtJX6wMAeGuGd2k1g6O": 12660,
+    "1hF8yMJVJU4NraWCN5NgJAB8HxKqKqpUa": 4830,
+    "1hQZE_Rve1dcSUCartXNEmo5fk3WpQn1T": 19199,
+    "1hXPY27mVSp-yi4bgE71Ao8LNCenqZQcy": 27321,
+    "1hZntHBD9t1W4EOU21wyVlow1IZunXnPa": 12261,
+    "1hama7O4bgM4Ut97QRzyM_KK5nX9cMqBM": 18825,
+    "1hkIuiEfspvha7hZq92WYJnHYLRfd2bdh": 6460,
+    "1hyxf4is_D0KyVrhwFy9tC8CsO6G31Lo_": 12927,
+    "1iV0jgLAlqreEov1mkUloQkiWerKi8dF8": 9330,
+    "1ieODvRF5c1nFwP-kgV-blghHmljbBAKV": 15367,
+    "1j6obGVrxyLOm4kPBWMnOBqULqC3ebfq3": 24730,
+    "1jYUjBA9iVdXkcFhUO5WoZDAaogB0Sspt": 13461,
+    "1jamyahbw1DU-prmkdrntvDMSThttkEU0": 4564,
+    "1jmEqIweLno7wrXMzz3Fi7k0KkvSQ94Gc": 15660,
+    "1jtzg0e7R20mnqJBC-xX8fHTlRF4qlqvA": 11861,
+    "1kv8OyLcGM9PHJjQTt8USeDQLXr8U5bh4": 29054,
+    "1kxDpkXTmC73-qCwSjrKULoyULJjdVkhz": 13802,
+    "1lKbOWybUIrB3sZyEs4J9q-DHlclVYUh7": 12394,
+    "1luShcfdxDMBiTC1lbna06RrJI93EQIF1": 20670,
+    "1m3oz-K4QQF8XSdt3fyyXGETtTHuL4Sbw": 15727,
+    "1nLabQftVcx5yiVpmnTSCXBUxwx1vt8Be": 16059,
+    "1neUTdCZteoDrC8PbQpipovIFR76b1daP": 20524,
+    "1nthHSurHlZqkzmXZynWQepn4G1TsxOGF": 9096,
+    "1o-PU_pDrrxCYUHE2tNh5qZ90X5B7ofq5": 24913,
+    "1o9acZ7cVYfuLB5ujshpR2Y7DiS8tIbpL": 14293,
+    "1oDKJCKF7T3GB7jzNniDyv-QcJLeAY5vt": 7867,
+    "1oFcLGDUXKC7XxoLZ8e6byRJM6m-lDDVE": 6163,
+    "1oGIGj2Fizdwh9Ecbsuq5lTpVE38KEedQ": 10120,
+    "1oJKmQlflt3DoJCF5mGPxxtgIJ_34UVLK": 29885,
+    "1p3qn72Y7uhZKTQhgaLdvVZ0P70h8GZFe": 17625,
+    "1p5_FbnQ1w0rOeJk5Dg32Y35gaOnUQBwQ": 17205,
+    "1pMyn9mx_KLFziYa1vhZ3a3ufR1WFk4_k": 20890,
+    "1pTXUpOarSR78Ke6999zJM0q0rxwpReWf": 5731,
+    "1plA0lIWa7e0jL844boSfBvASy5Pw2lUt": 6365,
+    "1qNamPna1p2vL5XiCnChtvbdieakcQCwa": 8462,
+    "1qel0KmYWtZ6j2Bsl--6hCNU42LPv2sYR": 20834,
+    "1qk5N7xSEsSHoxJ5l4KMD4bOsRsLDouYk": 4167,
+    "1qm-xSHd1cgB40wts6bonDydvitslSbAF": 8477,
+    "1r3-7XSO4KQqFugprYOlXsXPu5FaNjoVh": 6163,
+    "1rBuXf4faRNXLYoADZlt3A90sn_KAzPzO": 10529,
+    "1rDO_8Ci56o-e_6PcMQYLJ3OdTT8gMxmH": 21357,
+    "1s1QqSi71RT8VlpL_hvr5y4PtQCjVvv01": 15360,
+    "1sOMDdwYl6bgbWnaJhuxEb_DpMJpp5TMt": 14960,
+    "1sZZ6Dp6D74vvcqJ7eJTLa6E3ZKJlEpuG": 11128,
+    "1sby1q2Q65QovAhj_sVIpgPiJezQvxzwe": 10102,
+    "1spab_scOu6xju4wBBjqPe45OPQKRvCiF": 10729,
+    "1t8Hm8Q59VgxDymiX6m8UsRlXF8RKwLVZ": 16427,
+    "1ta3b8vW-OW16coIt8zaD_P8PsrMD-rn_": 9296,
+    "1tjywtDyD4PITmlmdEc3HRcvmRSianFyD": 35018,
+    "1uMEvpp2TlNnPZg7aB-wGzoNCyGCiGXSz": 24563,
+    "1ulmaFxTfC1H_9l9SjgC8agf47nWs2pfQ": 22823,
+    "1wkRtCPL9NhGKTIoJ087OyuXBWygxeWkE": 22457,
+    "1xVkx9Bvsdho6Bj5aw3ZN2wldRv0aDhVM": 14194,
+    "1xvq-p48Yhkz0a5JN0lpWbgzDEUpMTbxq": 42215,
+    "1yPw1hCjk-DgS5hBT066KP4jTL8r4FIgr": 22791,
+    "1ySFRkuEujKTiYB5yZLm98UM-QUFE1Gr0": 11061,
+    "1ySNojG02FElzIBajfXZfkfmgkXDNPhEC": 27592,
+    "1z5QKEeLJiWO5o1rnzEZbUKz9A7QPd3nT": 7424,
+    "1z6PKtMmasNmS7VXSeht8tfC9iQcoIx2S": 7497,
+    "1zK5b2Sd_-VltOS5BDL8Ftru8Age-yusl": 8759,
+    "1zNDcU__g1GBxIxBrq_8duXN2heXCBC7k": 7497,
+    "1zOrf3V2-cgiYtnk9fLy9_LHVAWEjowXE": 11016,
+    "1za2babfbl7IBxb6RVyGHmNbCu5pUG88u": 9063
+  };
+  /* v0101slide3: 영상 길이(ms) 우선순위 — 새 업로드 기록(durationMs·durationSec·duration초·video.duration초) → Drive 실측 맵 */
+  function trVideoDurationMsOf(item) {
+    if (!item) return 0;
+    const okMs = (n) => { n = Number(n); return (Number.isFinite(n) && n > 0) ? Math.round(n) : 0; };
+    let ms = okMs(item.durationMs);
+    if (!ms && item.video && typeof item.video === "object") ms = okMs(item.video.durationMs);
+    if (!ms && item.durationSec !== undefined && item.durationSec !== null) ms = okMs(Number(item.durationSec) * 1000);
+    if (!ms && item.video && typeof item.video === "object" && item.video.duration !== undefined && item.video.duration !== null) ms = okMs(Number(item.video.duration) * 1000);
+    if (!ms && item.duration !== undefined && item.duration !== null) ms = okMs(Number(item.duration) * 1000);
+    if (!ms) {
+      const gid = (typeof extractGDriveId === "function") ? extractGDriveId(item) : "";
+      if (gid && Object.prototype.hasOwnProperty.call(TR_VID_DURATION_MS, gid)) ms = okMs(TR_VID_DURATION_MS[gid]);
+    }
+    return ms;
+  }
   /* v0101slide2: 동영상 로딩 완료 신호(iframe load · video playing/loadedmetadata) — 대기 중인 연속보기 타이머를 그 순간 출발시킨다 */
   function trGalleryVideoReady(kind) {
     const cb = galleryVidReadyCb;
     if (typeof cb === "function") { try { cb(kind || ""); } catch (_) {} }
   }
-  /* v0101slide2: 로딩 완료 순간부터 카운트다운 — 끝까지: <video> ended 즉시 / Drive iframe은 크기 기반 예상 재생시간(size/1e6 + 2.5초, 최소 10초) · 보통/빠름: 로드 후 6초/5초 */
+  /* v0101slide3: 로딩 완료 순간부터 카운트다운 — 끝까지: 실제 영상 길이 + 정확히 1.0초 뒤 다음으로.
+     · Drive iframe: 로드 완료 순간부터 (실제 durationMs + 1000ms). 진행 바도 같은 ms 로 차오른다.
+       duration 정보가 정말 없는 신규 영상만 크기 폴백(size/1e6 + 1.0초, 최소 6초).
+     · 네이티브 <video>: ended 이벤트 → 정확히 1.0초 뒤 넘김(+ ended 가 안 와도 duration+1.0초에 넘기는 안전 타이머).
+     · 보통/빠름: 로드 후 6초/5초 (기존과 동일). */
   function trGalleryVideoCountdown(token, cur, cfg) {
     if (!galleryAuto || token !== galleryArmSeq) return; // 그 사이 속도 변경·닫기로 무효화됐으면 시작하지 않는다
     const isDrive = !!document.getElementById("tr-vid-frame");
@@ -3238,20 +3476,47 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), cfg.videoMs);
       return;
     }
-    const sz = Number(cur.item && cur.item.size) || 0;
-    const estMs = sz > 0 ? Math.round((sz / 1e6) * 1000) + 2500 : 30000; // 8Mbps 녹화 기준 예상 재생시간 + 여유
-    const wait = Math.max(10000, Math.min(estMs, 15 * 60 * 1000)); // v0101slide2: 최소 10초
+    const gapMs = TR_SLIDE_VIDEO_GAP_MS;
+    const knownMs = trVideoDurationMsOf(cur && cur.item);
+    const sz = Number(cur && cur.item && cur.item.size) || 0;
     if (vEl) {
-      vEl.onended = () => trGalleryAutoAdvance(token);
-      const dur = Number(vEl.duration);
-      const cap = (Number.isFinite(dur) && dur > 0) ? (Math.round(dur * 1000) + 2000) : wait;
-      const ms = Math.max(5000, cap);
-      trSlideProgressStart(ms);
-      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), ms);
+      const durRaw = Number(vEl.duration);
+      const durMs = (Number.isFinite(durRaw) && durRaw > 0) ? Math.round(durRaw * 1000) : knownMs;
+      let advanced = false;
+      const advanceOnce = () => {
+        if (advanced) return;
+        advanced = true;
+        clearTimeout(galleryTimer);
+        galleryTimer = null;
+        trGalleryAutoAdvance(token);
+      };
+      vEl.onended = () => {
+        if (advanced || !galleryAuto || token !== galleryArmSeq) return;
+        clearTimeout(galleryTimer);
+        galleryTimer = setTimeout(advanceOnce, gapMs); // v0101slide3: 영상이 끝난(ended) 뒤 정확히 1.0초
+      };
+      if (durMs > 0) {
+        const ms = Math.min(durMs + gapMs, 15 * 60 * 1000);
+        trSlideProgressStart(ms);
+        galleryTimer = setTimeout(advanceOnce, ms); // ended 가 끝내 안 오면 duration+1.0초에 넘김
+        return;
+      }
+      const estMs = sz > 0 ? Math.round((sz / 1e6) * 1000) + gapMs : 30000;
+      const wait = Math.min(Math.max(6000, estMs), 15 * 60 * 1000); // duration 미확인 영상만 크기 폴백(최소 6초)
+      trSlideProgressStart(wait);
+      galleryTimer = setTimeout(advanceOnce, wait);
       return;
     }
-    trSlideProgressStart(wait);
-    galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), wait);
+    let ms = 0;
+    if (knownMs > 0) {
+      ms = knownMs + gapMs; // v0101slide3: Drive iframe = 실제 영상 길이 + 정확히 1.0초
+    } else {
+      const estMs = sz > 0 ? Math.round((sz / 1e6) * 1000) + gapMs : 30000;
+      ms = Math.max(6000, estMs); // duration 정보가 정말 없는 신규 Drive 영상만 크기 폴백(최소 6초)
+    }
+    ms = Math.min(ms, 15 * 60 * 1000);
+    trSlideProgressStart(ms);
+    galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), ms);
   }
   /* v0101slide2: 연속 보기 자동 넘김 — 동영상은 진입 즉시 0ms 출발하지 않고 iframe load / <video> playing·loadedmetadata 순간부터 시작.
      그 전까지 진행 바는 0% 점멸 대기. 이미 로드된 같은 영상(속도 칩 재설정 등)은 즉시 출발, load가 끝내 안 오면 12초 안전 타임아웃 뒤 출발. */
