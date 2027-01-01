@@ -1834,6 +1834,8 @@ function syncLiveCourseInputs(){
   if (bEl && document.activeElement !== bEl) bEl.value = p[1] || "";
   document.querySelectorAll('[data-act="live-edit-course"][data-half="0"] .sb-ce-txt').forEach(el => { el.textContent = p[0] || "OUT"; });
   document.querySelectorAll('[data-act="live-edit-course"][data-half="1"] .sb-ce-txt').forEach(el => { el.textContent = p[1] || "IN"; });
+  document.querySelectorAll('[data-act="live-edit-course"][data-half="0"]').forEach(b => { try { b.setAttribute("aria-label", "전반 코스명 수정: " + (p[0] || "OUT")); } catch(_) {} });
+  document.querySelectorAll('[data-act="live-edit-course"][data-half="1"]').forEach(b => { try { b.setAttribute("aria-label", "후반 코스명 수정: " + (p[1] || "IN")); } catch(_) {} });
 }
 function autoFillLiveCourseNames(opts){
   if (!liveDraft || !liveDraft.active) return false;
