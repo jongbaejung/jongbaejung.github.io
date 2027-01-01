@@ -150,7 +150,7 @@ a { color: var(--blue); }
 .stat-box svg { width: 18px; height: 18px; flex: 0 0 18px; color: var(--blue); }
 .stat-box .lab { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat-box b { font-size: 17px; font-weight: 800; margin-left: auto; color: var(--ink); }
-.notif-list { height: 296px; overflow-y: auto; border-top: 1px solid var(--line-2); }
+.notif-list { height: 296px; overflow-y: auto; border-top: 1px solid var(--line-2); padding-right: 6px; }
 .notif-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--line-2); cursor: pointer; }
 .notif-row:hover { background: #f7fafd; }
 .chip { display: inline-block; font-size: 11px; font-weight: 700; border: 1px solid #9fc4e8; color: #1a6fc4; background: #f2f8ff; border-radius: 4px; padding: 1px 5px; line-height: 1.35; white-space: nowrap; text-align: center; }
