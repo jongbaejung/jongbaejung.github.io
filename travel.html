@@ -3111,8 +3111,45 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
 
   function stopGalleryAuto() {
     galleryAuto = false;
+    trGalleryAutoClear();
+  }
+  function trGalleryAutoClear() {
     clearTimeout(galleryTimer);
     galleryTimer = null;
+  }
+  function trGalleryAutoAdvance() {
+    if (!galleryAuto) return;
+    galleryIdx++;
+    renderMediaModal();
+  }
+  /* v0101mediadel auto: 연속 보기 자동 넘김 — 사진 3초 / 동영상 ended 즉시(재생 실패·드라이브 미리보기 iframe 대체 시 예상 길이 안전 타임아웃) */
+  function trGalleryAutoArm(cur, multi) {
+    trGalleryAutoClear();
+    if (!galleryAuto || !multi || !cur) return;
+    if (cur.type !== "video") {
+      galleryTimer = setTimeout(trGalleryAutoAdvance, 3000);
+      return;
+    }
+    const sz = Number(cur.item && cur.item.size) || 0;
+    const estMs = sz > 0 ? Math.round((sz / 1e6) * 1000) + 2500 : 30000; // 8Mbps 녹화 기준 예상 재생시간 + 여유
+    const wait = Math.max(8000, Math.min(estMs, 15 * 60 * 1000));
+    const vEl = document.getElementById("tr-modal-vid");
+    if (vEl) {
+      vEl.onended = trGalleryAutoAdvance;
+      const dur = Number(vEl.duration);
+      const cap = (Number.isFinite(dur) && dur > 0) ? (Math.round(dur * 1000) + 2000) : wait;
+      galleryTimer = setTimeout(trGalleryAutoAdvance, Math.max(5000, cap));
+      vEl.addEventListener("pause", () => { if (!vEl.ended && galleryAuto) trGalleryAutoClear(); });
+      vEl.addEventListener("play", () => {
+        if (galleryAuto && galleryTimer == null) {
+          const d2 = Number(vEl.duration);
+          const c2 = (Number.isFinite(d2) && d2 > 0) ? (Math.round(d2 * 1000) + 2000) : wait;
+          galleryTimer = setTimeout(trGalleryAutoAdvance, Math.max(5000, c2));
+        }
+      });
+    } else {
+      galleryTimer = setTimeout(trGalleryAutoAdvance, wait);
+    }
   }
   const FAMILY_OWNER_UID = "efe3ad1a-9779-4c2a-b442-0f4868116460";
   async function getGeminiApiKey() {
@@ -3523,7 +3560,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
   function renderMediaModal() {
     const box = document.getElementById("modal-box");
     if (!box || !galleryItems.length) return;
-    clearTimeout(galleryTimer);
+    trGalleryAutoClear();
     galleryIdx = ((galleryIdx % galleryItems.length) + galleryItems.length) % galleryItems.length;
     const cur = galleryItems[galleryIdx];
     const multi = galleryItems.length > 1;
@@ -3605,16 +3642,10 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         }
       };
     }
-    if (galleryAuto && multi) {
-      if (cur.type === "photo") {
-        galleryTimer = setTimeout(() => { if (galleryAuto) { galleryIdx++; renderMediaModal(); } }, 3000);
-      } else {
-        const vEl = document.getElementById("tr-modal-vid");
-        if (vEl) vEl.onended = () => { if (galleryAuto) { galleryIdx++; renderMediaModal(); } };
-      }
-    }
+    if (galleryAuto && multi) trGalleryAutoArm(cur, multi);
   }
   function openMediaGallery(src, type, btn) {
+    try { stopGalleryAuto(); } catch (_) {}
     const ds = (btn && btn.dataset) || {};
     galleryCtx = trGalleryCtxFromBtn(btn) || null;
     galleryItems = trGalleryBuildItems(galleryCtx);
