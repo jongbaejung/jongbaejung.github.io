@@ -14,6 +14,7 @@
   --bg:#f2f4ef; --paper:#ffffff; --ink:#16211a; --muted:#5b6a60;
   --line:#dbe3d8; --green:#1b5537; --green-ink:#ffffff; --accent:#c8452f;
   --blue:#1d4ed8; --card-shadow:0 1px 2px rgba(16,32,22,.06),0 8px 24px rgba(16,32,22,.06);
+  --tr-hdr-h:60px; /* v0101sticky: 상단 고정 헤더(header.top) 실측 높이 — JS가 갱신, sticky 메뉴줄 top 오프셋 */
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -111,7 +112,20 @@ textarea.inp{min-height:74px;resize:vertical}
 }
 .trip-item{
   border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; background:#fff;
+  overflow:visible; /* v0101sticky: 상세 카드 메뉴줄(position:sticky)이 잘리지 않도록 */
 }
+/* ===== v0101sticky: 여행 상세 카드 메뉴줄(공개·경비·장면·공유·편집·삭제 + 장면별 / 사진·영상 보기) 상단 고정 ===== */
+.tr-sticky-bar{
+  position:-webkit-sticky; position:sticky;
+  top:var(--tr-hdr-h, 60px); z-index:15;
+  margin:0 -12px 2px; padding:8px 12px 10px;
+  border-radius:0 0 10px 10px;
+  box-shadow:0 6px 12px -4px rgba(15,23,42,.16);
+  overflow:visible;
+}
+.tr-sticky-tabs{display:flex;gap:6px;margin-top:6px}
+.tr-order-btn{flex:0 0 auto;min-height:36px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:900;cursor:pointer;border:1.5px solid #64748b;background:#ffffff;color:#1e293b;white-space:nowrap;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:3px;color-scheme:light}
+.tr-order-btn.desc{background:#e0e7ff;border-color:#4f46e5;color:#3730a3}
 @keyframes trGalProgWait{0%,100%{opacity:1}50%{opacity:.35}}
 /* ===== v0101slide4: 연속보기 전체화면 몰입 모드(.tr-gal-fs) — CSS 풀뷰포트 100vw×100dvh·순검정(Fullscreen 미지원/거부 폴백 포함) · 컨트롤 자동 페이드아웃 ===== */
 #modal-box.tr-gal-fs .modal-bg{
@@ -1440,7 +1454,21 @@ textarea.inp{min-height:74px;resize:vertical}
     if (Number.isFinite(t)) return t;
     return trMediaMapTimeMs(item, src);
   }
-  function trSortMediaEntries(arr) {
+  /* ===== v0101sticky: 사진·영상 정렬 방향(기본 오래된순 asc ↔ 최신순 desc) — localStorage jjb_tr_media_order ===== */
+  function trMediaOrder() {
+    try {
+      const raw = localStorage.getItem("jjb_tr_media_order");
+      if (raw === "desc" || raw === "asc") return raw;
+    } catch (_) {}
+    return "asc"; // 기본: 기존 정렬 그대로(과거 → 최신)
+  }
+  function trMediaOrderDesc() { return trMediaOrder() === "desc"; }
+  function trMediaOrderSet(v) {
+    const next = (v === "desc") ? "desc" : "asc";
+    try { localStorage.setItem("jjb_tr_media_order", next); } catch (_) {}
+    return next;
+  }
+  function trSortMediaEntriesAsc(arr) {
     const out = (arr || []).map(e => ({ ...e }));
     let last = null;
     for (let i = 0; i < out.length; i++) {
@@ -1458,7 +1486,11 @@ textarea.inp{min-height:74px;resize:vertical}
       return a.i - b.i;
     }).map(x => x.e);
   }
-  function trSpotMediaEntries(sp) {
+  function trSortMediaEntries(arr) {
+    const asc = trSortMediaEntriesAsc(arr);
+    return trMediaOrderDesc() ? asc.reverse() : asc; // v0101sticky: 최신순이면 통째로 반전(정확한 역순)
+  }
+  function trSpotMediaEntriesAsc(sp) {
     const out = [];
     const st = trSpotTimeMs(sp);
     const photos = Array.isArray(sp && sp.photos) ? sp.photos : [];
@@ -1475,16 +1507,21 @@ textarea.inp{min-height:74px;resize:vertical}
       const vt = trMediaTimeMsOf(v, src); // v0101slide4: takenAt/파일명 → Drive 맵 → 장면 시각
       out.push({ kind: "video", type: "video", idx, item: v, src, key: trMediaKeyOf(v), t: Number.isFinite(vt) ? vt : st });
     });
-    return trSortMediaEntries(out);
+    return trSortMediaEntriesAsc(out);
+  }
+  function trSpotMediaEntries(sp) {
+    const asc = trSpotMediaEntriesAsc(sp);
+    return trMediaOrderDesc() ? asc.reverse() : asc; // v0101sticky: 장면별 내부 그리드·뷰어 좌우 넘김도 같은 방향
   }
   function trTripMediaEntries(t) {
     const out = [];
     (t && Array.isArray(t.spots) ? t.spots : []).forEach((sp, si) => {
-      trSpotMediaEntries(sp).forEach(e => {
+      trSpotMediaEntriesAsc(sp).forEach(e => {
         out.push({ ...e, si, tripId: t.id, label: `${t.title || "기록"} · #${si+1} ${sp.title || ("장면 " + (si+1))}` });
       });
     });
-    return trSortMediaEntries(out);
+    const asc = trSortMediaEntriesAsc(out);
+    return trMediaOrderDesc() ? asc.reverse() : asc; // v0101sticky: 사진·영상 보기 그리드·연속보기 진행 순서 통째로 반전
   }
   function trMixedTileHtml(x, tripId, galKind) {
     const galAttrs = `data-gal="${galKind || "tripmix"}" data-tid="${esc(tripId || x.tripId || "")}" data-si="${x.si}" data-kind="${x.kind}" data-idx="${x.idx}"`;
@@ -3290,6 +3327,30 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         </div>` : "";
       if (opened && activePanel === "exp") window.__expOpenMap[`saved:${t.id}`] = true;
       const colCnt = isPersonal ? 5 : 6;
+      // v0101sticky: 장면 패널이 열려 있으면 알약 탭 줄은 sticky 바 안에, 장면 카드/사진 그리드 본문은 바 아래(스크롤 영역)에 둔다
+      let spotsStickyTabsHtml = "";
+      let spotsBodyHtml = "";
+      if (opened && activePanel === "spots") {
+        window.__tripSpotViewMap = window.__tripSpotViewMap || {};
+        let sView = window.__tripSpotViewMap[t.id] || "scenes";
+        if (sView !== "scenes" && sView !== "all") sView = "all";
+        window.__tripSpotViewMap[t.id] = sView;
+        const spotCnt = (t.spots || []).length;
+        const mixItems = trTripMediaEntries(t);
+        const pill = (on, bg, ink) => `flex:1;min-height:36px;border-radius:999px;font-size:12.5px;font-weight:900;cursor:pointer;border:1.5px solid ${on?ink:"#cbd5e1"};background:${on?bg:"#fff"};color:${on?ink:"#475569"}`;
+        spotsStickyTabsHtml = `<div class="tr-sticky-tabs">
+          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="scenes" style="${pill(sView==="scenes","#dbeafe","#1d4ed8")}">장면별 (${spotCnt})</button>
+          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="all" style="${pill(sView==="all","#dcfce7","#166534")}">🖼️ 사진·영상 보기 (${mixItems.length})</button>
+          <button type="button" class="tr-order-btn${trMediaOrderDesc()?" desc":""}" data-act="trip-media-order" data-order="${trMediaOrderDesc()?"desc":"asc"}" aria-label="사진·영상 정렬 방향 바꾸기" title="${trMediaOrderDesc()?"누르면 과거 → 최신(오래된순)으로":"누르면 최신 → 과거(최신순)로"}">${trMediaOrderDesc()?"↑ 오래된순":"↓ 최신순"}</button>
+        </div>`;
+        spotsBodyHtml = `<div class="tr-spots-body" style="margin-top:8px">${
+          sView === "scenes"
+            ? ((t.spots||[]).map((sp, i) => renderFoldableSpotCard("saved", t.id, sp, i)).join("") || `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 장면이 없어요.</div>`)
+            : (mixItems.length
+              ? `<div class="media-grid">${mixItems.map(x => trMixedTileHtml(x, t.id, "tripmix")).join("")}</div>`
+              : `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 사진·동영상이 없어요.</div>`)
+        }</div>`;
+      }
       return `<div class="trip-item" style="background:${p.bg};border:1.5px solid ${p.bd};border-left:5px solid ${p.bar};padding:12px">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
           <div style="cursor:pointer;flex:1;min-width:0" data-act="toggle-trip" data-id="${esc(t.id)}">
@@ -3308,36 +3369,20 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
               ${t.companions ? `<div>👥 <b>함께한 사람:</b> ${esc(t.companions)}</div>` : ""}
               ${t.memo ? `<div style="margin-top:${t.companions?"2px":"0"}">📝 ${esc(t.memo)}</div>` : ""}
             </div>` : ""}
-            <div style="display:grid;grid-template-columns:repeat(${colCnt}, minmax(0, 1fr));gap:6px">
-              ${!isPersonal ? `<button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="share" style="${sqBtn("#dcfce7","#86efac","#166534",activePanel==="share")}"><span style="font-size:18px;line-height:1">👥</span><span>공개</span></button>` : ""}
-              <button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="exp" style="${sqBtn("#ffedd5","#fdba74","#9a3412",activePanel==="exp")}"><span style="font-size:18px;line-height:1">💰</span><span>경비${expCount?`(${expCount})`:""}</span></button>
-              <button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="spots" style="${sqBtn("#dbeafe","#93c5fd","#1d4ed8",activePanel==="spots")}"><span style="font-size:18px;line-height:1">📸</span><span>장면(${(t.spots||[]).length})</span></button>
-              <button type="button" data-act="share-saved" data-id="${esc(t.id)}" style="${sqBtn("#ede9fe","#c4b5fd","#6d28d9",false)}"><span style="font-size:18px;line-height:1">🔗</span><span>공유</span></button>
-              <button type="button" data-act="edit-saved" data-id="${esc(t.id)}" style="${sqBtn("#fef3c7","#fcd34d","#92400e",false)}"><span style="font-size:18px;line-height:1">✏️</span><span>편집</span></button>
-              <button type="button" data-act="del-saved" data-id="${esc(t.id)}" style="${sqBtn("#fee2e2","#fca5a5","#b91c1c",false)}"><span style="font-size:18px;line-height:1">🗑️</span><span>삭제</span></button>
+            <div class="tr-sticky-bar" style="background:${p.bg};border-bottom:1.5px solid ${p.bd}">
+              <div style="display:grid;grid-template-columns:repeat(${colCnt}, minmax(0, 1fr));gap:6px">
+                ${!isPersonal ? `<button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="share" style="${sqBtn("#dcfce7","#86efac","#166534",activePanel==="share")}"><span style="font-size:18px;line-height:1">👥</span><span>공개</span></button>` : ""}
+                <button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="exp" style="${sqBtn("#ffedd5","#fdba74","#9a3412",activePanel==="exp")}"><span style="font-size:18px;line-height:1">💰</span><span>경비${expCount?`(${expCount})`:""}</span></button>
+                <button type="button" data-act="trip-panel" data-id="${esc(t.id)}" data-panel="spots" style="${sqBtn("#dbeafe","#93c5fd","#1d4ed8",activePanel==="spots")}"><span style="font-size:18px;line-height:1">📸</span><span>장면(${(t.spots||[]).length})</span></button>
+                <button type="button" data-act="share-saved" data-id="${esc(t.id)}" style="${sqBtn("#ede9fe","#c4b5fd","#6d28d9",false)}"><span style="font-size:18px;line-height:1">🔗</span><span>공유</span></button>
+                <button type="button" data-act="edit-saved" data-id="${esc(t.id)}" style="${sqBtn("#fef3c7","#fcd34d","#92400e",false)}"><span style="font-size:18px;line-height:1">✏️</span><span>편집</span></button>
+                <button type="button" data-act="del-saved" data-id="${esc(t.id)}" style="${sqBtn("#fee2e2","#fca5a5","#b91c1c",false)}"><span style="font-size:18px;line-height:1">🗑️</span><span>삭제</span></button>
+              </div>
+              ${spotsStickyTabsHtml}
             </div>
             ${shareBoxHtml}
             ${activePanel === "exp" ? `<div style="margin-top:8px">${renderExpenseBlock(t, "saved", t.id)}</div>` : ""}
-            ${activePanel === "spots" ? (() => {
-              window.__tripSpotViewMap = window.__tripSpotViewMap || {};
-              let sView = window.__tripSpotViewMap[t.id] || "scenes";
-              if (sView !== "scenes" && sView !== "all") sView = "all";
-              window.__tripSpotViewMap[t.id] = sView;
-              const spotCnt = (t.spots || []).length;
-              const mixItems = trTripMediaEntries(t);
-              const pill = (on, bg, ink) => `flex:1;min-height:36px;border-radius:999px;font-size:12.5px;font-weight:900;cursor:pointer;border:1.5px solid ${on?ink:"#cbd5e1"};background:${on?bg:"#fff"};color:${on?ink:"#475569"}`;
-              return `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
-                <div style="display:flex;gap:6px">
-                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="scenes" style="${pill(sView==="scenes","#dbeafe","#1d4ed8")}">장면별 (${spotCnt})</button>
-                  <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="all" style="${pill(sView==="all","#dcfce7","#166534")}">🖼️ 사진·영상 보기 (${mixItems.length})</button>
-                </div>
-                ${sView === "scenes"
-                  ? ((t.spots||[]).map((sp, i) => renderFoldableSpotCard("saved", t.id, sp, i)).join("") || `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 장면이 없어요.</div>`)
-                  : (mixItems.length
-                    ? `<div class="media-grid">${mixItems.map(x => trMixedTileHtml(x, t.id, "tripmix")).join("")}</div>`
-                    : `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 사진·동영상이 없어요.</div>`)}
-              </div>`;
-            })() : ""}
+            ${spotsBodyHtml}
           </div>
         ` : ""}
       </div>`;
@@ -3650,7 +3695,19 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       </div>`;
   }
 
+  /* ===== v0101sticky: 상단 고정 헤더(header.top) 실제 높이 실측 → sticky 메뉴줄 top 오프셋(--tr-hdr-h) ===== */
+  function syncTrHeaderHeight() {
+    const h = document.querySelector("header.top");
+    if (!h) return;
+    const px = h.getBoundingClientRect().height;
+    if (px > 0) document.documentElement.style.setProperty("--tr-hdr-h", (Math.round(px * 100) / 100) + "px");
+  }
+  syncTrHeaderHeight();
+  window.addEventListener("resize", syncTrHeaderHeight);
+  window.addEventListener("orientationchange", syncTrHeaderHeight);
+
   function render() {
+    syncTrHeaderHeight();
     const app = document.getElementById("app");
     const hdr = document.getElementById("hdr-user");
     if (hdr) {
@@ -5462,6 +5519,13 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       const vw = t.dataset.view || "scenes";
       window.__tripSpotViewMap[tid] = (vw === "scenes") ? "scenes" : "all";
       render();
+      return;
+    }
+    if (a === "trip-media-order") {
+      // v0101sticky: 사진·영상 정렬 방향 1탭 토글(오래된순 ↔ 최신순) — 그리드·장면별 내부·뷰어 좌우·연속보기 순서 통째로 반전, localStorage 저장
+      const nextOrder = trMediaOrderSet(trMediaOrderDesc() ? "asc" : "desc");
+      render();
+      toast(nextOrder === "desc" ? "↓ 최신순 — 최신 → 과거 순서로 보여드려요" : "↑ 오래된순 — 과거 → 최신 순서로 보여드려요");
       return;
     }
     if (a === "media-type") {
