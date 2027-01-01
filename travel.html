@@ -236,6 +236,8 @@ textarea.inp{min-height:74px;resize:vertical}
   let galleryIdx = 0;
   let galleryAuto = false;
   let galleryTimer = null;
+  let galleryArmSeq = 0; // v0101slide: 연속보기 타이머 세대 — 속도 변경·수동 넘김·닫기 뒤 무효화된 옛 타이머/ended 콜백 차단
+  let slideSpeedIdx = -1; // v0101slide: 연속보기 속도(0 빠름 기본 · 1 보통 · 2 영상끝까지), localStorage jjb_tr_slide_speed_v1
   let cachedGeminiKey = "";
   let aiBusy = false;
   let aiSuggestion = null;
@@ -3131,25 +3133,92 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     el.textContent = msg;
   }
 
+  /* ===== v0101slide: 연속보기 속도 3단계(빠름 기본 · 보통 · 영상끝까지) · 1탭 속도 칩 · 얇은 진행 바 ===== */
+  const TR_SLIDE_SPEED_KEY = "jjb_tr_slide_speed_v1";
+  function trSlideSpeeds() {
+    return [
+      { id: "fast", chip: "⚡ 1.5s", name: "빠름", photoMs: 1500, videoMs: 3500, full: false, tip: "빠름 · 사진 1.5초 / 영상 3.5초" },
+      { id: "normal", chip: "보통 2.5s", name: "보통", photoMs: 2500, videoMs: 6000, full: false, tip: "보통 · 사진 2.5초 / 영상 6초" },
+      { id: "full", chip: "끝까지", name: "영상끝까지", photoMs: 3000, videoMs: 0, full: true, tip: "영상끝까지 · 사진 3초 / 영상 재생 끝까지" }
+    ];
+  }
+  function trSlideSpeedIdx() {
+    const list = trSlideSpeeds();
+    if (slideSpeedIdx >= 0 && slideSpeedIdx < list.length) return slideSpeedIdx;
+    let v = 0; // 기본값 = 빠름
+    try {
+      const raw = localStorage.getItem(TR_SLIDE_SPEED_KEY);
+      if (raw !== null && raw !== undefined && raw !== "") {
+        const found = list.findIndex(x => x.id === String(raw));
+        const n = Number(raw);
+        if (found >= 0) v = found;
+        else if (Number.isInteger(n) && n >= 0 && n < list.length) v = n;
+      }
+    } catch (_) {}
+    slideSpeedIdx = v;
+    return slideSpeedIdx;
+  }
+  function trSlideSpeedCfg() {
+    const list = trSlideSpeeds();
+    return list[trSlideSpeedIdx()] || list[0];
+  }
+  function trSlideSpeedCycle() {
+    const list = trSlideSpeeds();
+    const next = (trSlideSpeedIdx() + 1) % list.length;
+    slideSpeedIdx = next;
+    try { localStorage.setItem(TR_SLIDE_SPEED_KEY, list[next].id); } catch (_) {}
+    return list[next];
+  }
+  function trSlideProgressStart(ms) {
+    const wrap = document.getElementById("tr-gal-prog");
+    const fill = document.getElementById("tr-gal-prog-fill");
+    if (!wrap || !fill) return;
+    if (!(ms > 0)) { wrap.style.display = "none"; return; }
+    wrap.style.display = "block";
+    fill.style.transition = "none";
+    fill.style.width = "0%";
+    try { void fill.offsetWidth; } catch (_) {} // 0%를 먼저 반영시켜야 다음 전환이 0→100%로 차오른다
+    fill.style.transition = "width " + ms + "ms linear";
+    fill.style.width = "100%";
+  }
+  function trSlideProgressStop() {
+    const wrap = document.getElementById("tr-gal-prog");
+    const fill = document.getElementById("tr-gal-prog-fill");
+    if (wrap) wrap.style.display = "none";
+    if (fill) { fill.style.transition = "none"; fill.style.width = "0%"; }
+  }
   function stopGalleryAuto() {
     galleryAuto = false;
     trGalleryAutoClear();
   }
   function trGalleryAutoClear() {
+    galleryArmSeq++;
     clearTimeout(galleryTimer);
     galleryTimer = null;
+    try { trSlideProgressStop(); } catch (_) {}
   }
-  function trGalleryAutoAdvance() {
+  function trGalleryAutoAdvance(seq) {
     if (!galleryAuto) return;
+    if (seq !== undefined && seq !== galleryArmSeq) return; // 속도 변경·수동 넘김·닫기로 무효화된 옛 타이머/ended 콜백 무시
     galleryIdx++;
     renderMediaModal();
   }
-  /* v0101mediadel auto: 연속 보기 자동 넘김 — 사진 3초 / 동영상 ended 즉시(재생 실패·드라이브 미리보기 iframe 대체 시 예상 길이 안전 타임아웃) */
+  /* v0101slide: 연속 보기 자동 넘김 — 빠름(기본) 사진 1.5초·영상 3.5초 / 보통 2.5초·6초 / 영상끝까지 사진 3초·영상 ended 즉시(드라이브 iframe은 크기 기반 예상 재생시간) */
   function trGalleryAutoArm(cur, multi) {
     trGalleryAutoClear();
     if (!galleryAuto || !multi || !cur) return;
-    if (cur.type !== "video") {
-      galleryTimer = setTimeout(trGalleryAutoAdvance, 3000);
+    const cfg = trSlideSpeedCfg();
+    const token = galleryArmSeq;
+    const isVid = (cur.type === "video" || cur.kind === "video");
+    if (!isVid) {
+      trSlideProgressStart(cfg.photoMs);
+      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), cfg.photoMs);
+      return;
+    }
+    if (!cfg.full) {
+      // 빠름·보통: 동영상도 정해진 시간(3.5초/6초)이 지나면 다음 항목으로 — 모바일에서 Drive iframe 자동재생이 막혀도 멈추지 않는다
+      trSlideProgressStart(cfg.videoMs);
+      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), cfg.videoMs);
       return;
     }
     const sz = Number(cur.item && cur.item.size) || 0;
@@ -3157,12 +3226,15 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const wait = Math.max(8000, Math.min(estMs, 15 * 60 * 1000));
     const vEl = document.getElementById("tr-modal-vid");
     if (vEl) {
-      vEl.onended = trGalleryAutoAdvance;
+      vEl.onended = () => trGalleryAutoAdvance(token);
       const dur = Number(vEl.duration);
       const cap = (Number.isFinite(dur) && dur > 0) ? (Math.round(dur * 1000) + 2000) : wait;
-      galleryTimer = setTimeout(trGalleryAutoAdvance, Math.max(5000, cap));
+      const ms = Math.max(5000, cap);
+      trSlideProgressStart(ms);
+      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), ms);
     } else {
-      galleryTimer = setTimeout(trGalleryAutoAdvance, wait);
+      trSlideProgressStart(wait);
+      galleryTimer = setTimeout(() => trGalleryAutoAdvance(token), wait);
     }
   }
   const FAMILY_OWNER_UID = "efe3ad1a-9779-4c2a-b442-0f4868116460";
@@ -3636,9 +3708,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
             <button class="btn small" id="tr-gal-del" data-act="gal-del" aria-label="삭제" style="display:none;background:#dc2626;color:#fff;border:1.5px solid #fecaca;font-weight:900">🗑️ 삭제</button>
             <button class="btn small" data-act="gal-dl" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">⬇️ 저장</button>
             <button class="btn small" id="tr-gal-auto" data-act="gal-auto" style="display:none;background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">▶ 연속보기</button>
+            <button class="btn small" id="tr-gal-speed" data-act="gal-speed" aria-label="연속보기 속도" style="display:none;background:#111827;color:#fde047;border:1.5px solid #fde047;font-weight:900;white-space:nowrap">⚡ 1.5s</button>
             <button class="btn small" data-act="gal-close" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">✕ 닫기</button>
           </div>
         </div>
+        <div id="tr-gal-prog" style="display:none;width:100%;max-width:760px;height:4px;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden"><div id="tr-gal-prog-fill" style="width:0%;height:100%;background:#4ade80;border-radius:999px;box-shadow:0 0 8px rgba(74,222,128,.9)"></div></div>
         <div id="tr-modal-stage" style="position:relative;width:100%;max-width:760px;flex:1;display:flex;align-items:center;justify-content:center;min-height:0">
           <button class="btn" id="tr-gal-prev" data-act="gal-prev" aria-label="이전" style="display:none;position:absolute;left:6px;z-index:5;width:48px;height:56px;padding:0;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35);font-size:20px">◀</button>
           <div id="tr-gal-holder" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:0"></div>
@@ -3689,6 +3763,18 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       autoBtn.style.display = multi ? "" : "none";
       autoBtn.style.background = galleryAuto ? "#16a34a" : "rgba(255,255,255,.16)";
       autoBtn.textContent = galleryAuto ? "⏸ 연속 중" : "▶ 연속보기";
+    }
+    // v0101slide: 속도 칩 — 연속 중이면 노란 배경(고대비), 평소엔 검정 배경 + 노란 글자
+    const spdBtn = document.getElementById("tr-gal-speed");
+    if (spdBtn) {
+      const sc = trSlideSpeedCfg();
+      spdBtn.style.display = multi ? "" : "none";
+      spdBtn.textContent = sc.chip;
+      spdBtn.style.background = galleryAuto ? "#fde047" : "#111827";
+      spdBtn.style.color = galleryAuto ? "#111827" : "#fde047";
+      spdBtn.style.borderColor = galleryAuto ? "#ffffff" : "#fde047";
+      spdBtn.setAttribute("aria-label", `연속보기 속도: ${sc.tip}. 누르면 다음 속도로 바뀝니다`);
+      spdBtn.setAttribute("title", sc.tip);
     }
     const prevBtn = document.getElementById("tr-gal-prev");
     if (prevBtn) prevBtn.style.display = multi ? "" : "none";
@@ -3822,11 +3908,11 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const a = t.dataset.act;
 
     if (isGuestCoop) {
-      if (guestRoomLocked && !["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","lv-refresh","lv-spot-prev","lv-spot-next","exp-toggle"].includes(a)) { toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; }
-      const guestAllowed = ["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","lv-refresh","lv-spot-prev","lv-spot-next","lv-toggle-add-spot","lv-add-spot-submit","open-burst-cam","exp-toggle","exp-add-guest","exp-ocr-apply","exp-ocr-cancel","exp-ocr-abort"];
+      if (guestRoomLocked && !["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","gal-speed","lv-refresh","lv-spot-prev","lv-spot-next","exp-toggle"].includes(a)) { toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; }
+      const guestAllowed = ["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","gal-speed","lv-refresh","lv-spot-prev","lv-spot-next","lv-toggle-add-spot","lv-add-spot-submit","open-burst-cam","exp-toggle","exp-add-guest","exp-ocr-apply","exp-ocr-cancel","exp-ocr-abort"];
       if (!guestAllowed.includes(a)) { toast("비회원 여행 함께 올리기에서는 이 방 보기와 함께 올리기만 할 수 있어요"); return; }
     }
-    if (!isGuestCoop && isLiveViewer && trIsLockedTrip(liveViewerTrip) && !["open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","lv-refresh","lv-spot-prev","lv-spot-next","exp-toggle"].includes(a)) { toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; }
+    if (!isGuestCoop && isLiveViewer && trIsLockedTrip(liveViewerTrip) && !["open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","gal-speed","lv-refresh","lv-spot-prev","lv-spot-next","exp-toggle"].includes(a)) { toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; }
     if (a === "open-guest-entry") {
       guestEntryOpen = true; guestEntryErr = ""; guestEntryBusy = false;
       render();
@@ -3919,6 +4005,13 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       } catch (_) {
         window.open(cur.src, "_blank");
       }
+      return;
+    }
+    if (a === "gal-speed") {
+      // v0101slide: 1탭으로 빠름 → 보통 → 영상끝까지 순환 + 연속 중이면 새 속도로 타이머·진행 바 즉시 재설정(화면·재생 유지)
+      const sc = trSlideSpeedCycle();
+      if (galleryModalOpen) renderMediaModal();
+      toast(`연속보기 속도 · ${sc.tip}`);
       return;
     }
     if (a === "gal-auto") {
