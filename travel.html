@@ -208,6 +208,8 @@ textarea.inp{min-height:74px;resize:vertical}
   window.addEventListener("popstate", (ev) => {
     if (__tripDetailHistClosing) { __tripDetailHistClosing = false; return; }
     if (!openedTripId) return;
+    // v0101mediadel: 통합 뷰어(사진·영상 보기)만 닫았을 때는 기록 상세를 유지한다
+    if (window.__trGalleryClosedAt && Date.now() - window.__trGalleryClosedAt < 700) return;
     if (__tripDetailPopupOpen()) return;
     openedTripId = "";
     render();
