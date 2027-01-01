@@ -3339,8 +3339,8 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         const mixItems = trTripMediaEntries(t);
         const pill = (on, bg, ink) => `flex:1;min-height:36px;border-radius:999px;font-size:12.5px;font-weight:900;cursor:pointer;border:1.5px solid ${on?ink:"#cbd5e1"};background:${on?bg:"#fff"};color:${on?ink:"#475569"}`;
         spotsStickyTabsHtml = `<div class="tr-sticky-tabs">
-          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="scenes" style="${pill(sView==="scenes","#dbeafe","#1d4ed8")}">장면별 (${spotCnt})</button>
-          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="all" style="${pill(sView==="all","#dcfce7","#166534")}">🖼️ 사진·영상 보기 (${mixItems.length})</button>
+          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="scenes" style="${pill(sView==="scenes","#dbeafe","#1d4ed8")};flex:0 0 auto;padding:0 10px;white-space:nowrap">장면별 (${spotCnt})</button>
+          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="all" style="${pill(sView==="all","#dcfce7","#166534")};min-width:0">🖼️ 사진·영상 보기 (${mixItems.length})</button>
           <button type="button" class="tr-order-btn${trMediaOrderDesc()?" desc":""}" data-act="trip-media-order" data-order="${trMediaOrderDesc()?"desc":"asc"}" aria-label="사진·영상 정렬 방향 바꾸기" title="${trMediaOrderDesc()?"누르면 과거 → 최신(오래된순)으로":"누르면 최신 → 과거(최신순)로"}">${trMediaOrderDesc()?"↑ 오래된순":"↓ 최신순"}</button>
         </div>`;
         spotsBodyHtml = `<div class="tr-spots-body" style="margin-top:8px">${
