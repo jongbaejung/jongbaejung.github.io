@@ -2258,9 +2258,11 @@ textarea.inp{min-height:74px;resize:vertical}
     const cs = Array.isArray(r && r.courses) ? r.courses.map(x => String(x || "").trim()).filter(Boolean) : [];
     const outName = cs[0] || "OUT";
     const inName = hc === 18 ? (cs[1] || "IN") : "";
+    const outLabel = cs[0] ? ("OUT · " + cs[0]) : "OUT"; // courses 없으면 OUT / IN 그대로
+    const inLabel = cs[1] ? ("IN · " + cs[1]) : "IN";
 
-    const W = 1400, PAD = 48, contentW = W - PAD * 2;
-    const nameW = 168;
+    const W = 1440, PAD = 48, contentW = W - PAD * 2;
+    const nameW = 170;
     const holeW = hc === 18 ? 50 : 86;
     const subCols = hc === 18 ? ["out", "in", "tot", "rel"] : ["out", "tot", "rel"];
     const subW = Math.floor((contentW - nameW - hc * holeW) / subCols.length);
@@ -2322,8 +2324,8 @@ textarea.inp{min-height:74px;resize:vertical}
       g.fillStyle = fg; g.fillText(label, chipX + 15, chipY + 1);
       chipX += tw + 30 + 12;
     };
-    chip("OUT · " + outName, "#fde68a", "#1e293b");
-    if (hc === 18) chip("IN · " + inName, "#bbf7d0", "#14532d");
+    chip(outLabel, "#fde68a", "#1e293b");
+    if (hc === 18) chip(inLabel, "#bbf7d0", "#14532d");
     chip(hc + "홀 기준", "#e2e8f0", "#0f172a");
     if (fromLive) chip("진행 중", "#f97316", "#ffffff");
 
@@ -2340,8 +2342,8 @@ textarea.inp{min-height:74px;resize:vertical}
     g.fillStyle = "#1e3a5f"; g.fillRect(x0 + nameW, yB, hc * holeW, ROW_B);
     g.fillStyle = "#0f172a"; g.fillRect(x0, yA, nameW, ROW_A + ROW_B);
     mid("선수", x0 + nameW / 2, yA + (ROW_A + ROW_B) / 2, 25, 800, "#ffffff");
-    mid("OUT · " + outName, x0 + nameW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
-    if (hc === 18) mid("IN · " + inName, x0 + nameW + 9 * holeW + subW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
+    mid(outLabel, x0 + nameW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
+    if (hc === 18) mid(inLabel, x0 + nameW + 9 * holeW + subW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
     cols.filter(cl => cl.kind === "hole").forEach(cl => mid(String(cl.h + 1), cl.x + cl.w / 2, yB + ROW_B / 2, 24, 800, "#e2e8f0"));
     cols.filter(cl => cl.kind === "sub").forEach(cl => {
       g.fillStyle = "#14532d"; g.fillRect(cl.x, yA, cl.w, ROW_A + ROW_B);
@@ -2375,7 +2377,7 @@ textarea.inp{min-height:74px;resize:vertical}
       cols.filter(cl => cl.kind === "hole").forEach(cl => {
         const sc = Number(e.holes[cl.h]) || 0;
         const b = trScHoleBadge(sc, parAt(cl.h));
-        const bw = Math.min(cl.w - 8, 50), bh = 38;
+        const bw = Math.min(cl.w - 8, hc === 18 ? 50 : 58), bh = 38;
         const bx = cl.x + (cl.w - bw) / 2, by = ry + (ROW_H - bh) / 2;
         rr(bx, by, bw, bh, 9); g.fillStyle = b.bg; g.fill();
         mid(b.text, cl.x + cl.w / 2, ry + ROW_H / 2, 25, 900, b.fg);
