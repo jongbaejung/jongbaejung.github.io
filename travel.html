@@ -2256,10 +2256,8 @@ textarea.inp{min-height:74px;resize:vertical}
     const entries = roundPlayerEntries(r || {});
     if (!entries.length || !entries.some(e => (e.holes || []).some(v => Number(v) > 0))) return null;
     const cs = Array.isArray(r && r.courses) ? r.courses.map(x => String(x || "").trim()).filter(Boolean) : [];
-    const outName = cs[0] || "OUT";
-    const inName = hc === 18 ? (cs[1] || "IN") : "";
-    const outLabel = cs[0] ? ("OUT · " + cs[0]) : "OUT"; // courses 없으면 OUT / IN 그대로
-    const inLabel = cs[1] ? ("IN · " + cs[1]) : "IN";
+    const frontName = cs[0] || "OUT"; // r.courses = [전반 코스, 후반 코스] · 없으면 OUT / IN
+    const backName = cs[1] || "IN";
 
     const W = 1440, PAD = 48, contentW = W - PAD * 2;
     const nameW = 158; // v0102scorecard: 소계 열 폭 확보(파 대비 머리 잘림 방지)
@@ -2324,8 +2322,8 @@ textarea.inp{min-height:74px;resize:vertical}
       g.fillStyle = fg; g.fillText(label, chipX + 15, chipY + 1);
       chipX += tw + 30 + 12;
     };
-    chip(outLabel, "#fde68a", "#1e293b");
-    if (hc === 18) chip(inLabel, "#bbf7d0", "#14532d");
+    chip("전반 · " + frontName, "#fde68a", "#1e293b");
+    if (hc === 18) chip("후반 · " + backName, "#bbf7d0", "#14532d");
     chip(hc + "홀 기준", "#e2e8f0", "#0f172a");
     if (fromLive) chip("진행 중", "#f97316", "#ffffff");
 
@@ -2342,8 +2340,8 @@ textarea.inp{min-height:74px;resize:vertical}
     g.fillStyle = "#1e3a5f"; g.fillRect(x0 + nameW, yB, hc * holeW, ROW_B);
     g.fillStyle = "#0f172a"; g.fillRect(x0, yA, nameW, ROW_A + ROW_B);
     mid("선수", x0 + nameW / 2, yA + (ROW_A + ROW_B) / 2, 25, 800, "#ffffff");
-    mid(outLabel, x0 + nameW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
-    if (hc === 18) mid(inLabel, x0 + nameW + 9 * holeW + subW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
+    mid(frontName, x0 + nameW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
+    if (hc === 18) mid(backName, x0 + nameW + 9 * holeW + subW + (9 * holeW) / 2, yA + ROW_A / 2, 25, 800, "#ffffff");
     cols.filter(cl => cl.kind === "hole").forEach(cl => mid(String(cl.h + 1), cl.x + cl.w / 2, yB + ROW_B / 2, 24, 800, "#e2e8f0"));
     cols.filter(cl => cl.kind === "sub").forEach(cl => {
       g.fillStyle = "#14532d"; g.fillRect(cl.x, yA, cl.w, ROW_A + ROW_B);
