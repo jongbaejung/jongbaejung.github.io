@@ -7187,6 +7187,14 @@ function updateBurstStatusUI() {
       }
     }
   })();
+  /* v0102scorecard 임시 검증 훅 (검증 후 제거) */
+  window.__trScorecardDebug = {
+    renderScorecardCanvas: renderScorecardCanvas,
+    renderScorecardDataUrl: renderScorecardDataUrl,
+    attachRoundScorecard: attachRoundScorecard,
+    setLiveDraft: function (d) { liveDraft = d; render(); },
+    getLiveDraft: function () { return liveDraft; }
+  };
 })();
 </script>
 <script>
@@ -7323,14 +7331,6 @@ function updateBurstStatusUI() {
     armed = false;
     showExitModal();
   });
-  /* v0102scorecard 임시 검증 훅 (검증 후 제거) */
-  window.__trScorecardDebug = {
-    renderScorecardCanvas: renderScorecardCanvas,
-    renderScorecardDataUrl: renderScorecardDataUrl,
-    attachRoundScorecard: attachRoundScorecard,
-    setLiveDraft: function (d) { liveDraft = d; render(); },
-    getLiveDraft: function () { return liveDraft; }
-  };
 })();
 </script>
 </body>
