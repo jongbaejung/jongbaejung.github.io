@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="1215wife_share"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="hub-version" content="0102multidel"><meta property="og:title" content="⛳ 정종배 스코어북 · 실시간 스코어카드"><meta property="og:description" content="함께 치는 동반자 스코어와 홀별 사진·동영상을 실시간으로 같이 보세요."><link rel="preconnect" href="https://vozgiidslylrrhopemvv.supabase.co" crossorigin><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#1e5330">
 <meta name="mobile-web-app-capable" content="yes">
@@ -466,6 +466,21 @@ table.rank tr.first td:first-child{color:var(--flag);font-weight:700}
 .live-rank-chip b{font-family:var(--num);font-size:16px}
 .live-actions{display:flex;gap:8px;flex-wrap:nowrap}
 .live-actions .btn{min-height:40px;font-size:14.5px;font-weight:800;flex:1 1 0;justify-content:center}
+
+/* ===== v0102multidel: 사진·동영상 다중 선택 일괄 삭제 ===== */
+.sb-sel-tile{cursor:pointer;border-color:#2563eb !important}
+.sb-sel-tile.sb-sel-on::after{content:"";position:absolute;inset:0;border:3px solid #2563eb;border-radius:8px;pointer-events:none;z-index:3;box-sizing:border-box}
+.sb-sel-tile > img, .sb-sel-tile > button.open img, .sb-sel-tile > video, .sb-sel-tile > button.open video{transform:scale(.86);transition:transform .12s ease}
+.sb-sel-badge{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(15,23,42,.5);color:#fff;font-size:13px;font-weight:900;line-height:18px;text-align:center;z-index:4;pointer-events:none;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.sb-sel-badge.on{background:#2563eb;border-color:#fff}
+.sb-sel-bar{position:fixed;left:0;right:0;bottom:0;z-index:99000;background:#0f172a;color:#fff;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgba(15,23,42,.28);box-sizing:border-box;color-scheme:dark;font-family:var(--body,system-ui,sans-serif)}
+.sb-sel-bar-info{font-size:12.5px;font-weight:800;color:#e2e8f0;margin-bottom:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sb-sel-bar-info span{font-weight:700;color:#94a3b8}
+.sb-sel-bar-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sb-sel-btn{min-height:44px;border-radius:10px;border:1.5px solid #64748b;background:#1e293b;color:#f8fafc;font-size:13px;font-weight:900;cursor:pointer;padding:0 4px;white-space:nowrap;color-scheme:dark;font-family:inherit}
+.sb-sel-btn:disabled{opacity:.4;cursor:default}
+.sb-sel-btn.del{background:#dc2626;border-color:#ef4444;color:#fff}
+.sb-sel-btn.cancel{background:#fff;color:#0f172a;border-color:#fff}
 </style>
 
 <header class="top">
@@ -1862,9 +1877,231 @@ async function sbAfterMediaDelete(item, noun, opts) {
   if (roundErr) msg += ` · 라운딩 확인 실패(${String(roundErr).slice(0, 24)})`;
   if (del.ok) msg += " · 원본 삭제";
   else if (!del.skipped) msg += ` · 원본 실패(${String(del.error || "?").slice(0, 26)})`;
-  toast(msg);
+  if (!opts.silent) toast(msg);
   return { key, places, roundsChanged, del };
 }
+
+/* ================= v0102multidel: 사진·동영상 다중 선택 일괄 삭제 =================
+   · 대상: 라이브 입력 탭 현재 홀의 사진·동영상 스트립(liveDraft) · 저장된 라운드 카드/상세 수정의 사진·동영상(rounds)
+   · 흐름: ☑ 선택 → 타일 탭으로 선택/해제(뷰어 대신) → 하단 고정 바(전체 선택 / 선택 해제 / 🗑️ N개 삭제 / 취소)
+   · 삭제는 기존 v0101mediadel 단일 삭제 경로 sbAfterMediaDelete(silent)를 선택 항목만큼 순차 재사용
+     (여행 기록·라운드 양방향 제거 + Drive GAS action=delete 휴지통 / Supabase Storage DELETE). */
+let sbSelMode = null;      // null | { mode:"live", h:"3" } | { mode:"round", rid:"..." }
+let sbSelSet = new Set();  // 선택한 미디어 키
+let sbSelBusy = false;     // 일괄 삭제 진행 중 중복 요청 방지 가드
+function sbSelKeyOf(kind, item) {
+  const k = sbMediaKeyOf(item);
+  if (k) return k;
+  return (kind === "video" ? "v:" : "p:") + String(kind === "video" ? videoUrl(item) : item || "");
+}
+function sbSelActiveFor(mode, ref) {
+  if (!sbSelMode || sbSelMode.mode !== mode) return false;
+  return mode === "live" ? String(sbSelMode.h) === String(ref) : String(sbSelMode.rid) === String(ref);
+}
+function sbSelFindRound(rid) {
+  if (!rid) return null;
+  const sid = String(rid);
+  return (rounds || []).find(x => x && x.id === sid)
+    || (typeof allAdminRounds !== "undefined" && Array.isArray(allAdminRounds) ? allAdminRounds.find(x => x && x.id === sid) : null)
+    || null;
+}
+function sbSelValid() {
+  if (!sbSelMode) return false;
+  if (isGuestCoop || isLiveViewer || isGroupViewer) return false;
+  if (sbSelMode.mode === "live") {
+    if (tab !== "live" || !currentUser) return false;
+    if (typeof sbRoomReadOnly === "function" && sbRoomReadOnly()) return false;
+    if (!liveDraft || !liveDraft.active) return false;
+    const hc = Number(liveDraft.holeCount) === 9 ? 9 : 18;
+    const h = Math.max(0, Math.min(hc - 1, Number(liveDraft.hole) || 0));
+    return String(h) === String(sbSelMode.h);
+  }
+  if (sbSelMode.mode === "round") {
+    if (tab !== "rounds") return false;
+    if (openRound && String(openRound) !== String(sbSelMode.rid)) return false;
+    return !!sbSelFindRound(sbSelMode.rid);
+  }
+  return false;
+}
+function sbSelLiveAll() {
+  const h = sbSelMode && sbSelMode.mode === "live" ? String(sbSelMode.h) : "";
+  const hp = (liveDraft && liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : [];
+  const hv = (liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
+  const out = [];
+  hv.forEach((v, idx) => out.push({ kind: "video", key: sbSelKeyOf("video", v), idx, item: v }));
+  hp.forEach((pid, idx) => out.push({ kind: "photo", key: sbSelKeyOf("photo", pid), idx, item: pid }));
+  return out;
+}
+function sbSelRoundAll(r) {
+  const out = [];
+  if (!r) return out;
+  (Array.isArray(r.videos) ? r.videos : []).forEach((v, idx) => out.push({ kind: "video", key: sbSelKeyOf("video", v), idx, item: v }));
+  (Array.isArray(r.photos) ? r.photos : []).forEach((pid, idx) => out.push({ kind: "photo", key: sbSelKeyOf("photo", pid), idx, item: pid }));
+  return out;
+}
+function sbSelAllItems() {
+  if (!sbSelMode) return [];
+  if (sbSelMode.mode === "live") return sbSelLiveAll();
+  return sbSelRoundAll(sbSelFindRound(sbSelMode.rid));
+}
+function sbSelItems() {
+  const seen = new Set();
+  return sbSelAllItems().filter(x => {
+    if (!x.key || !sbSelSet.has(x.key) || seen.has(x.key)) return false;
+    seen.add(x.key);
+    return true;
+  });
+}
+function sbSelCounts(items) {
+  const photos = items.filter(x => x.kind !== "video").length;
+  return { photos, videos: items.length - photos };
+}
+function sbSelStart(mode, ref) {
+  if (isGuestCoop || isLiveViewer || isGroupViewer || !currentUser) return;
+  let ok = false;
+  if (mode === "live") {
+    const h = String(ref);
+    const hc = Number(liveDraft && liveDraft.holeCount) === 9 ? 9 : 18;
+    const curH = liveDraft ? Math.max(0, Math.min(hc - 1, Number(liveDraft.hole) || 0)) : -1;
+    const p = (liveDraft && liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : [];
+    const v = (liveDraft && liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
+    ok = !!(tab === "live" && liveDraft && liveDraft.active && String(curH) === h && (p.length + v.length) > 0 && !(typeof sbRoomReadOnly === "function" && sbRoomReadOnly()));
+    if (ok) sbSelMode = { mode: "live", h };
+  } else if (mode === "round") {
+    const r = sbSelFindRound(ref);
+    ok = !!(tab === "rounds" && r && !r._shared && (((Array.isArray(r.photos) ? r.photos.length : 0) + (Array.isArray(r.videos) ? r.videos.length : 0)) > 0));
+    if (ok) sbSelMode = { mode: "round", rid: String(ref) };
+  }
+  if (!ok) { toast("선택할 사진·동영상이 없어요."); return; }
+  sbSelSet = new Set();
+  render();
+  toast("☑ 사진·동영상을 눌러 선택하세요. (여러 개 선택 가능)");
+}
+function sbSelExit(quiet) {
+  if (!sbSelMode && !sbSelSet.size) return false;
+  sbSelMode = null;
+  sbSelSet = new Set();
+  render();
+  if (!quiet) toast("선택을 취소했어요.");
+  return true;
+}
+function sbSelToggle(key) {
+  if (!sbSelMode || !key || sbSelBusy) return;
+  if (sbSelSet.has(key)) sbSelSet.delete(key); else sbSelSet.add(key);
+  render();
+}
+function sbSelAll() {
+  if (!sbSelMode || sbSelBusy) return;
+  sbSelAllItems().forEach(x => { if (x.key) sbSelSet.add(x.key); });
+  render();
+}
+function sbSelNone() {
+  if (!sbSelMode || sbSelBusy) return;
+  sbSelSet.clear();
+  render();
+}
+function sbSelBarSig() {
+  const items = sbSelItems();
+  const c = sbSelCounts(items);
+  return `${sbSelMode ? sbSelMode.mode : ""}|${items.length}|${c.photos}|${c.videos}|${sbSelBusy ? 1 : 0}`;
+}
+function sbSelBarInnerHtml() {
+  const items = sbSelItems();
+  const n = items.length;
+  const c = sbSelCounts(items);
+  const busy = sbSelBusy;
+  return `<div class="sb-sel-bar-info">☑ <b>${n}개</b> 선택됨 <span>사진 ${c.photos}장 · 동영상 ${c.videos}편</span></div>
+    <div class="sb-sel-bar-btns">
+      <button type="button" class="sb-sel-btn" data-act="sb-sel-all" ${busy ? "disabled" : ""}>전체 선택</button>
+      <button type="button" class="sb-sel-btn" data-act="sb-sel-none" ${(busy || !n) ? "disabled" : ""}>선택 해제</button>
+      <button type="button" class="sb-sel-btn del" data-act="sb-sel-del" ${(busy || !n) ? "disabled" : ""}>${busy ? "삭제 중…" : `🗑️ ${n}개 삭제`}</button>
+      <button type="button" class="sb-sel-btn cancel" data-act="sb-sel-cancel" ${busy ? "disabled" : ""}>취소</button>
+    </div>`;
+}
+function sbSelSyncBar() {
+  let bar = document.getElementById("sb-sel-bar");
+  if (sbSelMode && sbSelValid()) {
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "sb-sel-bar";
+      bar.className = "sb-sel-bar";
+      bar.setAttribute("role", "region");
+      bar.setAttribute("aria-label", "사진·동영상 다중 선택 일괄 삭제");
+      document.body.appendChild(bar);
+    }
+    const sig = sbSelBarSig();
+    if (bar.getAttribute("data-sig") !== sig) { bar.innerHTML = sbSelBarInnerHtml(); bar.setAttribute("data-sig", sig); }
+    if (document.body.style.paddingBottom !== "106px") document.body.style.paddingBottom = "106px";
+  } else {
+    if (sbSelMode) { sbSelMode = null; sbSelSet = new Set(); }
+    if (bar) bar.remove();
+    if (document.body.style.paddingBottom === "106px") document.body.style.paddingBottom = "";
+  }
+}
+async function sbSelDeleteChosen() {
+  if (sbSelBusy) return;
+  const items = sbSelItems();
+  if (!items.length) { toast("삭제할 사진·동영상을 먼저 선택해 주세요."); return; }
+  const c = sbSelCounts(items);
+  if (!confirm(`선택한 ${items.length}개(사진 ${c.photos}장 · 동영상 ${c.videos}편)를 삭제할까요?\n연결된 라운딩·여행 기록과 원본 파일(Drive 휴지통/Storage)도 함께 삭제됩니다.`)) return;
+  const mode = sbSelMode.mode;
+  const ref = mode === "live" ? String(sbSelMode.h) : String(sbSelMode.rid);
+  sbSelBusy = true;
+  render();
+  let fail = 0;
+  const removedList = [];
+  try {
+    const keys = new Set(items.map(x => x.key));
+    if (mode === "live") {
+      const h = ref;
+      if (liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) {
+        const keep = [];
+        liveDraft.holeVideos[h].forEach(v => { if (keys.has(sbSelKeyOf("video", v))) removedList.push({ item: v, noun: "동영상" }); else keep.push(v); });
+        if (keep.length) liveDraft.holeVideos[h] = keep; else delete liveDraft.holeVideos[h];
+      }
+      if (liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) {
+        const keep = [];
+        liveDraft.holePhotos[h].forEach(pid => { if (keys.has(sbSelKeyOf("photo", pid))) removedList.push({ item: pid, noun: "사진" }); else keep.push(pid); });
+        if (keep.length) liveDraft.holePhotos[h] = keep; else delete liveDraft.holePhotos[h];
+      }
+      saveLiveDraft();
+      try { scheduleLiveShareSync(); } catch(_) {}
+      sbSelBusy = false; sbSelMode = null; sbSelSet = new Set();
+      render();
+      for (let i = 0; i < removedList.length; i++) {
+        toast(`삭제 중… ${i + 1}/${removedList.length}`);
+        try { await sbAfterMediaDelete(removedList[i].item, removedList[i].noun, { pruneRounds: true, silent: true }); } catch (_) { fail++; }
+      }
+    } else {
+      const r = sbSelFindRound(ref);
+      if (!r) { sbSelBusy = false; sbSelMode = null; sbSelSet = new Set(); render(); toast("라운드를 찾지 못했어요."); return; }
+      if (Array.isArray(r.videos)) r.videos = r.videos.filter(v => { if (keys.has(sbSelKeyOf("video", v))) { removedList.push({ item: v, noun: "동영상" }); return false; } return true; });
+      if (Array.isArray(r.photos)) r.photos = r.photos.filter(pid => { if (keys.has(sbSelKeyOf("photo", pid))) { removedList.push({ item: pid, noun: "사진" }); return false; } return true; });
+      await saveRound(r);
+      sbSelBusy = false; sbSelMode = null; sbSelSet = new Set();
+      render();
+      for (let i = 0; i < removedList.length; i++) {
+        toast(`삭제 중… ${i + 1}/${removedList.length}`);
+        try { await sbAfterMediaDelete(removedList[i].item, removedList[i].noun, { ownerUid: r.by || (currentUser && currentUser.id) || "", liveShareSids: [r.liveShareId, r.id], silent: true }); } catch (_) { fail++; }
+      }
+    }
+  } finally {
+    sbSelBusy = false;
+    sbSelMode = null;
+    sbSelSet = new Set();
+  }
+  render();
+  toast(`🗑️ ${items.length}개 삭제 완료 (실패 ${fail}개)`);
+}
+// 종료 가드(뒤로 가기)에서 호출 — 선택 모드가 켜져 있으면 먼저 선택 해제
+window.__sbMultiSelectExit = function () {
+  if (!sbSelMode) return false;
+  sbSelMode = null;
+  sbSelSet = new Set();
+  render();
+  toast("선택을 취소했어요.");
+  return true;
+};
 
 async function fileToDataUrl(file, maxDim = 2560, quality = 0.92) {
   if (!file || !file.size) throw new Error("촬영된 파일이 비어 있어요. 다시 찍어 주세요.");
@@ -2250,6 +2487,7 @@ async function deleteRound(id){
 
 /* ---------- 렌더 ---------- */
 function render(){
+  if (sbSelMode && !sbSelValid()) { sbSelMode = null; sbSelSet = new Set(); } // v0102multidel: 화면 문맥이 바뀌면 선택 모드 자동 해제
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===tab));
   const tbEl = document.querySelector(".tabbar"); if (tbEl) tbEl.hidden = isGroupViewer || isLiveViewer || isGuestCoop;
   const v = $("#view");
@@ -2283,6 +2521,7 @@ function render(){
     </div>`;
   }
   
+  sbSelSyncBar(); // v0102multidel: 다중 선택 하단 고정 바
   const st = $("#syncState");
   if (st) {
     if (isGuestCoop) {
@@ -4065,7 +4304,7 @@ function setLiveCourseNames(front, back, opts){
 
 /* ---------- 여행·추억 기록(travel.html) 동시 기록 연동 ---------- */
 const TRAVEL_DRAFT_KEY = "jjb_travel_draft";
-const TRAVEL_PAGE_URL = "travel.html?v=0101snap";
+const TRAVEL_PAGE_URL = "travel.html?v=0102multidel";
 let travelLastSync = null; // { at, hole, photos, videos }
 
 function readTravelDraft() {
@@ -4724,6 +4963,7 @@ function viewLiveInput() {
 
   sbDedupeHoleMedia(liveDraft);
   const curHolePhotos = (liveDraft.holePhotos && Array.isArray(liveDraft.holePhotos[h])) ? liveDraft.holePhotos[h] : []; const curHoleVideos = (liveDraft.holeVideos && Array.isArray(liveDraft.holeVideos[h])) ? liveDraft.holeVideos[h] : [];
+  const sbSelLiveOn = !!(sbSelMode && sbSelActiveFor("live", h)) && !ro && !!currentUser && !isGuestCoop && !isLiveViewer; // v0102multidel: 현재 홀 다중 선택 모드
   const curHoleMemo = (liveDraft.holeMemos && typeof liveDraft.holeMemos[h] === "string") ? liveDraft.holeMemos[h] : "";
 
   const lvTravelRow = isGuestCoop ? "" : `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:${travelActive ? "#f0fdf4" : "#f8fafc"};border:1px solid ${travelActive ? "#86efac" : "var(--line)"}">
@@ -5042,10 +5282,14 @@ function viewLiveInput() {
           ${lvMediaTile("label", 'for="lv-hole-vid-file"', "🎬", "동영상 여러 개", "#ede9fe", "#a78bfa", "#5b21b6")}
         </div>`}
         <div id="lv-host-upload-status" style="display:${(liveHostUploadMsg||liveHostUploadErr)?"block":"none"};margin-top:6px;padding:7px 10px;border-radius:8px;border:1px solid ${liveHostUploadErr?"#fecaca":"#bfdbfe"};background:${liveHostUploadErr?"#fef2f2":"#eff6ff"};color:${liveHostUploadErr?"#b91c1c":"#1d4ed8"};font-size:12.5px;font-weight:700">${esc(liveHostUploadErr || liveHostUploadMsg)}</div>
-        ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button><button class="btn small danger" data-act="live-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button></div>`).join("")}
-          ${curHolePhotos.map((pid, idx) => `<div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
+        ${(!ro && currentUser && !isGuestCoop && !isLiveViewer && (curHolePhotos.length || curHoleVideos.length)) ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;flex-wrap:wrap">
+          <span style="font-size:11.5px;color:#475569;font-weight:700">${sbSelLiveOn ? `☑ ${sbSelItems().length}개 선택됨 — 사진·동영상을 눌러 선택` : "☑ 여러 장 선택해서 한 번에 삭제"}</span>
+          <button type="button" class="btn small${sbSelLiveOn ? " primary" : ""}" data-act="sb-sel-start" data-mode="live" data-ref="${h}" aria-label="사진·동영상 다중 선택" title="여러 장 선택해서 한 번에 삭제" style="min-height:34px;padding:0 10px;font-size:12px;font-weight:900;flex:0 0 auto;white-space:nowrap">${sbSelLiveOn ? "✓ 선택 중" : "☑ 선택"}</button>
+        </div>` : ""}
+        ${(curHolePhotos.length || curHoleVideos.length) ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch">${curHoleVideos.map((v, idx) => `<div${sbSelLiveOn ? ` class="sb-sel-tile${sbSelSet.has(sbSelKeyOf("video", v)) ? " sb-sel-on" : ""}" data-sbkey="${esc(sbSelKeyOf("video", v))}" data-act="sb-sel-tile"` : ""} style="position:relative;flex:0 0 84px;width:84px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #93c5fd;background:#0f172a"><button type="button" data-act="view-video" data-vurl="${esc(videoUrl(v))}" style="position:relative;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block" aria-label="${h+1}번 홀 동영상 재생"><video src="${esc(videoUrl(v))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);color:#fff;font-size:18px;pointer-events:none">▶</span></button>${sbSelLiveOn ? "" : `<button class="btn small danger" data-act="live-del-hole-vid" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="동영상 삭제">✕</button>`}${sbSelLiveOn ? `<span class="sb-sel-badge${sbSelSet.has(sbSelKeyOf("video", v)) ? " on" : ""}" aria-hidden="true">${sbSelSet.has(sbSelKeyOf("video", v)) ? "✓" : ""}</span>` : ""}</div>`).join("")}
+          ${curHolePhotos.map((pid, idx) => `<div${sbSelLiveOn ? ` class="sb-sel-tile${sbSelSet.has(sbSelKeyOf("photo", pid)) ? " sb-sel-on" : ""}" data-sbkey="${esc(sbSelKeyOf("photo", pid))}" data-act="sb-sel-tile"` : ""} style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#fff">
             <img src="${photoUrl(pid)}" alt="${h+1}번 홀 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer" data-act="view-photo" data-pid="${esc(pid)}">
-            <button class="btn small danger" data-act="live-del-hole-photo" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="사진 삭제">✕</button>
+            ${sbSelLiveOn ? "" : `<button class="btn small danger" data-act="live-del-hole-photo" data-h="${h}" data-i="${idx}" style="position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer" title="사진 삭제">✕</button>`}${sbSelLiveOn ? `<span class="sb-sel-badge${sbSelSet.has(sbSelKeyOf("photo", pid)) ? " on" : ""}" aria-hidden="true">${sbSelSet.has(sbSelKeyOf("photo", pid)) ? "✓" : ""}</span>` : ""}
           </div>`).join("")}
         </div>` : ""}
       </div>
@@ -5904,6 +6148,7 @@ function getRoundPeriod(R = rdRange){
 function roundCardHtml(r, opts){
   opts = opts || {};
   const detailMode = !!opts.detail;
+  const sbSelRoundOn = !r._shared && !!(sbSelMode && sbSelActiveFor("round", r.id)); // v0102multidel: 이 라운드 다중 선택 모드
   const pt = parTotal(r);
   const totals = r.players.map(p=>({n:p.name,t:playerTotal(p)}));
   const best = Math.min(...totals.map(x=>x.t||999));
@@ -5917,18 +6162,19 @@ function roundCardHtml(r, opts){
       ${roundBadges(r)}${(() => { const g = +r.greenFee||0, ext = (+r.cartFee||0)+(+r.caddieFee||0)+(+r.otherFee||0), tot = g+ext; if (!g && !ext) return ""; if (g > 0 && ext > 0) return `<span class="badge" style="background:#eaf5ec;color:#1b5e20;border:1px solid #9ccc9c;font-weight:700">💳 그린피 ${g.toLocaleString()}원 + 기타 ${ext.toLocaleString()}원 = 총 ${tot.toLocaleString()}원</span>`; if (g > 0) return `<span class="badge" style="background:#eaf5ec;color:#1b5e20;border:1px solid #9ccc9c;font-weight:700">💳 그린피 ${g.toLocaleString()}원</span>`; return `<span class="badge" style="background:#eff6ff;color:#1e40af;border:1px solid #93c5fd;font-weight:700">🧾 기타 ${ext.toLocaleString()}원 = 총 ${tot.toLocaleString()}원</span>`; })()}${roundSummary(r)}
       ${((Array.isArray(r.photos) && r.photos.length) || (Array.isArray(r.videos) && r.videos.length)) ? `
         <div style="margin:8px 0;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:4px 2px;-webkit-overflow-scrolling:touch;">
+          ${(!r._shared) ? `<button type="button" class="btn small${sbSelRoundOn ? " primary" : ""}" data-act="sb-sel-start" data-mode="round" data-ref="${esc(r.id)}" aria-label="사진·동영상 다중 선택" title="여러 장 선택해서 한 번에 삭제" style="flex:0 0 auto;min-height:44px;padding:0 8px;font-size:11.5px;font-weight:900;white-space:nowrap">${sbSelRoundOn ? "✓ 선택 중" : "☑ 선택"}</button>` : ""}
           ${(Array.isArray(r.photos) ? r.photos : []).map((pid, pidx) => `
-            <div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+            <div${sbSelRoundOn ? ` class="sb-sel-tile${sbSelSet.has(sbSelKeyOf("photo", pid)) ? " sb-sel-on" : ""}" data-sbkey="${esc(sbSelKeyOf("photo", pid))}" data-act="sb-sel-tile"` : ""} style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
               <img src="${photoUrl(pid)}" alt="추억 사진" style="width:100%;height:100%;object-fit:cover;cursor:pointer;" data-act="view-photo" data-pid="${esc(pid)}">
-              <button class="btn small danger" data-act="del-round-photo" data-id="${r.id}" data-pidx="${pidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;" title="사진 삭제">✕</button>
+              ${sbSelRoundOn ? "" : `<button class="btn small danger" data-act="del-round-photo" data-id="${r.id}" data-pidx="${pidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;" title="사진 삭제">✕</button>`}${sbSelRoundOn ? `<span class="sb-sel-badge${sbSelSet.has(sbSelKeyOf("photo", pid)) ? " on" : ""}" aria-hidden="true">${sbSelSet.has(sbSelKeyOf("photo", pid)) ? "✓" : ""}</span>` : ""}
             </div>`).join("")}
           ${(Array.isArray(r.videos) ? r.videos : []).map((vid, vidx) => `
-            <div style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #a78bfa;background:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,0.12);cursor:pointer;" data-act="view-video" data-vurl="${esc(videoUrl(vid))}" title="동영상 재생">
+            <div${sbSelRoundOn ? ` class="sb-sel-tile${sbSelSet.has(sbSelKeyOf("video", vid)) ? " sb-sel-on" : ""}" data-sbkey="${esc(sbSelKeyOf("video", vid))}" data-act="sb-sel-tile"` : ` data-act="view-video" data-vurl="${esc(videoUrl(vid))}" title="동영상 재생"`} style="position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:8px;overflow:hidden;border:1.5px solid #a78bfa;background:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,0.12);cursor:pointer;">
               <video src="${esc(videoUrl(vid))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none;"></video>
               <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);pointer-events:none;">
                 <span style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,0.9);color:#111;display:flex;align-items:center;justify-content:center;font-size:12px;padding-left:2px;">▶</span>
               </div>
-              <button class="btn small danger" data-act="del-round-video" data-id="${r.id}" data-vidx="${vidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;z-index:2;" title="동영상 삭제">✕</button>
+              ${sbSelRoundOn ? "" : `<button class="btn small danger" data-act="del-round-video" data-id="${r.id}" data-vidx="${vidx}" style="${r._shared?"display:none;":""}position:absolute;top:2px;right:2px;padding:1px 5px;font-size:10px;line-height:1.2;border-radius:4px;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;z-index:2;" title="동영상 삭제">✕</button>`}${sbSelRoundOn ? `<span class="sb-sel-badge${sbSelSet.has(sbSelKeyOf("video", vid)) ? " on" : ""}" aria-hidden="true">${sbSelSet.has(sbSelKeyOf("video", vid)) ? "✓" : ""}</span>` : ""}
             </div>`).join("")}
           <label for="qpt-${r.id}" style="${r._shared?"display:none;":""}flex:0 0 68px;width:68px;height:68px;border-radius:8px;border:2px dashed #90caf9;background:#f0f7ff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#1976d2;font-size:11px;font-weight:700;gap:2px;" title="사진 바로 추가">
             <span style="font-size:18px;line-height:1;">➕</span>
@@ -6019,6 +6265,7 @@ function viewRounds(){
 }
 function roundDetail(r,hasHoles){
   const pt=parTotal(r);
+  const sbSelEditOn = !!(sbSelMode && sbSelActiveFor("round", r.id)); // v0102multidel: 이 라운드 다중 선택 모드
   const info=`<div class="dist"><span>날짜 <em>${esc(r.date)}</em></span><span>티업 <em>${esc(r.teeTime||"미입력")}</em></span><span>파 <em>${pt}</em></span><span>그린피 <em>${r.greenFee?won(r.greenFee):"미입력"}</em></span></div>`;
   const editBlock = (editingRoundId !== r.id) ? "" : `
     <div class="card" style="margin:12px 0;background:#f9fbf9;border:1.5px solid #a5d6a7;border-radius:12px;padding:16px;">
@@ -6039,12 +6286,15 @@ function roundDetail(r,hasHoles){
         
         <!-- 사진 관리 섹션 -->
         <div class="field" style="flex-basis:100%;margin-top:8px;padding-top:10px;border-top:1px dashed #c8e6c9;">
-          <label class="label" style="font-weight:700;color:#1e5429;margin-bottom:8px;">📷 추억 사진 관리 (${Array.isArray(r.photos)?r.photos.length:0}장)</label>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+            <label class="label" style="font-weight:700;color:#1e5429;margin:0;">📷 추억 사진 관리 (${Array.isArray(r.photos)?r.photos.length:0}장)</label>
+            ${(((Array.isArray(r.photos) && r.photos.length) || (Array.isArray(r.videos) && r.videos.length))) ? `<button type="button" class="btn small${sbSelEditOn ? " primary" : ""}" data-act="sb-sel-start" data-mode="round" data-ref="${esc(r.id)}" aria-label="사진·동영상 다중 선택" title="여러 장 선택해서 한 번에 삭제" style="min-height:32px;padding:0 10px;font-size:11.5px;font-weight:900">${sbSelEditOn ? "✓ 선택 중 (사진·동영상)" : "☑ 선택 (사진·동영상)"}</button>` : ""}
+          </div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
             ${(Array.isArray(r.photos) && r.photos.length) ? r.photos.map((pid, pidx) => `
-              <div style="position:relative;width:82px;height:82px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#f1f5f9;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+              <div${sbSelEditOn ? ` class="sb-sel-tile${sbSelSet.has(sbSelKeyOf("photo", pid)) ? " sb-sel-on" : ""}" data-sbkey="${esc(sbSelKeyOf("photo", pid))}" data-act="sb-sel-tile"` : ""} style="position:relative;width:82px;height:82px;border-radius:8px;overflow:hidden;border:1.5px solid #cbd5e1;background:#f1f5f9;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
                 <img src="${photoUrl(pid)}" alt="추억 사진 ${pidx+1}" style="width:100%;height:100%;object-fit:cover;">
-                <button class="btn small danger" data-act="del-round-photo" data-id="${r.id}" data-pidx="${pidx}" style="position:absolute;top:3px;right:3px;padding:2px 6px;font-size:11px;font-weight:700;border-radius:4px;line-height:1.2;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;" title="사진 삭제">✕</button>
+                ${sbSelEditOn ? "" : `<button class="btn small danger" data-act="del-round-photo" data-id="${r.id}" data-pidx="${pidx}" style="position:absolute;top:3px;right:3px;padding:2px 6px;font-size:11px;font-weight:700;border-radius:4px;line-height:1.2;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;" title="사진 삭제">✕</button>`}${sbSelEditOn ? `<span class="sb-sel-badge${sbSelSet.has(sbSelKeyOf("photo", pid)) ? " on" : ""}" aria-hidden="true">${sbSelSet.has(sbSelKeyOf("photo", pid)) ? "✓" : ""}</span>` : ""}
               </div>
             `).join("") : `<span style="font-size:12.5px;color:#64748b;padding:6px 0;">등록된 사진이 없습니다.</span>`}
           </div>
@@ -6062,12 +6312,12 @@ function roundDetail(r,hasHoles){
           <label class="label" style="font-weight:700;color:#4c1d95;margin-bottom:8px;">🎬 추억 동영상 관리 (${Array.isArray(r.videos)?r.videos.length:0}편)</label>
           <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
             ${(Array.isArray(r.videos) && r.videos.length) ? r.videos.map((vid, vidx) => `
-              <div style="position:relative;width:82px;height:82px;border-radius:8px;overflow:hidden;border:1.5px solid #a78bfa;background:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,0.12);cursor:pointer;" data-act="view-video" data-vurl="${esc(videoUrl(vid))}">
+              <div${sbSelEditOn ? ` class="sb-sel-tile${sbSelSet.has(sbSelKeyOf("video", vid)) ? " sb-sel-on" : ""}" data-sbkey="${esc(sbSelKeyOf("video", vid))}" data-act="sb-sel-tile"` : ` data-act="view-video" data-vurl="${esc(videoUrl(vid))}"`} style="position:relative;width:82px;height:82px;border-radius:8px;overflow:hidden;border:1.5px solid #a78bfa;background:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,0.12);cursor:pointer;">
                 <video src="${esc(videoUrl(vid))}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;pointer-events:none;"></video>
                 <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.28);pointer-events:none;">
                   <span style="width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.9);color:#111;display:flex;align-items:center;justify-content:center;font-size:13px;padding-left:2px;">▶</span>
                 </div>
-                <button class="btn small danger" data-act="del-round-video" data-id="${r.id}" data-vidx="${vidx}" style="position:absolute;top:3px;right:3px;padding:2px 6px;font-size:11px;font-weight:700;border-radius:4px;line-height:1.2;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;z-index:2;" title="동영상 삭제">✕</button>
+                ${sbSelEditOn ? "" : `<button class="btn small danger" data-act="del-round-video" data-id="${r.id}" data-vidx="${vidx}" style="position:absolute;top:3px;right:3px;padding:2px 6px;font-size:11px;font-weight:700;border-radius:4px;line-height:1.2;background:rgba(220,38,38,0.9);color:#fff;border:0;cursor:pointer;z-index:2;" title="동영상 삭제">✕</button>`}${sbSelEditOn ? `<span class="sb-sel-badge${sbSelSet.has(sbSelKeyOf("video", vid)) ? " on" : ""}" aria-hidden="true">${sbSelSet.has(sbSelKeyOf("video", vid)) ? "✓" : ""}</span>` : ""}
               </div>
             `).join("") : `<span style="font-size:12.5px;color:#64748b;padding:6px 0;">등록된 동영상이 없습니다.</span>`}
           </div>
@@ -8583,6 +8833,11 @@ function addPlayer(name){
   const f=$("#f-player"); if(f) f.focus();
 }
 document.addEventListener("click", async e=>{
+  // v0102multidel: 선택 모드에서는 타일을 누르면 뷰어 대신 선택/해제
+  if (sbSelMode) {
+    const tileSel = e.target && e.target.closest ? e.target.closest("[data-sbkey]") : null;
+    if (tileSel && tileSel.dataset.sbkey) { e.preventDefault(); sbSelToggle(tileSel.dataset.sbkey); return; }
+  }
   const t=e.target.closest("[data-tab],[data-act]"); if(!t) return;
   if(t.dataset.act==="select-grp"){ grpSelectedKey=t.dataset.key; grpSubTab="board"; grpExpandedPlayer=""; render(); window.scrollTo(0,0); return; }
   if(t.dataset.act==="back-grp-list"){ grpSelectedKey=""; grpExpandedPlayer=""; render(); window.scrollTo(0,0); return; }
@@ -8757,6 +9012,13 @@ document.addEventListener("click", async e=>{
     if (_roR && _roR._shared) { toast("공유받은 라운드는 읽기 전용이에요. 수정·삭제할 수 없습니다."); return; }
   }
 
+  /* ===== v0102multidel: 사진·동영상 다중 선택 일괄 삭제 ===== */
+  if (a === "sb-sel-start") { sbSelStart(t.dataset.mode === "live" ? "live" : "round", t.dataset.ref || ""); return; }
+  if (a === "sb-sel-all") { sbSelAll(); return; }
+  if (a === "sb-sel-none") { sbSelNone(); return; }
+  if (a === "sb-sel-cancel") { if (!sbSelBusy) sbSelExit(); return; }
+  if (a === "sb-sel-del") { await sbSelDeleteChosen(); return; }
+  if (a === "sb-sel-tile") { return; }
   if(a==="set-admin-mode"){
     adminViewMode = t.dataset.mode;
     try { localStorage.setItem("golf-scorebook-admin-viewmode", adminViewMode); } catch(_) {}
@@ -12757,6 +13019,12 @@ window.__sbBridge = {
   }
   window.addEventListener("popstate", (ev) => {
     if (leaving) return;
+    // v0102multidel: 다중 선택 모드에서 뒤로 가기 → 선택 모드 먼저 해제
+    if (typeof window.__sbMultiSelectExit === "function" && window.__sbMultiSelectExit()) {
+      armed = false;
+      arm();
+      return;
+    }
     if (closeAnyOpenPopup()) {
       armed = false;
       arm();

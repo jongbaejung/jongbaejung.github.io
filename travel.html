@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>정종배 여행·추억 기록</title>
-<meta name="hub-version" content="0102scorecard">
+<meta name="hub-version" content="0102multidel">
 <meta name="theme-color" content="#14402a">
 <link rel="icon" href="./favicon.ico">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -95,6 +95,23 @@ textarea.inp{min-height:74px;resize:vertical}
   position:absolute;top:3px;right:3px;padding:2px 6px;font-size:10px;line-height:1.2;
   border-radius:4px;background:rgba(220,38,38,.92);color:#fff;border:0;cursor:pointer;z-index:2;
 }
+/* v0102multidel: 사진·동영상 다중 선택 일괄 삭제 */
+.media-grid.selgrid .ph .del{display:none}
+.ph.sel-tile{cursor:pointer}
+.ph.sel-on::after{content:"";position:absolute;inset:0;border:3px solid #2563eb;border-radius:10px;pointer-events:none;z-index:2;box-sizing:border-box}
+.ph.sel-on .badge-spot{z-index:3}
+.ph.sel-on button.open{transform:scale(.86);transition:transform .12s ease}
+.ph .sel-badge{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(15,23,42,.5);color:#fff;font-size:13px;font-weight:900;line-height:18px;text-align:center;z-index:3;pointer-events:none;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.ph .sel-badge.on{background:#2563eb;border-color:#fff}
+.tr-order-btn.on{background:#dbeafe;border-color:#2563eb;color:#1d4ed8}
+.tr-sel-bar{position:fixed;left:0;right:0;bottom:0;z-index:940;background:#0f172a;color:#fff;padding:8px 12px calc(8px + env(safe-area-inset-bottom, 0px));box-shadow:0 -6px 18px rgba(15,23,42,.28);box-sizing:border-box;color-scheme:dark}
+.tr-sel-bar-info{font-size:12.5px;font-weight:800;color:#e2e8f0;margin-bottom:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tr-sel-bar-info span{font-weight:700;color:#94a3b8}
+.tr-sel-bar-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tr-sel-btn{min-height:44px;border-radius:10px;border:1.5px solid #64748b;background:#1e293b;color:#f8fafc;font-size:13px;font-weight:900;cursor:pointer;padding:0 4px;white-space:nowrap;color-scheme:dark}
+.tr-sel-btn:disabled{opacity:.4;cursor:default}
+.tr-sel-btn.del{background:#dc2626;border-color:#ef4444;color:#fff}
+.tr-sel-btn.cancel{background:#fff;color:#0f172a;border-color:#fff}
 .cam-input{display:none}
 .toast{
   position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
@@ -260,6 +277,7 @@ textarea.inp{min-height:74px;resize:vertical}
     } catch (_) {}
   }
   function __tripDetailPopupOpen() {
+    if (trSelMode) return true; // v0102multidel: 다중 선택 모드에서는 뒤로 가기가 선택부터 해제(종료 가드에서 처리)
     if (typeof galleryModalOpen !== "undefined" && galleryModalOpen) return true;
     if (window.__livePopOpen) return true;
     if (window.__liveOcrMerge) return true;
@@ -1527,10 +1545,16 @@ textarea.inp{min-height:74px;resize:vertical}
   }
   function trMixedTileHtml(x, tripId, galKind) {
     const galAttrs = `data-gal="${galKind || "tripmix"}" data-tid="${esc(tripId || x.tripId || "")}" data-si="${x.si}" data-kind="${x.kind}" data-idx="${x.idx}"`;
+    // v0102multidel: 사진·영상 보기 통합 그리드 다중 선택(본인 편집 화면) — 선택 모드에서는 타일 탭 시 뷰어 대신 선택/해제
+    const selOn = !!(trSelMode && trSelActiveFor("saved", tripId || x.tripId || ""));
+    const selHit = selOn && trSelSet.has(x.key);
+    const selCls = selOn ? ` sel-tile${selHit ? " sel-on" : ""}` : "";
+    const selAttr = selOn ? ` data-selkey="${esc(x.key)}"` : "";
+    const selBadge = selOn ? `<span class="sel-badge${selHit ? " on" : ""}" aria-hidden="true">${selHit ? "✓" : ""}</span>` : "";
     if (x.kind !== "video") {
-      return `<div class="ph"><button class="open" data-act="open-photo" data-src="${esc(x.src)}" ${galAttrs}><img src="${esc(x.src)}" loading="lazy" alt="사진"></button><span class="badge-spot">#${x.si+1}</span></div>`;
+      return `<div class="ph${selCls}"${selAttr}><button class="open" data-act="open-photo" data-src="${esc(x.src)}" ${galAttrs}><img src="${esc(x.src)}" loading="lazy" alt="사진"></button><span class="badge-spot">#${x.si+1}</span>${selBadge}</div>`;
     }
-    return `<div class="ph" style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" ${galAttrs} style="position:relative">${trVidTileMediaHtml(x.item, x.src)}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span><span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span></button><span class="badge-spot badge-vid">#${x.si+1} 🎬</span></div>`;
+    return `<div class="ph${selCls}"${selAttr} style="background:#0f172a"><button class="open" data-act="open-video" data-src="${esc(x.src)}" ${galAttrs} style="position:relative">${trVidTileMediaHtml(x.item, x.src)}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span><span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span></button><span class="badge-spot badge-vid">#${x.si+1} 🎬</span>${selBadge}</div>`;
   }
   async function deleteCloudFileStrict(srcOrObj) {
     if (!srcOrObj) return { ok: false, error: "원본 주소 없음" };
@@ -1727,7 +1751,8 @@ textarea.inp{min-height:74px;resize:vertical}
     else if (!(r && r.del && r.del.skipped)) msg += ` · 원본 삭제 확인 안 됨(${String((r && r.del && r.del.error) || "?").slice(0, 50)})`;
     return msg;
   }
-  async function trDeleteMediaCore(loc, noun) {
+  async function trDeleteMediaCore(loc, noun, opts) {
+    opts = opts || {};
     if (!loc || window.__trMediaDelBusy) return { ok: false };
     window.__trMediaDelBusy = true;
     try {
@@ -1781,8 +1806,10 @@ textarea.inp{min-height:74px;resize:vertical}
       try { rs = await trPruneScorebookRounds(key); } catch (e) { rs = { changed: 0, error: String((e && e.message) || e) }; }
       let del = { ok: false, error: "" };
       try { del = await deleteCloudFileStrict(src || target); } catch (e) { del = { ok: false, error: String((e && e.message) || e) }; }
-      render();
-      toast(trDeleteResultMessage(noun, { removed, rounds: rs.changed, roundErr: rs.error, del }));
+      if (!opts.silent) {
+        render();
+        toast(trDeleteResultMessage(noun, { removed, rounds: rs.changed, roundErr: rs.error, del }));
+      }
       return { ok: true, removed, rounds: rs.changed, del };
     } finally {
       window.__trMediaDelBusy = false;
@@ -1817,6 +1844,161 @@ textarea.inp{min-height:74px;resize:vertical}
     render();
     renderMediaModal();
   }
+
+  /* ================= v0102multidel: 사진·동영상 다중 선택 일괄 삭제 =================
+     · 선택 모드: 타일 탭 → 뷰어 대신 선택/해제(trSelToggle). 하단 고정 바에서 전체 선택 / 선택 해제 / N개 삭제 / 취소.
+     · 삭제는 기존 v0101mediadel 단일 삭제 헬퍼 trDeleteMediaCore(silent)를 선택 항목만큼 순차 재사용
+       (여행↔스코어북 양방향 제거 + Drive GAS action=delete 휴지통 / Supabase Storage DELETE).
+     · 대상 화면: 내 기록 상세의 '장면별'(renderMediaGrid scope=saved) · '사진·영상 보기'(tripmix) · 새 기록의 장면 미디어(scope=live).
+       비회원·동반자 보기·저장 완료 잠금 화면에서는 trSelMode 가 서지 않는다. */
+  let trSelMode = null;      // null | { mode: "saved", tripId } | { mode: "live", si }
+  let trSelSet = new Set();  // 선택한 미디어 키(trMediaKeyOf)
+  let trSelBusy = false;     // 일괄 삭제 진행 중 중복 요청 방지 가드
+  function trSelActiveFor(mode, ref) {
+    if (!trSelMode || trSelMode.mode !== mode) return false;
+    if (mode === "saved") return String(trSelMode.tripId) === String(ref);
+    if (mode === "live") return Number(trSelMode.si) === Number(ref);
+    return false;
+  }
+  function trSelValid() {
+    if (!trSelMode) return false;
+    if (isGuestCoop || isLiveViewer) return false;
+    if (trSelMode.mode === "saved") {
+      if (tab !== "list" || !openedTripId || openedTripId !== trSelMode.tripId) return false;
+      if ((window.__tripPanelMap || {})[trSelMode.tripId] !== "spots") return false;
+      return trips.some(x => x.id === trSelMode.tripId);
+    }
+    if (trSelMode.mode === "live") {
+      if (tab !== "live" || (window.__liveSection || "basic") !== "spots") return false;
+      if (!liveDraft || !liveDraft.active) return false;
+      const spots = liveDraft.spots || [];
+      const sIdx = Math.max(0, Math.min(spots.length - 1, Number(liveDraft.spotIdx) || 0));
+      return sIdx === Number(trSelMode.si);
+    }
+    return false;
+  }
+  function trSelAllItems() {
+    if (!trSelMode) return [];
+    if (trSelMode.mode === "saved") {
+      const trip = trips.find(x => x.id === trSelMode.tripId);
+      if (!trip) return [];
+      return trTripMediaEntries(trip).map(e => ({ key: e.key, kind: e.kind, src: e.src, si: e.si, idx: e.idx, item: e.item, label: e.label }));
+    }
+    const si = Number(trSelMode.si);
+    const sp = liveDraft && Array.isArray(liveDraft.spots) ? liveDraft.spots[si] : null;
+    if (!sp) return [];
+    const lab = `#${si + 1} ${sp.title || ("장면 " + (si + 1))}`;
+    return trSpotMediaEntries(sp).map(e => ({ key: e.key, kind: e.kind, src: e.src, si, idx: e.idx, item: e.item, label: lab }));
+  }
+  function trSelItems() {
+    const seen = new Set();
+    return trSelAllItems().filter(x => {
+      if (!x.key || !trSelSet.has(x.key) || seen.has(x.key)) return false;
+      seen.add(x.key);
+      return true;
+    }).map(x => ({
+      ...x,
+      loc: trSelMode.mode === "saved"
+        ? { ctxScope: "saved", tripId: trSelMode.tripId, si: x.si, kind: x.kind, idx: x.idx, key: x.key, src: x.src }
+        : { ctxScope: "live", si: x.si, kind: x.kind, idx: x.idx, key: x.key, src: x.src }
+    }));
+  }
+  function trSelCounts(items) {
+    const photos = items.filter(x => x.kind !== "video").length;
+    return { photos, videos: items.length - photos };
+  }
+  function trSelStart(mode, ref) {
+    if (isGuestCoop || isLiveViewer || !currentUser) return;
+    let ok = false;
+    if (mode === "live") {
+      const si = Number(ref);
+      ok = !!(tab === "live" && (window.__liveSection || "basic") === "spots" && liveDraft && liveDraft.active
+        && (liveDraft.spots || [])[si] && trSpotMediaEntries(liveDraft.spots[si]).length);
+      if (ok) { trSelMode = { mode: "live", si }; }
+    } else if (mode === "saved") {
+      const tr = trips.find(x => x.id === ref);
+      ok = !!(tab === "list" && openedTripId === ref && (window.__tripPanelMap || {})[ref] === "spots" && tr && trTripMediaEntries(tr).length);
+      if (ok) { trSelMode = { mode: "saved", tripId: String(ref) }; }
+    }
+    if (!ok) { toast("선택할 사진·동영상이 없어요."); return; }
+    trSelSet = new Set();
+    render();
+    toast("☑ 사진·동영상을 눌러 선택하세요. (여러 개 선택 가능)");
+  }
+  function trSelExit(quiet) {
+    if (!trSelMode && !trSelSet.size) return false;
+    trSelMode = null;
+    trSelSet = new Set();
+    render();
+    if (!quiet) toast("선택을 취소했어요.");
+    return true;
+  }
+  function trSelToggle(key) {
+    if (!trSelMode || !key || trSelBusy) return;
+    if (trSelSet.has(key)) trSelSet.delete(key); else trSelSet.add(key);
+    render();
+  }
+  function trSelAll() {
+    if (!trSelMode || trSelBusy) return;
+    trSelAllItems().forEach(x => { if (x.key) trSelSet.add(x.key); });
+    render();
+  }
+  function trSelNone() {
+    if (!trSelMode || trSelBusy) return;
+    trSelSet.clear();
+    render();
+  }
+  function trSelBarHtml() {
+    if (!trSelMode) return "";
+    const items = trSelItems();
+    const n = items.length;
+    const c = trSelCounts(items);
+    const busy = trSelBusy;
+    return `<div id="tr-sel-bar" class="tr-sel-bar" role="region" aria-label="사진·동영상 다중 선택 일괄 삭제">
+      <div class="tr-sel-bar-info">☑ <b>${n}개</b> 선택됨 <span>사진 ${c.photos}장 · 동영상 ${c.videos}편</span></div>
+      <div class="tr-sel-bar-btns">
+        <button type="button" class="tr-sel-btn" data-act="tr-sel-all" ${busy ? "disabled" : ""}>전체 선택</button>
+        <button type="button" class="tr-sel-btn" data-act="tr-sel-none" ${(busy || !n) ? "disabled" : ""}>선택 해제</button>
+        <button type="button" class="tr-sel-btn del" data-act="tr-sel-del" ${(busy || !n) ? "disabled" : ""}>${busy ? "삭제 중…" : `🗑️ ${n}개 삭제`}</button>
+        <button type="button" class="tr-sel-btn cancel" data-act="tr-sel-cancel" ${busy ? "disabled" : ""}>취소</button>
+      </div>
+    </div>`;
+  }
+  async function trSelDeleteChosen() {
+    if (trSelBusy || window.__trMediaDelBusy) return;
+    const items = trSelItems();
+    if (!items.length) { toast("삭제할 사진·동영상을 먼저 선택해 주세요."); return; }
+    const c = trSelCounts(items);
+    const msg = `선택한 ${items.length}개(사진 ${c.photos}장 · 동영상 ${c.videos}편)를 삭제할까요?\n연결된 라운딩 기록과 원본 파일(Drive 휴지통/Storage)도 함께 삭제됩니다.`;
+    if (!confirm(msg)) return;
+    trSelBusy = true;
+    render();
+    let fail = 0;
+    try {
+      for (let i = 0; i < items.length; i++) {
+        toast(`삭제 중… ${i + 1}/${items.length}`);
+        const it = items[i];
+        let res = null;
+        try { res = await trDeleteMediaCore(it.loc, it.kind === "video" ? "동영상" : "사진", { silent: true }); } catch (_) { res = null; }
+        if (!(res && res.ok)) fail++;
+      }
+    } finally {
+      trSelBusy = false;
+      trSelMode = null;
+      trSelSet = new Set();
+    }
+    render();
+    toast(`🗑️ ${items.length}개 삭제 완료 (실패 ${fail}개)`);
+  }
+  // 종료 가드(뒤로 가기)에서 호출 — 선택 모드가 켜져 있으면 먼저 선택 해제
+  window.__trMultiSelectExit = function () {
+    if (!trSelMode) return false;
+    trSelMode = null;
+    trSelSet = new Set();
+    render();
+    toast("선택을 취소했어요.");
+    return true;
+  };
 
   function ensureMediaInputs() {
     if (document.getElementById("tr-inputs-root")) return;
@@ -3294,29 +3476,37 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     if (!entries.length) return `<div style="font-size:12.5px;color:var(--muted);margin-top:8px">아직 등록된 사진·동영상이 없어요.</div>`;
     const gs = galScope || "saved";
     const gtid = galTripId || "";
+    // v0102multidel: 장면별 내부 그리드 다중 선택 — 본인 편집 화면(saved·live)에서만, 비회원·보기 전용(guest·viewer)은 제외
+    const selOn = !!(trSelMode && ((gs === "saved" && trSelActiveFor("saved", gtid)) || (gs === "live" && trSelActiveFor("live", spotIdx))));
     const html = entries.map(e => {
       const u = e.src;
       const galAttrs = `data-gal="spot" data-gscope="${esc(gs)}" data-tid="${esc(gtid)}" data-si="${spotIdx}" data-kind="${e.kind}" data-idx="${e.idx}"`;
+      const selHit = selOn && trSelSet.has(e.key);
+      const selCls = selOn ? ` sel-tile${selHit ? " sel-on" : ""}` : "";
+      const selAttr = selOn ? ` data-selkey="${esc(e.key)}"` : "";
+      const selBadge = selOn ? `<span class="sel-badge${selHit ? " on" : ""}" aria-hidden="true">${selHit ? "✓" : ""}</span>` : "";
       if (e.kind === "photo") {
         return `
-      <div class="ph">
+      <div class="ph${selCls}"${selAttr}>
         <button class="open" data-act="open-photo" data-src="${esc(u)}" ${galAttrs}><img src="${esc(u)}" loading="lazy" alt="사진"></button>
         <span class="badge-spot">#${spotIdx+1}</span>
+        ${selBadge}
         ${allowDel ? `<button class="del" data-act="${isGuest?'guest-del-photo':'host-del-photo'}" data-s="${spotIdx}" data-i="${e.idx}">✕</button>` : ""}
       </div>`;
       }
       return `
-      <div class="ph" style="background:#0f172a">
+      <div class="ph${selCls}"${selAttr} style="background:#0f172a">
         <button class="open" data-act="open-video" data-src="${esc(u)}" ${galAttrs} style="position:relative">
           ${trVidTileMediaHtml(e.item, u)}
           <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);color:#fff;font-size:20px">▶</span>
         </button>
         <span class="badge-spot badge-vid">#${spotIdx+1} 🎬</span>
         <span style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.66);color:#fff;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:999px;pointer-events:none">▶</span>
+        ${selBadge}
         ${allowDel ? `<button class="del" data-act="${isGuest?'guest-del-video':'host-del-video'}" data-s="${spotIdx}" data-i="${e.idx}">✕</button>` : ""}
       </div>`;
     }).join("");
-    return `<div class="media-grid">${html}</div>`;
+    return `<div class="media-grid${selOn ? " selgrid" : ""}">${html}</div>`;
   }
 
   function shareTargetLabel(t, others) {
@@ -3507,6 +3697,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         <label class="lbl">메모 / 일기</label>
         <textarea id="sp-note" class="inp" placeholder="그 순간의 느낌이나 기억할 내용을 적어두세요">${esc(sp.note)}</textarea>
 
+        ${(() => { const trSelLiveOn = !!(trSelMode && trSelActiveFor("live", sIdx)); const hasM = trSpotMediaEntries(sp).length > 0; return hasM ? `<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:8px">${trSelLiveOn ? `<span style="font-size:11.5px;font-weight:800;color:#1d4ed8">☑ 눌러서 여러 개 선택</span>` : ""}<button type="button" class="tr-order-btn${trSelLiveOn ? " on" : ""}" data-act="tr-sel-start" data-mode="live" data-ref="${sIdx}" aria-label="사진·동영상 다중 선택" title="여러 장 선택해서 한 번에 삭제">${trSelLiveOn ? "✓ 선택 중" : "☑ 선택"}</button></div>` : ""; })()}
         ${renderMediaGrid(sp, sIdx, true, false, "live", (liveDraft && (liveDraft.id || liveDraft.shareId)) || "")}
         ${spots.length > 1 ? `<div style="margin-top:10px;text-align:right"><button class="btn small danger" data-act="spot-del">이 장면 삭제</button></div>` : ""}
       </div>`;
@@ -3579,17 +3770,19 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
         window.__tripSpotViewMap[t.id] = sView;
         const spotCnt = (t.spots || []).length;
         const mixItems = trTripMediaEntries(t);
+        const trSelHere = !!(trSelMode && trSelActiveFor("saved", t.id)); // v0102multidel: 이 기록 다중 선택 모드
         const pill = (on, bg, ink) => `flex:1;min-height:36px;border-radius:999px;font-size:12.5px;font-weight:900;cursor:pointer;border:1.5px solid ${on?ink:"#cbd5e1"};background:${on?bg:"#fff"};color:${on?ink:"#475569"}`;
         spotsStickyTabsHtml = `<div class="tr-sticky-tabs">
-          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="scenes" style="${pill(sView==="scenes","#dbeafe","#1d4ed8")};flex:0 0 auto;padding:0 10px;white-space:nowrap">장면별 (${spotCnt})</button>
-          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="all" style="${pill(sView==="all","#dcfce7","#166534")};min-width:0">🖼️ 사진·영상 보기 (${mixItems.length})</button>
+          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="scenes" style="${pill(sView==="scenes","#dbeafe","#1d4ed8")};flex:0 0 auto;padding:0 9px;white-space:nowrap">장면별 (${spotCnt})</button>
+          <button type="button" data-act="trip-spot-view" data-id="${esc(t.id)}" data-view="all" style="${pill(sView==="all","#dcfce7","#166534")};min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px">🖼️ 사진·영상 보기 (${mixItems.length})</button>
+          <button type="button" class="tr-order-btn${trSelHere?" on":""}" data-act="tr-sel-start" data-mode="saved" data-ref="${esc(t.id)}" aria-label="사진·동영상 다중 선택" title="여러 장 선택해서 한 번에 삭제">${trSelHere?"✓ 선택 중":"☑ 선택"}</button>
           <button type="button" class="tr-order-btn${trMediaOrderDesc()?" desc":""}" data-act="trip-media-order" data-order="${trMediaOrderDesc()?"desc":"asc"}" aria-label="사진·영상 정렬 방향 바꾸기" title="${trMediaOrderDesc()?"누르면 과거 → 최신(오래된순)으로":"누르면 최신 → 과거(최신순)로"}">${trMediaOrderDesc()?"↑ 오래된순":"↓ 최신순"}</button>
         </div>`;
         spotsBodyHtml = `<div class="tr-spots-body" style="margin-top:8px">${
           sView === "scenes"
             ? ((t.spots||[]).map((sp, i) => renderFoldableSpotCard("saved", t.id, sp, i)).join("") || `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 장면이 없어요.</div>`)
             : (mixItems.length
-              ? `<div class="media-grid">${mixItems.map(x => trMixedTileHtml(x, t.id, "tripmix")).join("")}</div>`
+              ? `<div class="media-grid${trSelHere ? " selgrid" : ""}">${mixItems.map(x => trMixedTileHtml(x, t.id, "tripmix")).join("")}</div>`
               : `<div style="font-size:12.5px;color:#64748b;padding:8px">등록된 사진·동영상이 없어요.</div>`)
         }</div>`;
       }
@@ -4030,6 +4223,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
 
   function render() {
     syncTrHeaderHeight();
+    if (trSelMode && !trSelValid()) { trSelMode = null; trSelSet = new Set(); } // v0102multidel: 화면 문맥이 바뀌면 선택 모드 자동 해제
     const app = document.getElementById("app");
     const hdr = document.getElementById("hdr-user");
     if (hdr) {
@@ -4070,6 +4264,7 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       ${driveShortcut}
       ${albumSection}
       ${tab === "live" ? renderLiveEditor() : (tab === "list" ? renderTripList() : (tab === "media" ? renderAllMediaTab() : (tab === "family" ? renderFamilyList() : renderAdminPanel())))}
+      ${trSelMode ? `${trSelBarHtml()}<div aria-hidden="true" style="height:104px"></div>` : ""}
     `;
   }
 
@@ -5257,6 +5452,12 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
     const t = e.target.closest("[data-act]");
     if (!t) return;
     const a = t.dataset.act;
+    // v0102multidel: 선택 모드에서는 타일을 누르면 뷰어 대신 선택/해제
+    if (trSelMode) {
+      const selTile = e.target.closest("[data-selkey]");
+      if (selTile && selTile.dataset.selkey) { e.preventDefault(); trSelToggle(selTile.dataset.selkey); return; }
+      if (a === "open-photo" || a === "open-video") return;
+    }
 
     if (isGuestCoop) {
       if (guestRoomLocked && !["guest-exit","open-photo","open-video","gal-prev","gal-next","gal-close","gal-dl","gal-auto","gal-speed","lv-refresh","lv-spot-prev","lv-spot-next","exp-toggle"].includes(a)) { toast("저장 완료된 기록이라 수정할 수 없고 보기만 가능합니다."); return; }
@@ -5842,6 +6043,12 @@ function dedupeSummaryText(addedP, addedV, dupTotal, failed){
       render();
       return;
     }
+    /* ===== v0102multidel: 사진·동영상 다중 선택 일괄 삭제 ===== */
+    if (a === "tr-sel-start") { trSelStart(t.dataset.mode === "live" ? "live" : "saved", t.dataset.ref || ""); return; }
+    if (a === "tr-sel-all") { trSelAll(); return; }
+    if (a === "tr-sel-none") { trSelNone(); return; }
+    if (a === "tr-sel-cancel") { if (!trSelBusy) trSelExit(); return; }
+    if (a === "tr-sel-del") { await trSelDeleteChosen(); return; }
     if (a === "trip-spot-view") {
       const tid = t.dataset.id || "";
       window.__tripSpotViewMap = window.__tripSpotViewMap || {};
@@ -7310,6 +7517,12 @@ function updateBurstStatusUI() {
   window.addEventListener("popstate", (ev) => {
     if (leaving) return;
     if (Date.now() - (window.__trGalleryClosedAt || 0) < 600) {
+      armed = false;
+      arm();
+      return;
+    }
+    // v0102multidel: 다중 선택 모드에서 뒤로 가기 → 선택 모드 먼저 해제
+    if (typeof window.__trMultiSelectExit === "function" && window.__trMultiSelectExit()) {
       armed = false;
       arm();
       return;
