@@ -2262,7 +2262,7 @@ textarea.inp{min-height:74px;resize:vertical}
     const inLabel = cs[1] ? ("IN · " + cs[1]) : "IN";
 
     const W = 1440, PAD = 48, contentW = W - PAD * 2;
-    const nameW = 170;
+    const nameW = 158; // v0102scorecard: 소계 열 폭 확보(파 대비 머리 잘림 방지)
     const holeW = hc === 18 ? 50 : 86;
     const subCols = hc === 18 ? ["out", "in", "tot", "rel"] : ["out", "tot", "rel"];
     const subW = Math.floor((contentW - nameW - hc * holeW) / subCols.length);
@@ -2348,7 +2348,7 @@ textarea.inp{min-height:74px;resize:vertical}
     cols.filter(cl => cl.kind === "sub").forEach(cl => {
       g.fillStyle = "#14532d"; g.fillRect(cl.x, yA, cl.w, ROW_A + ROW_B);
       const lab = cl.s === "out" ? (hc === 18 ? "전반" : "OUT") : (cl.s === "in" ? "후반" : (cl.s === "tot" ? "합계" : "파 대비"));
-      mid(lab, cl.x + cl.w / 2, yA + (ROW_A + ROW_B) / 2, 22, 800, "#ffffff");
+      mid(lab, cl.x + cl.w / 2, yA + (ROW_A + ROW_B) / 2, 20, 800, "#ffffff");
     });
     g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(x0, yB + 0.5); g.lineTo(tableRight, yB + 0.5); g.stroke();
