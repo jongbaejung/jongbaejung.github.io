@@ -81,20 +81,28 @@ input:focus{outline:3px solid rgba(27,85,55,.35); outline-offset:1px; border-col
 .hero .who{font-size:15px;color:var(--muted)}
 .hero .who b{color:var(--ink);font-size:20px;display:block;margin-top:2px}
 .linkbtn{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:6px 2px}
-.grid{display:grid;gap:16px;margin-top:18px}
-@media (min-width:560px){ .grid{grid-template-columns:1fr 1fr} }
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
 .tile{
-  display:flex; flex-direction:column; gap:10px; min-height:150px;
-  background:var(--paper); border:1px solid var(--line); border-radius:16px;
-  padding:20px; text-decoration:none; color:var(--ink); box-shadow:var(--card-shadow);
+  display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px;
+  min-width:0; min-height:0;
+  background:var(--paper); border:1px solid var(--line); border-radius:14px;
+  padding:16px 12px 13px; text-decoration:none; color:var(--ink); box-shadow:var(--card-shadow);
   transition:border-color .15s, transform .15s;
 }
-.tile-btn{font:inherit; text-align:left; cursor:pointer; width:100%}
+.tile-btn{font:inherit; text-align:center; cursor:pointer; width:100%}
 .tile:hover,.tile:focus-visible{border-color:var(--green); transform:translateY(-2px)}
-.tile .emoji{font-size:30px; line-height:1}
-.tile .t{font-size:19px;font-weight:800;letter-spacing:-.2px}
-.tile .d{font-size:14px;color:var(--muted);flex:1}
-.tile .go{font-size:14px;font-weight:700;color:var(--green)}
+.tile .emoji{font-size:26px; line-height:1}
+.tile .t{font-size:15px;font-weight:800;letter-spacing:-.2px;line-height:1.25;word-break:keep-all}
+.tile .d{font-size:12px;line-height:1.35;color:var(--muted);flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.tile .go{font-size:12px;font-weight:700;color:var(--green);white-space:nowrap}
+@media (max-width:480px){
+  .grid{gap:9px;margin-top:14px}
+  .tile{gap:5px;padding:13px 6px 11px}
+  .tile .emoji{font-size:22px}
+  .tile .t{font-size:13px}
+  .tile .d{display:none}
+  .tile .go{font-size:11.5px}
+}
 @media (prefers-color-scheme: dark){ .tile .go{color:#8fd6a9} }
 .backbtn{
   display:inline-flex; align-items:center; gap:6px;
@@ -169,12 +177,6 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
         <span class="d">2017년부터 쌓인 라운드 기록·사진·통계·랭킹</span>
         <span class="go">열기 →</span>
       </a>
-      <a class="tile" href="./newgen-score.html?v=1226ngrow">
-        <span class="emoji">🌐</span>
-        <span class="t">공개용 스코어카드</span>
-        <span class="d">뉴젠365 무로그인·해외 골프 4명 동시 입력 라이브 스코어카드</span>
-        <span class="go">열기 →</span>
-      </a>
       <a class="tile" href="./travel.html?v=0102multidel">
         <span class="emoji">✈️</span>
         <span class="t">여행·추억 기록</span>
@@ -190,7 +192,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
       <button class="tile tile-btn" id="openSitesBtn" type="button" data-owner-only>
         <span class="emoji">🗂️</span>
         <span class="t">사이트관리</span>
-        <span class="d">자주 쓰는 사이트 모음 (1. 블랙펄라이프 · 2. KDB생명 가입설계 · 3. NOOGUNA · 4. 자금 관리대장 · 5. 구글 시트 전체 목록)</span>
+        <span class="d">자주 쓰는 사이트 모음 (1. 블랙펄라이프 · 2. KDB생명 가입설계 · 3. NOOGUNA · 4. 자금 관리대장 · 5. 구글 시트 전체 목록 · 6. 공개용 스코어카드)</span>
         <span class="go">메뉴 열기 →</span>
       </button>
       <a class="tile" data-owner-only href="./dongseon.html?v=1215auto">
@@ -258,6 +260,14 @@ footer{margin-top:28px;font-size:13px;color:var(--muted);text-align:center}
             <small>docs.google.com/spreadsheets · 내 구글 스프레드시트 전체 목록</small>
           </span>
           <span class="go">열기 ↗</span>
+        </a>
+        <a class="menu-item" href="./newgen-score.html?v=1226ngrow">
+          <span class="num">6</span>
+          <span class="info">
+            <b>공개용 스코어카드</b>
+            <small>newgen-score.html · 뉴젠365 무로그인·해외 골프 4명 동시 입력 라이브 스코어카드</small>
+          </span>
+          <span class="go">열기 →</span>
         </a>
       </div>
     </div>
